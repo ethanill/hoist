@@ -1,0 +1,204 @@
+# How many people live in each country, most first. Flaggle's levels are made from this order.
+#
+# Estimates for 1 July 2023 from the United Nations, World Population Prospects 2024, as copied in Wikipedia's
+# "List of countries and dependencies by population (United Nations)", read in December 2026.
+# They were compared with national and World Bank figures. The 50 least populous countries are the same by either count.
+#
+# code | population | country (only for reading)
+in | 1438069596 | India
+cn | 1422584933 | China
+us | 343477335 | United States
+id | 281190067 | Indonesia
+pk | 247504495 | Pakistan
+ng | 227882945 | Nigeria
+br | 211140729 | Brazil
+bd | 171466990 | Bangladesh
+ru | 145440500 | Russia
+mx | 129739759 | Mexico
+et | 128691692 | Ethiopia
+jp | 124370947 | Japan
+ph | 114891199 | Philippines
+eg | 114535772 | Egypt
+cd | 105789731 | Congo, DR
+vn | 100352192 | Vietnam
+ir | 90608707 | Iran
+tr | 87270501 | Türkiye
+de | 84548231 | Germany
+th | 71702435 | Thailand
+gb | 68682962 | United Kingdom
+tz | 66617606 | Tanzania
+fr | 66438822 | France
+za | 63212384 | South Africa
+it | 59499453 | Italy
+ke | 55339003 | Kenya
+mm | 54133798 | Myanmar
+co | 52321152 | Colombia
+kr | 51748739 | South Korea
+sd | 50042791 | Sudan
+ug | 48656601 | Uganda
+es | 47911579 | Spain
+dz | 46164219 | Algeria
+ar | 45538401 | Argentina
+iq | 45074049 | Iraq
+af | 41454761 | Afghanistan
+ye | 39390799 | Yemen
+ca | 39299105 | Canada
+pl | 38762844 | Poland
+ua | 37732836 | Ukraine
+ma | 37712505 | Morocco
+ao | 36749906 | Angola
+uz | 35652307 | Uzbekistan
+my | 35126298 | Malaysia
+pe | 33845617 | Peru
+gh | 33787914 | Ghana
+mz | 33635160 | Mozambique
+sa | 32264292 | Saudi Arabia
+mg | 31195932 | Madagascar
+ci | 31165654 | Côte d'Ivoire
+np | 29964614 | Nepal
+cm | 28372687 | Cameroon
+ve | 28300854 | Venezuela
+au | 26451124 | Australia
+kp | 26418204 | North Korea
+ne | 26159867 | Niger
+ml | 23769127 | Mali
+sy | 23594623 | Syria
+tw | 23317145 | Taiwan
+bf | 23025776 | Burkina Faso
+lk | 22971617 | Sri Lanka
+mw | 21104482 | Malawi
+zm | 20723965 | Zambia
+kz | 20330104 | Kazakhstan
+cl | 19658835 | Chile
+td | 19319064 | Chad
+ro | 19118479 | Romania
+so | 18358615 | Somalia
+gt | 18124838 | Guatemala
+nl | 18092524 | Netherlands
+sn | 18077573 | Senegal
+ec | 17980083 | Ecuador
+kh | 17423880 | Cambodia
+zw | 16340822 | Zimbabwe
+gn | 14405465 | Guinea
+bj | 14111034 | Benin
+rw | 13954471 | Rwanda
+bi | 13689450 | Burundi
+bo | 12244159 | Bolivia
+tn | 12200431 | Tunisia
+be | 11712893 | Belgium
+ht | 11637398 | Haiti
+ss | 11483374 | South Sudan
+jo | 11439213 | Jordan
+do | 11331265 | Dominican Republic
+cu | 11019931 | Cuba
+cz | 10809716 | Czechia
+hn | 10644851 | Honduras
+ae | 10642081 | United Arab Emirates
+se | 10551494 | Sweden
+pt | 10430738 | Portugal
+tj | 10389799 | Tajikistan
+pg | 10389635 | Papua New Guinea
+az | 10318207 | Azerbaijan
+gr | 10242908 | Greece
+hu | 9686463 | Hungary
+tg | 9304337 | Togo
+il | 9256314 | Israel
+at | 9130429 | Austria
+by | 9115680 | Belarus
+ch | 8870561 | Switzerland
+sl | 8460512 | Sierra Leone
+la | 7664993 | Laos
+tm | 7364438 | Turkmenistan
+ly | 7305659 | Libya
+kg | 7073516 | Kyrgyzstan
+py | 6844146 | Paraguay
+ni | 6823613 | Nicaragua
+bg | 6795803 | Bulgaria
+rs | 6773201 | Serbia
+sv | 6309624 | El Salvador
+cg | 6182885 | Congo, Republic
+dk | 5948136 | Denmark
+sg | 5789090 | Singapore
+lb | 5733493 | Lebanon
+fi | 5601185 | Finland
+no | 5519167 | Norway
+sk | 5518055 | Slovakia
+lr | 5493031 | Liberia
+ps | 5409202 | Palestine
+ie | 5196630 | Ireland
+nz | 5172836 | New Zealand
+cf | 5152421 | Central African Republic
+cr | 5105525 | Costa Rica
+om | 5049269 | Oman
+mr | 5022441 | Mauritania
+kw | 4838782 | Kuwait
+pa | 4458759 | Panama
+hr | 3896023 | Croatia
+ge | 3807492 | Georgia
+er | 3470390 | Eritrea
+mn | 3431932 | Mongolia
+uy | 3388081 | Uruguay
+ba | 3185073 | Bosnia and Herzegovina
+md | 3067070 | Moldova
+qa | 2979082 | Qatar
+na | 2963095 | Namibia
+am | 2943393 | Armenia
+lt | 2854099 | Lithuania
+jm | 2839786 | Jamaica
+al | 2811655 | Albania
+gm | 2697845 | Gambia
+ga | 2484789 | Gabon
+bw | 2480244 | Botswana
+ls | 2311472 | Lesotho
+gw | 2153339 | Guinea-Bissau
+si | 2118396 | Slovenia
+lv | 1882396 | Latvia
+gq | 1847549 | Equatorial Guinea
+mk | 1831802 | North Macedonia
+xk | 1700031 | Kosovo
+bh | 1569666 | Bahrain
+tt | 1502932 | Trinidad and Tobago
+tl | 1384286 | Timor-Leste
+ee | 1367196 | Estonia
+cy | 1344976 | Cyprus
+mu | 1273588 | Mauritius
+sz | 1230506 | Eswatini
+dj | 1152944 | Djibouti
+fj | 924145 | Fiji
+km | 850387 | Comoros
+gy | 826353 | Guyana
+sb | 800005 | Solomon Islands
+bt | 786385 | Bhutan
+lu | 665098 | Luxembourg
+me | 633552 | Montenegro
+sr | 628886 | Suriname
+mt | 532956 | Malta
+mv | 525994 | Maldives
+cv | 522331 | Cape Verde
+bn | 458949 | Brunei
+bz | 411106 | Belize
+bs | 399440 | Bahamas
+is | 387558 | Iceland
+vu | 320409 | Vanuatu
+bb | 282336 | Barbados
+st | 230871 | São Tomé and Príncipe
+ws | 216663 | Samoa
+lc | 179285 | Saint Lucia
+ki | 132530 | Kiribati
+sc | 127951 | Seychelles
+gd | 117081 | Grenada
+fm | 112630 | Micronesia
+to | 104597 | Tonga
+vc | 101323 | Saint Vincent and the Grenadines
+ag | 93316 | Antigua and Barbuda
+ad | 80856 | Andorra
+dm | 66510 | Dominica
+kn | 46758 | Saint Kitts and Nevis
+li | 39598 | Liechtenstein
+mc | 38956 | Monaco
+mh | 38827 | Marshall Islands
+sm | 33733 | San Marino
+pw | 17727 | Palau
+nr | 11875 | Nauru
+tv | 9816 | Tuvalu
+va | 496 | Vatican City

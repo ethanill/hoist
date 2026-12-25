@@ -1,0 +1,88 @@
+import SwiftUI
+
+/// Flags are the only bright colour in the app. Everything else is paper and ink, and paint
+/// never touches a flag that someone is studying, so its colours can be judged as they are.
+enum Theme {
+    static let paper = adaptive(0xFDFDFE, 0x0D1218)
+    static let cloud = adaptive(0xEEF2F6, 0x1B242D)
+    static let ink = adaptive(0x0D1117, 0xEEF2F6)
+    static let haze = adaptive(0x55626E, 0x9DABB8)
+    static let line = adaptive(0xD3DBE2, 0x34404B)
+    /// The yellow of signal flag Q. Used only to mark flags the reader has mastered.
+    static let signal = Color(red: 1, green: 0.78, blue: 0.17)
+    static let right = adaptive(0x1B7A4B, 0x6FD3A0)
+    static let wrong = adaptive(0xB7281F, 0xFF8A7E)
+
+    private static func adaptive(_ light: Int, _ dark: Int) -> Color {
+        func ui(_ v: Int) -> UIColor {
+            UIColor(red: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+        }
+        return Color(UIColor { $0.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
+    }
+}
+
+extension Font {
+    /// Bodoni for titles: thick and thin strokes, like the brush.
+    static func bodoni(_ size: CGFloat, relativeTo style: TextStyle = .title) -> Font {
+        .custom("BodoniSvtyTwoITCTT-Book", size: size, relativeTo: style)
+    }
+}
+
+extension Color {
+    init(_ c: RGB) { self.init(.sRGB, red: c.r, green: c.g, blue: c.b) }
+}
+
+extension RGB {
+    func mixed(with o: RGB, _ t: Double) -> RGB {
+        RGB(r + (o.r - r) * t, g + (o.g - g) * t, b + (o.b - b) * t)
+    }
+}
+
+struct FilledButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .foregroundStyle(Theme.paper)
+            .background(Theme.ink.opacity(enabled ? (configuration.isPressed ? 0.75 : 1) : 0.35), in: .rect(cornerRadius: 10))
+    }
+}
+
+struct QuietButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .foregroundStyle(Theme.ink)
+            .background(Theme.cloud.opacity(configuration.isPressed ? 0.6 : 1), in: .rect(cornerRadius: 10))
+    }
+}
+
+extension View {
+    /// The common page background.
+    func paperPage() -> some View {
+        background(Theme.paper.ignoresSafeArea())
+            .toolbarBackground(Theme.paper, for: .navigationBar)
+    }
+}
+
+/// Softens the edge where a scrolling page passes under something pinned.
+struct PageFade: View {
+    var body: some View {
+        LinearGradient(colors: [Theme.paper, Theme.paper.opacity(0)], startPoint: .top, endPoint: .bottom)
+            .frame(height: 18)
+            .allowsHitTesting(false)
+    }
+}
+
+/// A page's name in its navigation bar.
+struct PageTitle: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).font(.bodoni(25, relativeTo: .title2)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+    }
+}

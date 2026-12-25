@@ -1,0 +1,89 @@
+# Hoist
+
+An iOS app about the flags of the world, for adults and flag fans. SwiftUI, iOS 17 and later, iPhone and iPad. It works offline and has no third-party code.
+
+- **Flags**: 197 flags from A to Z, with a continent filter. Search by country, capital or what is on the flag: bird, green star, red white blue. Each has its date of adoption, official proportions, history and the meaning of its parts. Tap a part to pick it out on the flag. Tap the flag to zoom in.
+- **Learn**: colour flags from memory, flashcards that bring back the ones you miss, and a quiz on pairs that are easy to mix up.
+- **Flaggle**: drag each name onto its flag. The levels go by population: easy has 10 flags from the more populous half of all countries, medium has 25 spread across the most populous three quarters, and hard has 25 from the 50 least populous. The score is your time plus ten seconds for each mistake.
+- **Generator**: shuffles the layouts, colours and emblems of real flags into new ones. Lock the parts you like, save designs, share them as pictures.
+
+"Hoist" is the edge of a flag nearest the pole.
+
+## The painted flags
+
+Moving forward in the app is painted: a brush crosses the page leaving a flag in ink and wash, and the wind carries it off to show the next page. Painted flags also flap at the head of some pages. They are drawn live in Metal from the same artwork as everything else, so every flag and every generated design has one.
+
+- They are only ever transitions and page headers. Wherever a flag is there to be learned, matched or looked at closely, it is the plain, accurate one.
+- They never give away an answer. Going to colour a flag from memory shows blank cloth, and the flag of the day is never picked at random.
+- Going back is never painted, and neither is a move made straight after another. Nothing blocks a tap while paint is moving, and a Flaggle clock starts once the board can be seen.
+- With Reduce Motion on, pages change the ordinary way and header flags are still.
+
+`Passage.turn` paints a move to another page. `PaintedFlag` is the view for a header.
+
+## Run it
+
+Open `Hoist.xcodeproj` in Xcode 16 or later and run the `Hoist` scheme. To run on your own iPhone, add your Apple account in Xcode's settings, choose your team under Signing & Capabilities, and pick the phone as the destination. If Apple says the bundle identifier `com.hoistflags.Hoist` is taken, change it to one of your own.
+
+Tests: `xcodebuild test -project Hoist.xcodeproj -scheme Hoist -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`
+
+Launch arguments open a screen directly, which helps when checking layouts: `-tab flags -open ke`, `-tab flags -search bird`, `-tab flags -open about`, `-tab learn -colour ke`, `-tab learn -activity cards` (or `pairs`), `-tab flaggle -play 3` (1 is easy, 3 is hard), `-tab generator`.
+
+## The web version
+
+`web` is the whole app again for a browser, meant for `flags.ethanillingworth.com`. It is plain HTML, CSS and JavaScript with no framework, and it uses the same `FlagData` as the iPhone app. The painted flags are drawn in WebGL 2 with the same brush.
+
+    Tools/build_web.sh        # builds the site into build/web
+    node --test web/test      # checks that it gives the same answers as the iPhone app
+    Tools/publish_web.sh      # builds it, then puts it live through GitHub Pages
+
+To look at it on this Mac, run `python3 -m http.server 4173 -d build/web` and open http://localhost:4173.
+
+- The build compiles the app's own Swift rules and has them answer a set of questions (searches, designs, tap areas, the flag of the day). The web tests compare the JavaScript with those answers, so the two cannot drift apart unnoticed.
+- Progress is kept in the browser, separate from the iPhone app. Safari can clear it after seven days without a visit, unless the site has been added to the Home Screen.
+- Added to a Home Screen it opens full screen and downloads every flag, so it works offline. In a browser tab it keeps the flags already looked at.
+- Titles use Bodoni 72, which only Apple devices have. Elsewhere they fall back to Bodoni MT, Didot or Georgia.
+- `web/CNAME` holds the address for GitHub Pages.
+
+## Where things are
+
+| Folder | What is in it |
+| --- | --- |
+| `Hoist/Model` | Countries, Flaggle rules, generator, saved progress. No drawing. |
+| `Hoist/Rendering` | Draws flags as vectors, picks out parts, handles colouring. |
+| `Hoist/Painting` | The painted flags: the brush, the live view, and the painted page turn. |
+| `Hoist/Views` | The screens. |
+| `FlagData` | Generated. Artwork, thumbnails and text that ship in the app. |
+| `web` | The web version: pages, styles, scripts and tests. |
+| `Tools` | Scripts and source text that generate `FlagData`, and build the web version. |
+
+## Search
+
+`Hoist/Model/FlagSearch.swift` finds flags by what is on them. Plurals, everyday words (gun for rifle, moon for crescent) and small typing mistakes all work, and each result says what matched. A colour belongs to the thing after it, so "green star" finds green stars, not any flag with green and a star. If no flag has that, it shows flags that have both.
+
+- `Tools/search/elements.txt` lists what is on each flag, one line per flag.
+- `Tools/search/words.txt` holds the words it uses, their synonyms, and what each is a kind of: an eagle is a bird, and a bird is an animal.
+
+The colours of a whole flag are read from its artwork. The build stops if an entry uses an unknown word or a colour the flag does not have.
+
+## Change the text or the flags
+
+The histories and meanings are plain text in `Tools/content`. The artwork starts from the SVG files in [hampusborgos/country-flags](https://github.com/hampusborgos/country-flags). Download that repository, then:
+
+    Tools/build_art.sh path/to/country-flags/svg
+
+This rebuilds `FlagData` and stops if a meaning points at a colour or shape its flag does not have. `Tools/overrides.json` holds corrections to how a flag is split into parts. `Tools/patches` holds three flags redrawn because the source was out of date: Kyrgyzstan (2023), South Sudan (2023) and North Korea (2026).
+
+`Tools/sources.txt` holds the words of the About page and the sources read for each flag. `Tools/build_art.sh` turns it into `FlagData/sources.json`. When you change a flag's text, add what you read there. To rebuild only that file:
+
+    python3 -I Tools/build_sources.py Tools/sources.txt FlagData/flags.json FlagData/sources.json
+
+`Tools/populations.txt` holds the number of people in each country, from the United Nations' World Population Prospects 2024. Flaggle's levels are made from their order.
+
+## Choices worth knowing
+
+- The list is the 193 members of the United Nations plus Vatican City, Palestine, Kosovo and Taiwan.
+- Afghanistan is shown with the black, red and green flag of the republic, not the white flag the Taliban have flown since 2021.
+- The rule for each Flaggle level is in `Difficulty.groups`, in `Hoist/Model/FlaggleRound.swift`, with a copy in `web/js/round.js`.
+- Chad and Romania never appear in the same Flaggle round, and nor do Indonesia and Monaco, because their flags cannot be told apart fairly at that size.
+- The generator rejects any design that turns out to be a real flag.
+- The histories and meanings were checked in December 2026 against Wikipedia and the World Factbook, and against laws, government pages and Flags of the World where those disagreed. No flag expert has reviewed them. Official meanings are given as such, and popular or legendary ones are worded that way.

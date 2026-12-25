@@ -1,0 +1,499 @@
+import Metal
+import XCTest
+@testable import Hoist
+
+final class ContentTests: XCTestCase {
+    private let atlas = Atlas.shared
+
+    func testEveryCountryIsPresentAndComplete() {
+        XCTAssertEqual(atlas.countries.count, 197)
+        XCTAssertEqual(Set(atlas.countries.map(\.code)).count, 197)
+        for c in atlas.countries {
+            XCTAssertGreaterThan(c.history.count, 90, c.name)
+            XCTAssertFalse(c.parts.isEmpty, c.name)
+            XCTAssertNotNil(atlas.kit[c.code], c.name)
+            XCTAssertNotNil(Atlas.url("thumbs/\(c.code)", "png"), c.name)
+        }
+    }
+
+    func testEveryFlagHasSources() {
+        let s = Sources.shared
+        XCTAssertFalse(s.about.isEmpty)
+        XCTAssertTrue(s.main.allSatisfy { $0.about?.isEmpty == false })
+        XCTAssertEqual(Set(s.flags.keys), Set(atlas.countries.map(\.code)))
+        for (code, links) in s.flags { XCTAssertTrue(!links.isEmpty && links.allSatisfy { $0.url.scheme == "https" }, code) }
+    }
+
+    func testIndexIsAlphabetical() {
+        let names = atlas.countries.map { $0.name.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+        XCTAssertEqual(names, names.sorted())
+    }
+
+    func testHighlightsAndRegionsPointAtRealShapes() {
+        for c in atlas.countries {
+            let art = atlas.drawing(c.code).art
+            for p in c.parts { XCTAssertTrue(p.paths.allSatisfy(art.paths.indices.contains), "\(c.name): \(p.title)") }
+            for r in art.regions { XCTAssertTrue(r.paths.allSatisfy(art.paths.indices.contains), c.name) }
+            XCTAssertGreaterThanOrEqual(art.regions.count, 2, c.name)
+        }
+    }
+
+    func testLookAlikesNameRealFlags() {
+        for p in LookAlike.all {
+            XCTAssertNotNil(atlas.find(p.a), p.id)
+            XCTAssertNotNil(atlas.find(p.b), p.id)
+        }
+        XCTAssertEqual(Set(LookAlike.all.map { Set([$0.a, $0.b]) }).count, LookAlike.all.count)
+    }
+}
+
+final class ColouringTests: XCTestCase {
+    /// Every area must be reachable with a finger, or a flag could never be finished.
+    func testEveryAreaOfEveryFlagCanBeTapped() {
+        for c in Atlas.shared.countries {
+            let sheet = PaintSheet(Atlas.shared.drawing(c.code))
+            let slop = 9 * sheet.drawing.art.width / 335 // as the colouring screen does it on a phone
+            for r in sheet.regions.indices {
+                XCTAssertEqual(sheet.region(at: sheet.anchor(r), slop: slop), r, "\(c.name), area \(r)")
+            }
+        }
+    }
+
+    func testPaletteHoldsEveryTrueColourPlusDecoys() {
+        for c in Atlas.shared.countries {
+            let sheet = PaintSheet(Atlas.shared.drawing(c.code)), palette = sheet.palette(seed: 7)
+            let truth = Set(sheet.regions.map(\.color))
+            XCTAssertTrue(truth.isSubset(of: palette), c.name)
+            XCTAssertGreaterThan(palette.count, truth.count, c.name)
+            XCTAssertLessThanOrEqual(palette.count, 8, c.name)
+        }
+    }
+}
+
+final class SearchTests: XCTestCase {
+    private func on(_ text: String) -> Set<String> { Set(FlagSearch.shared.find(text).showing.map(\.country.code)) }
+    private func named(_ text: String) -> [String] { FlagSearch.shared.find(text).named.map(\.code) }
+    private func why(_ text: String, _ code: String) -> [String]? { FlagSearch.shared.find(text).showing.first { $0.country.code == code }?.why }
+
+    func testBirdFindsEveryBirdAndOnlyBirds() {
+        XCTAssertEqual(on("bird"), ["al", "bo", "dm", "ec", "eg", "fj", "gt", "kz", "ki", "mx", "md", "me", "pg", "rs", "ug", "zm", "zw"])
+        XCTAssertEqual(on("eagle"), ["al", "eg", "kz", "mx", "md", "me", "rs", "zm"], "eagles in the text of Poland and Kosovo are not on their flags")
+        XCTAssertTrue(on("animal").isSuperset(of: on("bird").union(["bt", "lk", "ad", "hr", "pe"])))
+        XCTAssertEqual(why("bird", "mx"), ["Brown eagle"])
+        XCTAssertEqual(named("bird"), [])
+    }
+
+    func testColoursBelongToTheThingTheyDescribe() {
+        XCTAssertEqual(on("green star"), ["dm", "ma", "sn"])
+        XCTAssertEqual(on("red crescent"), ["bn", "dz", "tn"])
+        XCTAssertEqual(on("gold star"), on("yellow star"))
+        XCTAssertTrue(on("red flag with a star").contains("vn"), "the star need not be red")
+        XCTAssertTrue(on("red white blue").isSuperset(of: ["fr", "nl", "us", "ru", "gb"]))
+        XCTAssertTrue(on("red white blue").isDisjoint(with: ["it", "ad"]), "a tiny white mitre does not make Andorra a red, white and blue flag")
+        XCTAssertTrue(on("red white blue").contains("kh"), "but a large white temple counts")
+        XCTAssertFalse(on("black").contains("sm"), "outlines are not colours of the flag")
+        XCTAssertEqual(on("red, white and blue"), on("blue white red"))
+        XCTAssertEqual(on("maroon"), on("dark red"))
+        XCTAssertTrue(on("maroon").isSuperset(of: ["qa", "lv"]))
+        XCTAssertTrue(on("light blue").contains("ar"))
+        XCTAssertFalse(on("light blue").contains("fr"))
+        XCTAssertEqual(on("purple"), ["dm", "es"], "no flag is mainly purple, so small things count")
+        XCTAssertEqual(on("purple star"), ["dm"], "no star is purple, so offer the flag that has both")
+        XCTAssertEqual(why("red white blue", "fr"), [])
+    }
+
+    func testOrdinaryWordsNumbersAndPluralsWork() {
+        for (a, b) in [("moons", "moon"), ("birds", "bird"), ("crosses", "cross"), ("volcanoes", "volcano"), ("leaves", "leaf"), ("gun", "rifle"),
+                       ("snake", "serpent"), ("3 stars", "three stars"), ("Stars", "star"), ("6-pointed star", "six pointed star"), ("STAR  and CRESCENT", "crescent star")] {
+            XCTAssertEqual(on(a), on(b), a)
+            XCTAssertFalse(on(a).isEmpty, a)
+        }
+        XCTAssertEqual(on("moon").isSuperset(of: ["tr", "pw", "la", "np"]), true)
+        XCTAssertTrue(on("weapon").isSuperset(of: ["sa", "mz", "ke", "om", "lk", "ao", "bb", "gt"]))
+        XCTAssertEqual(on("fifty stars"), ["us"])
+        XCTAssertEqual(on("union jack"), ["au", "fj", "gb", "nz", "tv"])
+        XCTAssertEqual(on("nordic cross"), ["dk", "fi", "is", "no", "se"])
+        XCTAssertEqual(on("map"), ["cy", "xk"])
+        XCTAssertEqual(on("dragon"), ["bt", "mt"])
+    }
+
+    func testTypingMistakesAreForgiven() {
+        for (typed, meant) in [("egle", "eagle"), ("eagel", "eagle"), ("brids", "bird"), ("cresent", "crescent"), ("yelow", "yellow"), ("traingle", "triangle"),
+                               ("dragn", "dragon"), ("gren star", "green star"), ("kross", "cross"), ("elehpant", "")] {
+            let r = FlagSearch.shared.find(typed)
+            XCTAssertEqual(Set(r.showing.map(\.country.code)), meant.isEmpty ? [] : on(meant), typed)
+            XCTAssertEqual(r.insteadOf, meant.isEmpty ? nil : meant, typed)
+        }
+        XCTAssertEqual(named("columbia"), ["co"])
+        XCTAssertEqual(named("phillipines"), ["ph"])
+        XCTAssertEqual(named("Turkey"), ["tr"])
+        XCTAssertNil(FlagSearch.shared.find("bird").insteadOf)
+        XCTAssertTrue(FlagSearch.shared.find("qwxz").isEmpty)
+        XCTAssertTrue(FlagSearch.shared.find("  ").isEmpty)
+    }
+
+    func testTheWaySomeoneTypesNeverGoesBlank() {
+        for word in ["bird", "crescent", "coat of arms", "palm tree", "green star", "union jack"] {
+            for n in 3...word.count {
+                XCTAssertFalse(FlagSearch.shared.find(String(word.prefix(n))).isEmpty, String(word.prefix(n)))
+            }
+        }
+    }
+
+    func testEveryCountryIsStillFoundByNameAndCapital() {
+        for c in Atlas.shared.countries {
+            for t in [c.name, c.spokenName, c.capital, c.name.folding(options: .diacriticInsensitive, locale: nil), String(c.name.prefix(3))] {
+                XCTAssertTrue(named(t).contains(c.code), "\(t) should find \(c.name)")
+            }
+        }
+        XCTAssertEqual(on("key"), ["va"])
+        XCTAssertEqual(named("key"), [], "not Reykjavík")
+        XCTAssertTrue(Set(named("stan")).isSuperset(of: ["pk", "kz", "uz"]))
+    }
+
+    func testEveryFlagHasColoursAndEveryThingFindsItsFlag() {
+        for c in Atlas.shared.countries {
+            XCTAssertTrue(c.elements.contains { $0.names.isEmpty }, "\(c.name) has no colours")
+            XCTAssertTrue(c.elements.contains { !$0.names.isEmpty }, "\(c.name) has nothing on it")
+            for e in c.elements { XCTAssertTrue(on(e.name).contains(c.code), "\(e.name) should find \(c.name)") }
+        }
+    }
+
+    func testSearchingKeepsUpWithTyping() {
+        _ = FlagSearch.shared
+        let start = Date()
+        for t in ["b", "bi", "bird", "green star", "red white blue", "zzzzzz", "phillipines", "traingel"] { _ = FlagSearch.shared.find(t) }
+        XCTAssertLessThan(Date().timeIntervalSince(start) / 8, 0.03)
+    }
+}
+
+final class FlaggleTests: XCTestCase {
+    private let all = Atlas.shared.countries
+
+    func testLevelsGoByPopulation() {
+        let ranked = all.sorted { $0.population > $1.population }.map(\.code)
+        XCTAssertTrue(all.allSatisfy { $0.population > 0 })
+        XCTAssertEqual(ranked.prefix(3), ["in", "cn", "us"])
+        XCTAssertEqual(ranked.last, "va")
+        XCTAssertEqual(Difficulty.allCases.map(\.count), [10, 25, 25])
+        var hardest = Set<Int>()
+        for seed in 0..<60 {
+            var rng = Seeded(UInt64(seed))
+            func places(_ d: Difficulty) -> [Int] { FlaggleRound(d, from: all, using: &rng).flags.map { ranked.firstIndex(of: $0)! }.sorted() }
+            XCTAssertLessThan(places(.easy).last!, 99, "easy keeps to the more populous half")
+            let hard = places(.hard)
+            XCTAssertGreaterThanOrEqual(hard.first!, 147, "hard keeps to the 50 least populous")
+            hardest.formUnion(hard)
+            let medium = places(.medium)
+            XCTAssertLessThan(medium.last!, 148, "medium keeps to the top three quarters")
+            for (i, p) in medium.enumerated() { XCTAssertTrue((i * 148 / 25 ..< (i + 1) * 148 / 25).contains(p), "medium is spread evenly") }
+        }
+        XCTAssertEqual(hardest, Set(147..<197), "every one of the 50 turns up sooner or later")
+    }
+
+    /// Medium is picked from most to least populous, which the board must not give away.
+    func testTheBoardIsNotInOrderOfPopulation() {
+        for d in Difficulty.allCases {
+            let people = FlaggleRound(d, from: all).flags.map { Atlas.shared[$0].population }
+            XCTAssertNotEqual(people, people.sorted(by: >))
+        }
+    }
+
+    func testScoresFromTheOldLevelsAreNotShown() {
+        let store = UserDefaults(suiteName: "test-\(UUID())")!
+        store.set(Data(#"{"painted":["fr"],"boxes":{},"best":{"6":{"seconds":9,"mistakes":0},"15":{"seconds":30,"mistakes":0},"50":{"seconds":90,"mistakes":0}},"designs":[]}"#.utf8), forKey: "progress")
+        let p = Progress(store: store)
+        XCTAssertEqual(p.painted, ["fr"], "everything else is kept")
+        for d in Difficulty.allCases { XCTAssertNil(p.best(d)) }
+        p.record(Score(seconds: 80, mistakes: 0), .medium)
+        XCTAssertNil(p.best(.hard), "medium and hard have the same number of flags, but scores of their own")
+    }
+
+    func testRoundsHaveTheRightSizeAndNoTwins() {
+        for d in Difficulty.allCases {
+            for seed in 0..<60 {
+                var rng = Seeded(UInt64(seed))
+                let r = FlaggleRound(d, from: all, using: &rng)
+                XCTAssertEqual(r.flags.count, d.count)
+                XCTAssertEqual(Set(r.flags), Set(r.names))
+                XCTAssertNotEqual(r.flags, r.names)
+                for t in LookAlike.twins { XCTAssertFalse(t.isSubset(of: r.flags)) }
+            }
+        }
+    }
+
+    func testMatchingAndMistakes() {
+        var r = FlaggleRound(.easy, from: all)
+        let a = r.flags[0], b = r.flags[1]
+        XCTAssertFalse(r.place(a, on: b))
+        XCTAssertEqual(r.mixups, [.init(name: a, flag: b)])
+        XCTAssertTrue(r.place(a, on: a))
+        XCTAssertFalse(r.place(b, on: a), "a matched flag takes no more names")
+        XCTAssertEqual(r.mistakes, 1)
+        for f in r.flags.dropFirst() { XCTAssertTrue(r.place(f, on: f)) }
+        XCTAssertTrue(r.isOver)
+    }
+
+    func testCyclingShowsEveryNameAndLosesNone() {
+        var r = FlaggleRound(.hard, from: all)
+        let before = r.names
+        var seen = Set<String>()
+        for _ in 0..<5 { seen.formUnion(r.names.prefix(12)); r.cycle(12) }
+        XCTAssertEqual(seen, Set(before))
+        XCTAssertEqual(Set(r.names), Set(before))
+    }
+
+    /// All the flags must be on screen at once, down to the smallest phone.
+    func testBoardFits() {
+        for size in [CGSize(width: 343, height: 330), CGSize(width: 370, height: 480), CGSize(width: 1000, height: 760)] {
+            for d in Difficulty.allCases {
+                let f = BoardLayout.frames(count: d.count, in: size)
+                let page = CGRect(origin: .zero, size: size).insetBy(dx: -0.5, dy: -0.5)
+                XCTAssertEqual(f.count, d.count)
+                XCTAssertTrue(f.allSatisfy(page.contains))
+                XCTAssertGreaterThan(f[0].width, 34, "\(d) at \(size)")
+                for i in f.indices { for j in f.indices where i < j { XCTAssertFalse(f[i].intersects(f[j])) } }
+            }
+        }
+    }
+
+    func testBoardHasAFrameForEveryFlagEvenAtNoSize() {
+        for size in [CGSize.zero, CGSize(width: 0, height: 400), CGSize(width: 300, height: 1), CGSize(width: 5, height: 5)] {
+            XCTAssertEqual(BoardLayout.frames(count: 50, in: size).count, 50)
+        }
+    }
+
+    func testBestScoreCountsMistakesAndPersists() {
+        let store = UserDefaults(suiteName: "test-\(UUID())")!
+        let p = Progress(store: store)
+        XCTAssertTrue(p.record(Score(seconds: 60, mistakes: 0), .easy))
+        XCTAssertFalse(p.record(Score(seconds: 55, mistakes: 1), .easy))
+        p.markPainted("fr")
+        let again = Progress(store: store)
+        XCTAssertEqual(again.best(.easy)?.total, 60)
+        XCTAssertEqual(again.painted, ["fr"])
+    }
+}
+
+final class FlashcardTests: XCTestCase {
+    func testThreeRightInARowIsKnownAndAMissStartsAgain() {
+        let p = Progress(store: UserDefaults(suiteName: "test-\(UUID())")!)
+        p.answer("fr", knew: true); p.answer("fr", knew: true)
+        XCTAssertEqual([p.learningCount, p.knownCount], [1, 0])
+        p.answer("fr", knew: true)
+        XCTAssertEqual([p.learningCount, p.knownCount], [0, 1])
+        p.answer("fr", knew: false)
+        XCTAssertEqual([p.learningCount, p.knownCount], [0, 0])
+    }
+}
+
+final class MixerTests: XCTestCase {
+    func testShuffleKeepsLockedParts() {
+        var rng = Seeded(1)
+        let start = Mixer.shuffled(nil, using: &rng)
+        for _ in 0..<50 {
+            let r = Mixer.shuffled(start, keeping: [.layout, .emblem], using: &rng)
+            XCTAssertEqual(r.layout, start.layout)
+            XCTAssertEqual(r.emblem, start.emblem)
+        }
+    }
+
+    func testDesignsUseOnlyBorrowedColoursAndHaveNames() {
+        var rng = Seeded(2)
+        for _ in 0..<300 {
+            let r = Mixer.shuffled(nil, using: &rng)
+            let palette = Atlas.shared.kit[r.colours]!.palette
+            XCTAssertTrue(Mixer.dye(r).allSatisfy { palette.contains($0.to) })
+            XCTAssertGreaterThanOrEqual(Mixer.name(r).count, 3)
+            XCTAssertFalse(Atlas.shared.countries.contains { $0.spokenName == Mixer.name(r) }, Mixer.name(r))
+        }
+    }
+
+    /// Compares finished pictures, so it does not lean on the generator's own check.
+    func testDesignsAreNeverRealFlags() {
+        func picture(_ size: CGSize, _ draw: (CGContext) -> Void) -> [UInt8] {
+            var px = [UInt8](repeating: 0, count: 24 * 16 * 4)
+            px.withUnsafeMutableBytes { b in
+                let c = CGContext(data: b.baseAddress, width: 24, height: 16, bitsPerComponent: 8, bytesPerRow: 96,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                c.translateBy(x: 0, y: 16); c.scaleBy(x: 24 / size.width, y: -16 / size.height); draw(c)
+            }
+            return px
+        }
+        let real = Atlas.shared.countries.map { c -> (String, [UInt8]) in
+            let d = Atlas.shared.drawing(c.code)
+            return (c.name, picture(d.art.size) { d.draw(in: $0) })
+        }
+        func twin(_ r: Recipe) -> String? {
+            let mine = picture(Mixer.size(r), Mixer.compose(r))
+            // An emblem from elsewhere makes a new flag even on familiar stripes, so there only a near-exact copy counts.
+            let allowance = r.emblem == nil ? 8 : 1
+            return real.first { flag in
+                var off = 0
+                for i in stride(from: 0, to: mine.count, by: 4) {
+                    if abs(Int(mine[i]) - Int(flag.1[i])) > 60 || abs(Int(mine[i + 1]) - Int(flag.1[i + 1])) > 60 || abs(Int(mine[i + 2]) - Int(flag.1[i + 2])) > 60 { off += 1 }
+                    if off > allowance { return false }
+                }
+                return true
+            }?.0
+        }
+        XCTAssertEqual(twin(Recipe(layout: "fr", colours: "fr", emblem: nil, turn: turn(of: "fr"))), "France")
+        var rng = Seeded(4), plain = 0
+        while plain < 100 { // Designs without an emblem are the ones at risk.
+            let r = Mixer.shuffled(nil, using: &rng)
+            if r.emblem == nil { plain += 1 } else if Int.random(in: 0..<8, using: &rng) > 0 { continue }
+            XCTAssertNil(twin(r), "\(Mixer.name(r)) \(r)")
+        }
+    }
+
+    /// The deal that puts a flag's own colours back where they belong.
+    private func turn(of code: String) -> UInt64 {
+        (0..<200).first { t in Mixer.dye(Recipe(layout: code, colours: code, emblem: nil, turn: t)).allSatisfy { $0.from.distance(to: $0.to) < 0.1 } }!
+    }
+
+    /// Every layout and every emblem must turn up, so all of the real flags feed the generator.
+    func testEveryPartIsUsed() {
+        var rng = Seeded(3)
+        var layouts = Set<Int>(), emblems = Set<String>()
+        let every = Set(Atlas.shared.kit.values.map(\.layout)).count
+        for _ in 0..<4000 where layouts.count < every || emblems.count < Mixer.emblems.count {
+            let r = Mixer.shuffled(nil, using: &rng)
+            layouts.insert(Atlas.shared.kit[r.layout]!.layout)
+            if let e = r.emblem { emblems.insert(e) }
+        }
+        XCTAssertEqual(layouts.count, every)
+        XCTAssertEqual(emblems, Set(Mixer.emblems))
+    }
+}
+
+@MainActor
+final class PaintingTests: XCTestCase {
+    private static var painter: Painter?
+    /// How long the last frame took to draw.
+    private var seconds = 0.0
+
+    private func painter() async throws -> Painter {
+        if Self.painter == nil { Self.painter = await Painter.load() }
+        return try XCTUnwrap(Self.painter, "the brush did not compile")
+    }
+
+    /// Paints one frame and returns its pixels, premultiplied, as red, green, blue and alpha from 0 to 1.
+    private func pixels(_ p: Painter, _ paint: FlagPaint, head: Float = Painter.far, tail: Float = -1, width w: Int = 200, height h: Int = 140) throws -> [SIMD4<Float>] {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Painter.format, width: w, height: h, mipmapped: false)
+        d.usage = .renderTarget
+        let out = try XCTUnwrap(p.device.makeTexture(descriptor: d))
+        d.textureType = .type2DMultisample
+        d.sampleCount = Painter.samples
+        d.storageMode = .private
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = p.device.makeTexture(descriptor: d)
+        pass.colorAttachments[0].resolveTexture = out
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0)
+        pass.colorAttachments[0].storeAction = .multisampleResolve
+        let row = w * 4, buffer = try XCTUnwrap(p.device.makeBuffer(length: row * h, options: .storageModeShared))
+        let b = try XCTUnwrap(p.queue.makeCommandBuffer()), e = try XCTUnwrap(b.makeRenderCommandEncoder(descriptor: pass))
+        var f = Painter.Frame()
+        f.view = [Float(w), Float(h)]
+        f.size = [Float(80 * paint.aspect), 80]
+        f.origin = [8, 29]
+        f.time = 0.6
+        f.head = head
+        f.tail = tail
+        p.draw(paint, f, with: e)
+        e.endEncoding()
+        let blit = try XCTUnwrap(b.makeBlitCommandEncoder())
+        blit.copy(from: out, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(), sourceSize: MTLSize(width: w, height: h, depth: 1),
+                  to: buffer, destinationOffset: 0, destinationBytesPerRow: row, destinationBytesPerImage: row * h)
+        blit.endEncoding()
+        let begun = Date.now
+        b.commit()
+        b.waitUntilCompleted()
+        seconds = Date.now.timeIntervalSince(begun)
+        XCTAssertNil(b.error)
+        let raw = buffer.contents().assumingMemoryBound(to: UInt8.self)
+        return (0..<w * h).map { i in SIMD4(Float(raw[i * 4 + 2]), Float(raw[i * 4 + 1]), Float(raw[i * 4]), Float(raw[i * 4 + 3])) / 255 }
+    }
+
+    /// The share of paint whose hue is nowhere in a country's flag. Shading and paleness do not count.
+    private func strangeness(_ solid: [SIMD3<Float>], for code: String) -> Double {
+        func hue(_ v: SIMD3<Float>) -> (angle: Float, strength: Float) { (atan2(1.732 * (v.y - v.z), 2 * v.x - v.y - v.z), v.max() - v.min()) }
+        let own = (PaintSheet(Atlas.shared.drawing(code)).regions.map(\.color) + Atlas.shared.kit[code]!.palette)
+            .map { hue(SIMD3(Float($0.r), Float($0.g), Float($0.b))) }.filter { $0.strength > 0.25 }
+        let odd = solid.map(hue).filter { s in s.strength > 0.45 && !own.contains { abs(remainder(Double(s.angle - $0.angle), 2 * .pi)) < 0.5 } }
+        return Double(odd.count) / Double(max(solid.count, 1))
+    }
+
+    func testEveryFlagIsPaintedInItsOwnColours() async throws {
+        let p = try await painter()
+        func solid(_ code: String) throws -> [SIMD3<Float>] {
+            let paint = try XCTUnwrap(FlagPaint(XCTUnwrap(Cloth.country(code).image, code), seed: 1, painter: p), code)
+            return try pixels(p, paint).filter { $0.w > 0.85 }.map { SIMD3($0.x, $0.y, $0.z) / $0.w }
+        }
+        for c in Atlas.shared.countries {
+            let s = try solid(c.code)
+            XCTAssertGreaterThan(s.count, c.code == "np" ? 700 : 1200, "\(c.name) is barely there") // Nepal's is two pennants
+            XCTAssertLessThan(strangeness(s, for: c.code), 0.06, "\(c.name) has colours that are not its own")
+        }
+        // The check itself works: Ukraine's paint is not Japan's.
+        XCTAssertGreaterThan(strangeness(try solid("ua"), for: "jp"), 0.5)
+    }
+
+    func testAFlagIsPaintedOnAndBlowsAwayCompletely() async throws {
+        let p = try await painter()
+        let paint = try XCTUnwrap(FlagPaint(XCTUnwrap(Cloth.country("ke").image), seed: 1, painter: p))
+        func ink(_ head: Float, _ tail: Float) throws -> Float { try pixels(p, paint, head: head, tail: tail).reduce(0) { $0 + $1.w } }
+        func at(_ age: Double, _ leaving: Double?) throws -> Float {
+            let s = FlagStage.progress(age: age, leaving: leaving, brushTime: 0.75, blowTime: 0.5)
+            return try ink(s.head, s.tail)
+        }
+        let whole = try ink(Painter.far, -1)
+        XCTAssertEqual(try at(0, nil), 0, accuracy: 1)
+        XCTAssertGreaterThan(try at(0.35, nil), whole * 0.1)
+        XCTAssertLessThan(try at(0.35, nil), whole * 0.95)
+        XCTAssertEqual(try at(0.75, nil), whole, accuracy: whole * 0.01)
+        XCTAssertEqual(try at(5, 0), whole, accuracy: whole * 0.02, "it must not jump as it starts to leave")
+        XCTAssertLessThan(try at(5, 0.25), whole * 0.8)
+        XCTAssertEqual(try at(5, 0.5), 0, accuracy: whole * 0.002)
+    }
+
+    /// Painted at random, today's flag would give away the one the reader is asked to colour.
+    func testAnyFlagIsNeverTodaysNorTheSameTwice() {
+        var last: Cloth?
+        for _ in 0..<600 {
+            let next = Cloth.any(besides: last)
+            XCTAssertNotEqual(next, .country(Atlas.shared.today().code))
+            XCTAssertNotEqual(next, last)
+            last = next
+        }
+    }
+
+    func testTurningAPageGoesThereAtOnceAndCleansUp() async throws {
+        var visits = 0
+        Passage.turn { visits += 1 }
+        XCTAssertEqual(visits, 1, "the page must change straight away")
+        let over = try XCTUnwrap(Passage.window)
+        XCTAssertFalse(over.isUserInteractionEnabled, "touches must reach the page underneath")
+        XCTAssertFalse(over.isKeyWindow)
+        XCTAssertGreaterThan(Passage.clears.timeIntervalSinceNow, 0.7, "a game's clock waits until the board can be seen")
+
+        Passage.turn { visits += 1 }
+        XCTAssertEqual(visits, 2)
+        XCTAssertTrue(Passage.window === over, "a second turn in a hurry is not painted")
+
+        for _ in 0..<60 where Passage.window != nil { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertNil(Passage.window)
+        XCTAssertTrue(over.isHidden)
+        XCTAssertLessThan(Passage.clears.timeIntervalSinceNow, 0.2)
+    }
+
+    func testTheBrushIsFastEnoughForEveryFrame() async throws {
+        let p = try await painter()
+        let paint = try XCTUnwrap(FlagPaint(XCTUnwrap(Cloth.country("ke").image), seed: 1, painter: p))
+        _ = try pixels(p, paint)
+        var times: [Double] = []
+        for _ in 0..<12 { _ = try pixels(p, paint, width: 804, height: 840); times.append(seconds) }
+        let usual = times.sorted()[6]
+        XCTAssertLessThan(usual, 1.0 / 120, "\(usual * 1000) ms leaves too little of a frame for the rest of the app")
+    }
+}

@@ -1,0 +1,314 @@
+# The About page: its words, and where the flag text comes from. Tools/build_sources.py turns this into
+# FlagData/sources.json, which the app and the web version both read.
+#
+# First the words:                             = Heading | paragraph          (then, if wanted: | link title | address)
+# Then the main sources:                       * Title | what it is | address
+# Then one block per flag:                     @code | its article on English Wikipedia
+#                                              - Title | address        (anything else that was read for that flag)
+# "fotw" on a line of its own means the flag's page on Flags of the World.
+
+= About Hoist | Hoist shows 197 flags: those of the 193 members of the United Nations, and of Vatican City, Palestine, Kosovo and Taiwan. The hoist is the edge of a flag nearest the pole.
+= Reading the meanings | Few countries fix the meaning of their flag in law. Where a law, a constitution or a government sets one out, the text often says so. “Commonly”, “popularly” and “also read as” mark explanations that people give but that nobody has settled. “By tradition”, “in legend” and “said to” mark stories without firm evidence. The rest are the meanings that reference works usually give.
+= How it was checked | In December 2026 the text for every flag was compared with its Wikipedia article and its World Factbook entry. Palestine has no Factbook entry of its own. Where those sources disagreed, laws, constitutions, government pages, newspapers and Flags of the World were read as well. Claims that no source supported were taken out. Where the sources still differ, the text gives both accounts or keeps to what they share.
+= The drawings | The flags come from country-flags, a public-domain collection by Hampus Nilsson based on Wikimedia Commons. Three were redrawn here to match newer designs: Kyrgyzstan and South Sudan from 2023, and North Korea from 2026. The painted flags are made from the same drawings. | country-flags on GitHub | https://github.com/hampusborgos/country-flags
+
+* Wikipedia | The article on each flag, in English unless another language is named. | https://en.wikipedia.org/wiki/List_of_national_flags_of_sovereign_states
+* The World Factbook, CIA | The flag entry for every country here except Palestine, which has none. Read in a public archive because the Factbook itself has closed. | https://github.com/factbook/factbook.json
+* Flags of the World | Pages by flag researchers, with laws and decrees quoted. Used where the first two disagreed. | https://www.crwflags.com/fotw/flags/
+* World Population Prospects 2024, United Nations | How many people live in each country, estimated for July 2023 and read in Wikipedia’s copy of the table. This sets the levels in Flaggle. | https://population.un.org/wpp/
+* Constitute | National constitutions in English. Used where a constitution describes the flag. | https://www.constituteproject.org/
+
+@ad | Flag of Andorra
+@ae | Flag of the United Arab Emirates
+fotw
+@af | Flag of Afghanistan
+@ag | Flag of Antigua and Barbuda
+@al | Flag of Albania
+@am | Flag of Armenia
+@ao | Flag of Angola
+- Constitution of Angola, 2010 | https://www.constituteproject.org/constitution/Angola_2010
+@ar | Flag of Argentina
+@at | Flag of Austria
+@au | Flag of Australia
+@az | Flag of Azerbaijan
+@ba | Flag of Bosnia and Herzegovina
+@bb | Flag of Barbados
+@bd | Flag of Bangladesh
+@be | Flag of Belgium
+@bf | Flag of Burkina Faso
+fotw
+@bg | Flag of Bulgaria
+@bh | Flag of Bahrain
+fotw
+@bi | Flag of Burundi
+fotw
+@bj | Flag of Benin
+@bn | Flag of Brunei
+@bo | Flag of Bolivia
+fotw
+- Flags of the World: the decree of 2004 | https://www.crwflags.com/fotw/flags/bo_2004.html
+@br | Flag of Brazil
+@bs | Flag of the Bahamas
+@bt | Flag of Bhutan
+@bw | Flag of Botswana
+@by | Flag of Belarus
+fotw
+- President of the Republic of Belarus: the national flag | https://president.gov.by/en/president/detjam/flag
+@bz | Flag of Belize
+@ca | Flag of Canada
+@cd | Flag of the Democratic Republic of the Congo
+fotw
+- Constitution of the Democratic Republic of the Congo | https://www.constituteproject.org/constitution/Democratic_Republic_of_the_Congo_2011
+@cf | Flag of the Central African Republic
+@cg | Flag of the Republic of the Congo
+@ch | Flag of Switzerland
+@ci | Flag of Ivory Coast
+@cl | Flag of Chile
+@cm | Flag of Cameroon
+@cn | Flag of China
+@co | Flag of Colombia
+@cr | Flag of Costa Rica
+fotw
+- Wikipedia in Spanish: Bandera de Costa Rica | https://es.wikipedia.org/wiki/Bandera_de_Costa_Rica
+@cu | Flag of Cuba
+@cv | Flag of Cape Verde
+fotw
+- Constitution of Cape Verde, 1992 | https://www.constituteproject.org/constitution/Cape_Verde_1992
+@cy | Flag of Cyprus
+@cz | Flag of the Czech Republic
+@de | Flag of Germany
+@dj | Flag of Djibouti
+fotw
+- Wikipedia in French: Drapeau de Djibouti | https://fr.wikipedia.org/wiki/Drapeau_de_Djibouti
+@dk | Dannebrog
+@dm | Flag of Dominica
+@do | Flag of the Dominican Republic
+@dz | Flag of Algeria
+@ec | Flag of Ecuador
+@ee | Flag of Estonia
+@eg | Flag of Egypt
+fotw
+@er | Flag of Eritrea
+@es | Flag of Spain
+@et | Flag of Ethiopia
+fotw
+@fi | Flag of Finland
+fotw
+- Ministry of the Interior, Finland: history of the flag | https://intermin.fi/en/flag-and-arms/about-the-flag/history-of-the-flag
+@fj | Flag of Fiji
+@fm | Flag of the Federated States of Micronesia
+fotw
+@fr | Flag of France
+- Élysée: le drapeau français | https://www.elysee.fr/la-presidence/le-drapeau-francais
+@ga | Flag of Gabon
+@gb | Union Jack
+@gd | Flag of Grenada
+@ge | Flag of Georgia (country)
+@gh | Flag of Ghana
+@gm | Flag of the Gambia
+@gn | Flag of Guinea
+@gq | Flag of Equatorial Guinea
+- Constitution of Equatorial Guinea | https://www.constituteproject.org/constitution/Equatorial_Guinea_2012
+@gr | Flag of Greece
+@gt | Flag of Guatemala
+fotw
+- Prensa Libre: Día de la Bandera | https://www.prensalibre.com/vida/escenario/cuando-es-el-dia-de-la-bandera-en-guatemala/
+@gw | Flag of Guinea-Bissau
+- Constitution of Guinea-Bissau | https://www.constituteproject.org/constitution/Guinea_Bissau_1996
+@gy | Flag of Guyana
+@hn | Flag of Honduras
+@hr | Flag of Croatia
+@ht | Flag of Haiti
+fotw
+- Wikipedia in French: Drapeau d'Haïti | https://fr.wikipedia.org/wiki/Drapeau_d%27Ha%C3%AFti
+@hu | Flag of Hungary
+fotw
+- Constitution of Hungary | https://www.constituteproject.org/constitution/Hungary_2016
+@id | Flag of Indonesia
+@ie | Flag of Ireland
+fotw
+- Irish Examiner: origins of the tricolour | https://www.irishexaminer.com/opinion/commentanalysis/arid-41790848.html
+- Waterford News & Star: was the first tricolour flown in Waterford? | https://www.waterford-news.ie/news/was-the-first-irish-tricolour-flown-in-waterford-local-historian-unearths-potential-hard-truths_arid-89387.html
+- History Ireland | https://historyireland.com/reflections-on-irish-national-flags-1798-1848/
+@il | Flag of Israel
+@in | Flag of India
+@iq | Flag of Iraq
+fotw
+@ir | Flag of Iran
+@is | Flag of Iceland
+@it | Flag of Italy
+@jm | Flag of Jamaica
+@jo | Flag of Jordan
+@jp | Flag of Japan
+@ke | Flag of Kenya
+@kg | Flag of Kyrgyzstan
+fotw
+@kh | Flag of Cambodia
+@ki | Flag of Kiribati
+fotw
+@km | Flag of the Comoros
+fotw
+- Constitution of the Comoros, 2018 | https://www.constituteproject.org/constitution/Comoros_2018
+@kn | Flag of Saint Kitts and Nevis
+@kp | Flag of North Korea
+@kr | Flag of South Korea
+@kw | Flag of Kuwait
+@kz | Flag of Kazakhstan
+@la | Flag of Laos
+@lb | Flag of Lebanon
+fotw
+- Constitution of Lebanon | https://www.constituteproject.org/constitution/Lebanon_2004
+@lc | Flag of Saint Lucia
+@li | Flag of Liechtenstein
+@lk | Flag of Sri Lanka
+@lr | Flag of Liberia
+@ls | Flag of Lesotho
+@lt | Flag of Lithuania
+fotw
+- Wikipedia in Lithuanian: Lietuvos vėliava | https://lt.wikipedia.org/wiki/Lietuvos_v%C4%97liava
+@lu | Flag of Luxembourg
+fotw
+@lv | Flag of Latvia
+fotw
+@ly | Flag of Libya
+@ma | Flag of Morocco
+@mc | Flag of Monaco
+@md | Flag of Moldova
+fotw
+- Flags of the World: the flag law of 2010 | https://www.crwflags.com/fotw/flags/md_law.html
+- Wikipedia in Romanian: Drapelul Republicii Moldova | https://ro.wikipedia.org/wiki/Drapelul_Republicii_Moldova
+@me | Flag of Montenegro
+@mg | Flag of Madagascar
+fotw
+@mh | Flag of the Marshall Islands
+@mk | Flag of North Macedonia
+@ml | Flag of Mali
+@mm | Flag of Myanmar
+fotw
+- Constitution of Myanmar | https://www.constituteproject.org/constitution/Myanmar_2015
+@mn | Flag of Mongolia
+fotw
+@mr | Flag of Mauritania
+fotw
+- Burkina24, 17 August 2017 | https://burkina24.com/2017/08/17/la-mauritanie-officialise-le-changement-de-drapeau-et-la-suppression-du-senat/
+- Wikipedia: 2017 Mauritanian constitutional referendum | https://en.wikipedia.org/wiki/2017_Mauritanian_constitutional_referendum
+@mt | Flag of Malta
+fotw
+@mu | Flag of Mauritius
+@mv | Flag of the Maldives
+fotw
+- Constitution of the Maldives, 2008 | https://www.constituteproject.org/constitution/Maldives_2008
+@mw | Flag of Malawi
+fotw
+@mx | Flag of Mexico
+@my | Flag of Malaysia
+fotw
+@mz | Flag of Mozambique
+@na | Flag of Namibia
+@ne | Flag of Niger
+@ng | Flag of Nigeria
+@ni | Flag of Nicaragua
+fotw
+- Law on national symbols, 27 August 1971 | https://nicaragua.justia.com/nacionales/leyes/ley-sobre-caracteristicas-y-uso-de-los-simbolos-patrios-aug-27-1971/gdoc/
+- Wikipedia in Spanish: Bandera de Nicaragua | https://es.wikipedia.org/wiki/Bandera_de_Nicaragua
+@nl | Flag of the Netherlands
+- Wikipedia in Dutch: Vlag van Nederland | https://nl.wikipedia.org/wiki/Vlag_van_Nederland
+@no | Flag of Norway
+@np | Flag of Nepal
+@nr | Flag of Nauru
+fotw
+@nz | Flag of New Zealand
+@om | Flag of Oman
+fotw
+- Royal Decree 53/2004, in Arabic | https://qanoon.om/p/2004/rd2004053/
+@pa | Flag of Panama
+fotw
+- Panamá América: historia de la bandera | https://www.panamaamerica.com.pa/nacion/historia-de-la-bandera-panamena-303232
+- Wikipedia in Spanish: Bandera de Panamá | https://es.wikipedia.org/wiki/Bandera_de_Panam%C3%A1
+@pe | Flag of Peru
+fotw
+@pg | Flag of Papua New Guinea
+@ph | Flag of the Philippines
+@pk | Flag of Pakistan
+@pl | Flag of Poland
+fotw
+@ps | Flag of Palestine
+@pt | Flag of Portugal
+@pw | Flag of Palau
+@py | Flag of Paraguay
+@qa | Flag of Qatar
+@ro | Flag of Romania
+@rs | Flag of Serbia
+@ru | Flag of Russia
+fotw
+@rw | Flag of Rwanda
+fotw
+- Constitution of Rwanda | https://www.constituteproject.org/constitution/Rwanda_2015
+@sa | Flag of Saudi Arabia
+@sb | Flag of Solomon Islands
+fotw
+@sc | Flag of Seychelles
+fotw
+@sd | Flag of Sudan
+fotw
+@se | Flag of Sweden
+@sg | Flag of Singapore
+@si | Flag of Slovenia
+fotw
+@sk | Flag of Slovakia
+fotw
+@sl | Flag of Sierra Leone
+@sm | Flag of San Marino
+fotw
+- Wikipedia in Italian: Bandiera di San Marino | https://it.wikipedia.org/wiki/Bandiera_di_San_Marino
+@sn | Flag of Senegal
+@so | Flag of Somalia
+fotw
+@sr | Flag of Suriname
+@ss | Flag of South Sudan
+fotw
+- Eye Radio, 25 August 2023 | https://eyeradio.org/media-authority-warns-against-use-of-wrong-national-flag/
+@st | Flag of São Tomé and Príncipe
+fotw
+- Constitution of São Tomé and Príncipe | https://www.constituteproject.org/constitution/Sao_Tome_and_Principe_1990
+@sv | Flag of El Salvador
+fotw
+- El Salvador.com: the national flags | https://www.elsalvador.com/noticias/nacional/banderas-nacionales-simbolos-patrios/1292121/2026/
+@sy | Flag of Syria
+fotw
+@sz | Flag of Eswatini
+fotw
+@td | Flag of Chad
+@tg | Flag of Togo
+@th | Flag of Thailand
+@tj | Flag of Tajikistan
+@tl | Flag of Timor-Leste
+- Constitution of Timor-Leste, 2002 | https://www.constituteproject.org/constitution/East_Timor_2002
+@tm | Flag of Turkmenistan
+fotw
+@tn | Flag of Tunisia
+@to | Flag of Tonga
+@tr | Flag of Turkey
+@tt | Flag of Trinidad and Tobago
+@tv | Flag of Tuvalu
+@tw | Flag of the Republic of China
+@tz | Flag of Tanzania
+@ua | Flag of Ukraine
+@ug | Flag of Uganda
+@us | Flag of the United States
+@uy | Flag of Uruguay
+@uz | Flag of Uzbekistan
+@va | Flag of Vatican City
+fotw
+@vc | Flag of Saint Vincent and the Grenadines
+@ve | Flag of Venezuela
+fotw
+@vn | Flag of Vietnam
+fotw
+@vu | Flag of Vanuatu
+@ws | Flag of Samoa
+@xk | Flag of Kosovo
+@ye | Flag of Yemen
+@za | Flag of South Africa
+@zm | Flag of Zambia
+@zw | Flag of Zimbabwe

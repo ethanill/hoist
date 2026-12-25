@@ -1,0 +1,203 @@
+# Everything the search box knows how to name.
+#   name | other words for it | what it is a kind of
+# "Kind of" carries everything above it: search for "animal" and you get birds, and so eagles.
+
+[colours]
+red | scarlet, crimson |
+dark red | maroon, burgundy, carmine | red
+orange | saffron, amber |
+yellow | gold, golden |
+green | emerald |
+dark green | bottle green, forest green | green
+blue | azure |
+light blue | pale blue, sky blue, cyan, turquoise, aqua | blue
+dark blue | navy | blue
+purple | violet, mauve |
+brown | |
+grey | gray, silver |
+black | |
+white | |
+
+[describing]
+horizontal | |
+vertical | upright |
+diagonal | slanted |
+rising | |
+five-pointed | 5-pointed |
+six-pointed | 6-pointed |
+seven-pointed | 7-pointed |
+eight-pointed | 8-pointed |
+twelve-pointed | 12-pointed |
+fourteen-pointed | 14-pointed |
+twenty-four-pointed | 24-pointed |
+crossed | |
+
+[things]
+animal | creature, beast, wildlife |
+bird | winged | animal
+eagle | raptor, bird of prey | bird
+double-headed eagle | two-headed eagle | eagle
+condor | vulture, bird of prey | bird
+crane | crowned crane | bird
+parrot | sisserou | bird
+bird of paradise | raggiana | bird
+frigatebird | seabird | bird
+quetzal | | bird
+dove | pigeon | bird
+Zimbabwe Bird | statue, carving, soapstone | bird
+lion | big cat | animal
+leopard | big cat | animal
+dragon | mythical, monster | animal
+thunder dragon | druk | dragon
+horse | | animal
+cow | cattle, bull, ox | animal
+aurochs | cattle, bull, ox, bison | animal
+alpaca | llama | animal
+vicuña | llama | animal
+snake | serpent, rattlesnake, reptile | animal
+goat | | animal
+marten | weasel | animal
+boar's tusk | horn, spiral, pig |
+feather | plume, tassel |
+wing | |
+
+person | people, man, human, figure |
+woodcutter | worker, lumberjack | person
+St George and the dragon | knight, saint, rider, medal | horse, dragon, person
+hand | arm |
+
+sun | sunburst, sunshine, sunrise |
+Sun of May | face | sun
+sun disc | | sun, disc
+moon | |
+crescent | half moon | moon
+full moon | | moon, disc
+star | |
+Star of David | hexagram, Jewish, six-pointed, 6-pointed, Magen | star
+pentagram | seal of Solomon | star
+Southern Cross | constellation, crux | star
+globe | sphere, earth |
+rainbow | |
+flame | fire, torch |
+
+plant | vegetation, nature, flora |
+tree | | plant
+cedar | conifer, pine | tree
+palm tree | coconut | tree
+silk-cotton tree | kapok, ceiba | tree
+mahogany tree | | tree
+leaf | foliage, leaves | plant
+maple leaf | | leaf
+bo leaf | bodhi, pipal, fig | leaf
+namele leaf | cycad, fern | leaf
+palm branch | frond | leaf
+olive branch | twig | leaf
+laurel branch | twig | leaf
+wreath | garland, laurel | leaf
+flower | rose, rosette, blossom | plant
+fleur-de-lis | lily, iris | flower
+cactus | prickly pear, nopal | plant
+fruit | food | plant
+nutmeg | spice, seed, clove | fruit
+banana | | fruit
+pomegranate | | fruit
+wheat | grain, sheaf, cereal | plant, food
+sugar cane | | plant, food
+cornucopia | horn of plenty, coins |
+food | |
+
+weapon | arms |
+sword | sabre, scimitar, blade | weapon
+dagger | knife, khanjar, blade | weapon
+machete | knife, blade | weapon, tool
+spear | lance, assegai | weapon
+rifle | gun, firearm, musket, bayonet, Kalashnikov, AK | weapon
+cannon | gun, artillery | weapon
+axe | ax, hatchet | weapon, tool
+arrow | | weapon
+arrowhead | | arrow, triangle
+trident | fork | weapon
+tool | |
+woodcutting tools | axe, saw, paddle, oar, hammer, mallet | tool
+hoe | | tool
+wheel | |
+cogwheel | gear, cog, machine, industry | wheel
+Ashoka Chakra | chakra, dharma, spoke | wheel
+book | |
+Bible | gospel | book
+key | |
+crown | coronet, royal |
+papal tiara | pope | crown, hat
+hat | cap, headgear |
+mitre | bishop | hat
+Basotho hat | mokorotlo, straw | hat
+Phrygian cap | liberty | hat
+staff | stick, rod |
+crosier | crook | staff
+sceptre | mace | staff
+orb | | globe
+armillary sphere | astrolabe, navigation | globe
+jewel | gem, ball |
+drum | |
+anchor | |
+chain | |
+parasol | umbrella |
+scroll | parchment, paper |
+ship | boat, sail, steamer, vessel |
+
+building | architecture |
+temple | Angkor Wat, shrine | building
+mosque | | building
+castle | fort, fortress | building
+tower | | building
+pillar | column |
+mountain | peak |
+hill | | mountain
+volcano | | mountain
+Pitons | peak | mountain, triangle
+water | |
+sea | ocean | water
+river | | water
+wave | wavy | water
+map | island, outline |
+
+writing | text, words, letters, lettering, motto, inscription |
+Arabic writing | calligraphy, script, Allah, Islamic | writing
+Allah emblem | tulip | Arabic writing
+shahada | creed, faith | Arabic writing
+coat of arms | crest, heraldry, seal, emblem |
+shield | |
+Maasai shield | | shield
+Nguni shield | | shield
+pattern | ornament, decoration |
+woven pattern | embroidery, textile, folk | pattern
+carpet pattern | rug, gul | pattern
+checkerboard | chequy, chequered, checked, chess, squares | pattern
+soyombo | |
+tündük | yurt, tunduk, lattice |
+yin-yang | taegeuk, taegukgi, taijitu |
+trigram | |
+
+stripe | band, bar |
+tricolour | tricolor | stripe
+bicolour | bicolor | stripe
+cross | |
+Nordic cross | Scandinavian | cross
+saltire | diagonal cross, X | cross
+double cross | patriarchal | cross
+George Cross | medal | cross
+Union Jack | Union Flag, British, red, white, blue | cross, saltire
+triangle | wedge |
+disc | circle, round, dot, roundel, disk |
+diamond | rhombus, lozenge |
+canton | corner |
+quarters | quartered |
+rectangle | box |
+square | |
+pennant | |
+trapezium | trapezoid |
+border | frame, edge |
+serrated edge | zigzag, sawtooth, jagged |
+diagonal split | |
+ray | beam, fan |
+Y shape | pall |

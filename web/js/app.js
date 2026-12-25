@@ -1,0 +1,147 @@
+// Pages, tabs and the way between them.
+import { atlas, load, thumb } from './atlas.js';
+import { h, icon } from './dom.js';
+import { anyFlag, turn } from './passage.js';
+import { flagPage, indexPage, zoomPage } from './flags.js';
+import { cardsPage, learnPage, pairsPage } from './learn.js';
+import { colourPage } from './colour.js';
+import { flaggleHome, gamePage } from './flaggle.js';
+import { levels } from './round.js';
+import { generatorPage } from './generator.js';
+import { aboutPage } from './about.js';
+
+const app = document.getElementById('app'), nav = document.getElementById('tabs');
+const tabs = [['flags', 'Flags', 'flag', indexPage], ['learn', 'Learn', 'brush', learnPage], ['flaggle', 'Flaggle', 'puzzle', flaggleHome], ['generator', 'Generator', 'shuffle', generatorPage]];
+const known = code => atlas.byCode.has(code);
+
+/** A page is { el, title, tab?, shown?(painted), arriving?(), gone?(), leave?() }. One with a tab keeps the tab bar. */
+const roots = {};
+function build(hash) {
+  const [, tab = 'flags', a, b] = hash.split('/');
+  if (tab === 'flags' && known(a)) return b === 'zoom' ? zoomPage(a) : flagPage(a);
+  if (tab === 'about') return aboutPage();
+  if (tab === 'learn' && a === 'colour' && known(b)) return colourPage(b);
+  if (tab === 'learn' && a === 'cards') return cardsPage();
+  if (tab === 'learn' && a === 'pairs') return pairsPage();
+  if (tab === 'flaggle' && levels.some(l => l.id === a)) return gamePage(a);
+  const [id, , , make] = tabs.find(t => t[0] === tab) ?? tabs[0];
+  // The four main pages are made once, and stay as they were left.
+  return roots[id] ??= Object.assign(make(), { tab: id });
+}
+
+let stack = [], at = -1, page = null;
+
+function reveal(next, painted = false) {
+  if (page && page !== next) {
+    page.top = page.el.querySelector('.scroll')?.scrollTop;
+    page.el.hidden = true;
+  }
+  page = next;
+  if (!next.el.isConnected) app.append(next.el);
+  next.el.hidden = false;
+  next.el.classList.remove('waiting');
+  const scroll = next.el.querySelector('.scroll');
+  if (scroll && next.top) scroll.scrollTop = next.top;
+  frame(next);
+  next.shown?.(painted);
+  next.el.focus({ preventScroll: true });
+}
+
+function frame(p) {
+  document.body.classList.toggle('tabbed', !!p.tab);
+  document.title = p.title ? `${p.title} | Hoist` : 'Hoist: flags of the world';
+  for (const a of nav.children) a.toggleAttribute('aria-current', a.dataset.tab === p.tab);
+}
+
+/** Lets go of pages that can no longer be gone forward to. */
+function forget(pages) {
+  for (const p of pages) if (p && !Object.values(roots).includes(p)) { p.gone?.(); if (p !== page) p.el.remove(); }
+}
+
+/** Moves forward to a page. `flag` is what to paint on the way: any flag unless one is given, null for a page that paints its own. */
+export function go(hash, { flag, plain = false } = {}) {
+  if (hash === location.hash) return;
+  const next = build(hash), keepsTabs = !!next.tab && !!page?.tab;
+  forget(stack.slice(at + 1));
+  stack = [...stack.slice(0, at + 1), next];
+  at++;
+  history.pushState({ at }, '', hash);
+  if (plain) return reveal(next);
+  if (flag === null) {
+    // The new page goes on top at once with only its painting showing, while the brush clears the old one away.
+    let lifted = false;
+    turn({ flag: null, keepsTabs, swap: () => reveal(next, lifted), lift() {
+      lifted = true;
+      next.el.classList.add('waiting');
+      app.append(next.el);
+      next.el.hidden = false;
+      next.arriving?.();
+    } });
+  } else {
+    if (!next.el.isConnected) { next.el.hidden = true; app.append(next.el); }
+    turn({ flag: flag ?? anyFlag(), keepsTabs, swap: () => reveal(next, true) });
+  }
+}
+
+/** Leaves a page: back to where the reader came from, or up to its section if they came straight here. */
+export function leave(up) {
+  if (at > 0) return history.back();
+  history.replaceState({ at }, '', up);
+  const old = page;
+  stack[at] = build(up);
+  reveal(stack[at]);
+  forget([old]);
+}
+
+/** Changes the address without a new step in the history. */
+export function rename(hash, title) {
+  history.replaceState({ at }, '', hash);
+  page.title = title;
+  frame(page);
+}
+
+addEventListener('popstate', e => {
+  let to = e.state?.at;
+  if (to === undefined) { to = at + 1; history.replaceState({ at: to }, '', location.hash); stack = stack.slice(0, to); } // typed in by hand
+  at = to;
+  const next = stack[to] ??= build(location.hash);
+  reveal(next);
+  // A game or a quiz that has been left is over. Going forward to it starts another.
+  forget(stack.slice(to + 1));
+  stack.length = to + 1;
+});
+
+// Links to other pages are painted too, unless they are being opened in a new tab.
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#/"]');
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  e.preventDefault();
+  const hash = a.getAttribute('href');
+  go(hash, { flag: /^#\/flags\/\w\w$/.test(hash) ? null : undefined });
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') page?.leave?.(); });
+
+for (const [id, title, i] of tabs) nav.append(h('a', { href: `#/${id}`, 'data-tab': id }, icon(i), h('span', null, title)));
+
+async function start() {
+  try { await load(); } catch (e) {
+    console.error(e);
+    app.replaceChildren(h('div.page', null, h('div.empty', null, h('h2', null, 'The flags could not be loaded'), h('p', null, 'Check your connection, then try again.'), h('button.filled', { onclick: () => location.reload() }, 'Try again'))));
+    return;
+  }
+  // After a reload, earlier pages are made again when they are gone back to.
+  at = history.state?.at ?? 0;
+  history.replaceState({ at }, '', location.hash || '#/flags');
+  stack[at] = build(location.hash);
+  reveal(stack[at]);
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search.includes('offline'))) {
+    await navigator.serviceWorker.register('sw.js').catch(() => {});
+    if (matchMedia('(display-mode: standalone)').matches) {
+      navigator.storage?.persist?.();
+      const { active } = await navigator.serviceWorker.ready;
+      active.postMessage({ keep: atlas.countries.flatMap(c => [thumb(c.code), `data/art/${c.code}.json`]) });
+    }
+  }
+}
+start();

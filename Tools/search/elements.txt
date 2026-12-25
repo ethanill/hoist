@@ -1,0 +1,201 @@
+# What is on each flag, checked against the artwork. Used by the search box and shown under its results.
+#   code: element, element, ...
+# An element is [how many] [colours and other description] thing. Things and descriptions come from words.txt.
+# The colours of the whole flag are read from its artwork and need no entry.
+ad: blue yellow and red vertical tricolour, coat of arms, shield, two red cows, white mitre, yellow crosier, writing
+ae: red vertical stripe, green white and black horizontal stripes
+af: black red and green vertical tricolour, white mosque, white wheat, white shahada
+ag: yellow rising sun, two red triangles, black blue and white horizontal stripes
+al: black double-headed eagle
+am: red blue and orange horizontal tricolour
+ao: yellow star, yellow cogwheel, yellow machete, red and black horizontal bicolour
+ar: yellow Sun of May, blue and white horizontal stripes
+at: red and white horizontal stripes
+au: six white stars, white Southern Cross, Union Jack
+az: white crescent, white eight-pointed star, blue red and green horizontal tricolour
+ba: white stars, yellow triangle
+bb: black trident, blue and yellow vertical stripes
+bd: red sun disc
+be: black yellow and red vertical tricolour
+bf: yellow star, red and green horizontal bicolour
+bg: white green and red horizontal tricolour
+bh: red and white serrated edge
+bi: three red six-pointed stars, white saltire, white disc
+bj: green vertical stripe, yellow and red horizontal stripes
+bn: red crescent, red parasol, two red hands, red wings, yellow Arabic writing, red coat of arms, black and white diagonal stripes
+bo: coat of arms, black condor, white alpaca, green palm tree, mountain, yellow sun, yellow wheat, stars, rifles, cannons, axe, red yellow and green horizontal tricolour
+br: white stars, blue globe, yellow diamond, green writing
+bs: black triangle, blue and yellow horizontal stripes
+bt: white thunder dragon, white jewels, yellow and orange diagonal split
+bw: blue black and white horizontal stripes
+by: red and white woven pattern, red and green horizontal stripes
+bz: two woodcutters, coat of arms, shield, green mahogany tree, white ship, woodcutting tools, green wreath, writing, white disc, red horizontal stripes
+ca: red maple leaf, red and white vertical stripes
+cd: yellow star, red and yellow diagonal stripe
+cf: yellow star, red vertical stripe, blue white green and yellow horizontal stripes
+cg: yellow diagonal stripe, green triangle, red triangle
+ch: white cross, square
+ci: orange white and green vertical tricolour
+cl: white star, blue canton, white and red horizontal stripes
+cm: yellow star, green red and yellow vertical tricolour
+cn: five yellow stars
+co: yellow blue and red horizontal tricolour
+cr: coat of arms, shield, three green volcanoes, two white ships, blue sea, yellow rising sun, seven white stars, writing, blue white and red horizontal stripes
+cu: white star, red triangle, blue and white horizontal stripes
+cv: ten yellow stars, blue white and red horizontal stripes
+cy: orange map, two green olive branches
+cz: blue triangle, white and red horizontal bicolour
+de: black red and yellow horizontal tricolour
+dj: red star, white triangle, blue and green horizontal stripes
+dk: white Nordic cross
+dm: purple and green parrot, ten green stars, red disc, yellow black and white cross
+do: white cross, coat of arms, shield, Bible, yellow cross, yellow spears, green laurel branch, green palm branch, writing, blue and red quarters
+dz: red crescent, red star, green and white vertical bicolour
+ec: brown condor, coat of arms, white mountain, yellow sun, ship, blue river, axe, yellow blue and red horizontal tricolour
+ee: blue black and white horizontal tricolour
+eg: yellow eagle, yellow shield, yellow Arabic writing, red white and black horizontal tricolour
+er: yellow wreath, yellow olive branch, red triangle, green triangle, blue triangle
+es: coat of arms, shield, crowns, yellow castle, purple lion, two white pillars, yellow fleurs-de-lis, yellow chains, pomegranate, blue waves, writing, red and yellow horizontal stripes
+et: yellow pentagram, blue disc, green yellow and red horizontal tricolour
+fi: blue Nordic cross
+fj: coat of arms, shield, yellow lion, white dove, green palm tree, green sugar cane, green and yellow bananas, red cross, Union Jack
+fm: four white stars
+fr: blue white and red vertical tricolour
+ga: green yellow and blue horizontal tricolour
+gb: Union Jack
+gd: seven yellow stars, yellow nutmeg, red disc, red border, yellow and green triangles
+ge: five red crosses
+gh: black star, red yellow and green horizontal tricolour
+gm: red blue green and white horizontal stripes
+gn: red yellow and green vertical tricolour
+gq: coat of arms, shield, green silk-cotton tree, six yellow six-pointed stars, blue triangle, writing, green white and red horizontal tricolour
+gr: white cross, blue canton, blue and white horizontal stripes
+gt: green quetzal, coat of arms, two crossed rifles, two crossed swords, yellow scroll, green wreath, writing, blue and white vertical stripes
+gw: black star, red vertical stripe, yellow and green horizontal stripes
+gy: yellow arrowhead, red triangle
+hn: five blue stars, blue and white horizontal stripes
+hr: red and white checkerboard, coat of arms, shield, yellow goat, marten, three yellow leopards, crescent, stars, red white and blue horizontal tricolour
+ht: green palm tree, coat of arms, yellow cannons, rifles, drum, anchors, Phrygian cap, writing, blue and red horizontal bicolour
+hu: red white and green horizontal tricolour
+id: red and white horizontal bicolour
+ie: green white and orange vertical tricolour
+il: blue Star of David, blue and white horizontal stripes
+in: blue Ashoka Chakra, orange white and green horizontal tricolour
+iq: green Arabic writing, red white and black horizontal tricolour
+ir: red Allah emblem, white Arabic writing, green white and red horizontal tricolour
+is: red and white Nordic cross
+it: green white and red vertical tricolour
+jm: yellow saltire, green and black triangles
+jo: white seven-pointed star, red triangle, black white and green horizontal tricolour
+jp: red sun disc
+ke: red white and black Maasai shield, two crossed white spears, black red green and white horizontal stripes
+kg: yellow sun, red tündük
+kh: white temple, blue and red horizontal stripes
+ki: yellow frigatebird, yellow rising sun, blue and white waves
+km: white crescent, four white stars, green triangle, yellow white red and blue horizontal stripes
+kn: two white stars, black and yellow diagonal stripe, green triangle, red triangle
+kp: red star, white disc, blue white and red horizontal stripes
+kr: red and blue yin-yang, four black trigrams
+kw: black trapezium, green white and red horizontal tricolour
+kz: yellow sun, yellow eagle, yellow woven pattern
+la: white full moon, red and blue horizontal stripes
+lb: green cedar, red and white horizontal stripes
+lc: black yellow and white Pitons
+li: yellow crown, blue and red horizontal bicolour
+lk: yellow lion, yellow sword, four yellow bo leaves, green and orange vertical stripes, yellow border
+lr: white star, blue canton, eleven red and white horizontal stripes
+ls: black Basotho hat, blue white and green horizontal tricolour
+lt: yellow green and red horizontal tricolour
+lu: red white and blue horizontal tricolour
+lv: red and white horizontal stripes
+ly: white crescent, white star, red black and green horizontal tricolour
+ma: green pentagram
+mc: red and white horizontal bicolour
+md: brown eagle, coat of arms, shield, yellow aurochs, yellow star, yellow crescent, yellow flower, yellow cross, yellow sceptre, green olive branch, blue yellow and red vertical tricolour
+me: yellow double-headed eagle, coat of arms, shield, yellow crown, yellow lion, yellow sceptre, blue orb, yellow border
+mg: white vertical stripe, red and green horizontal stripes
+mh: white twenty-four-pointed star, orange and white diagonal stripes
+mk: yellow sun, yellow rays
+ml: green yellow and red vertical tricolour
+mm: white star, yellow green and red horizontal tricolour
+mn: yellow soyombo, yellow flame, yellow sun, yellow crescent, yellow yin-yang, red and blue vertical stripes
+mr: yellow crescent, yellow star, red and green horizontal stripes
+mt: grey George Cross, grey St George and the dragon, writing, white and red vertical bicolour
+mu: red blue yellow and green horizontal stripes
+mv: white crescent, green rectangle, red border
+mw: red rising sun, black red and green horizontal tricolour
+mx: brown eagle, coat of arms, snake, green cactus, green wreath, green white and red vertical tricolour
+my: yellow crescent, yellow fourteen-pointed star, blue canton, fourteen red and white horizontal stripes
+mz: yellow star, black rifle, black hoe, white book, red triangle, green black yellow and white horizontal stripes
+na: yellow sun, red and white diagonal stripe, blue triangle, green triangle
+ne: orange sun disc, orange white and green horizontal tricolour
+ng: green and white vertical stripes
+ni: coat of arms, yellow triangle, five green volcanoes, rainbow, red Phrygian cap, blue sea, yellow writing, blue and white horizontal stripes
+nl: red white and blue horizontal tricolour
+no: blue and white Nordic cross
+np: white crescent, white sun, two red pennants, blue border
+nr: white twelve-pointed star, yellow horizontal stripe
+nz: four red stars, red Southern Cross, Union Jack
+om: white dagger, two crossed white swords, red vertical stripe, white red and green horizontal stripes
+pa: blue star, red star, blue red and white quarters
+pe: coat of arms, shield, brown vicuña, green tree, yellow cornucopia, green wreath, green palm branch, red and white vertical stripes
+pg: yellow bird of paradise, five white stars, white Southern Cross, red and black diagonal split
+ph: yellow sun, three yellow stars, white triangle, blue and red horizontal bicolour
+pk: white crescent, white star, white vertical stripe
+pl: white and red horizontal bicolour
+ps: red triangle, black white and green horizontal tricolour
+pt: yellow armillary sphere, coat of arms, seven yellow castles, five blue shields, green and red vertical bicolour
+pw: yellow full moon
+py: yellow star, green wreath, writing, coat of arms, red white and blue horizontal tricolour
+qa: red and white serrated edge
+ro: blue yellow and red vertical tricolour
+rs: white double-headed eagle, coat of arms, shield, yellow crown, white cross, two yellow fleurs-de-lis, red blue and white horizontal tricolour
+ru: white blue and red horizontal tricolour
+rw: yellow sun, blue yellow and green horizontal tricolour
+sa: white shahada, white sword
+sb: five white stars, yellow diagonal stripe, blue triangle, green triangle
+sc: blue yellow red white and green diagonal rays
+sd: green triangle, red white and black horizontal tricolour
+se: yellow Nordic cross
+sg: white crescent, five white stars, red and white horizontal bicolour
+si: white mountain, coat of arms, shield, three yellow six-pointed stars, blue waves, white blue and red horizontal tricolour
+sk: white double cross, coat of arms, shield, three blue hills, white blue and red horizontal tricolour
+sl: green white and blue horizontal tricolour
+sm: three grey towers, white feathers, coat of arms, shield, yellow crown, green mountain, green wreath, writing, white and blue horizontal bicolour
+sn: green star, green yellow and red vertical tricolour
+so: white star
+sr: yellow star, green white and red horizontal stripes
+ss: yellow star, blue triangle, black red green and white horizontal stripes
+st: two black stars, red triangle, green and yellow horizontal stripes
+sv: coat of arms, yellow triangle, five green volcanoes, rainbow, red Phrygian cap, blue sea, green wreath, yellow writing, blue and white horizontal stripes
+sy: three red stars, green white and black horizontal tricolour
+sz: black and white Nguni shield, two yellow spears, yellow staff, blue feathers, blue yellow and red horizontal stripes
+td: blue yellow and red vertical tricolour
+tg: white star, red canton, five green and yellow horizontal stripes
+th: red white and blue horizontal stripes
+tj: yellow crown, seven yellow stars, red white and green horizontal tricolour
+tl: white star, black triangle, yellow triangle
+tm: white crescent, five white stars, red carpet pattern, yellow olive branches, red vertical stripe
+tn: red crescent, red star, white disc
+to: red cross, white canton
+tr: white crescent, white star
+tt: black and white diagonal stripe
+tv: nine yellow stars, Union Jack
+tw: white sun, blue canton
+tz: black and yellow diagonal stripe, green triangle, blue triangle
+ua: blue and yellow horizontal bicolour
+ug: black red and grey crane, white disc, black yellow and red horizontal stripes
+us: fifty white stars, blue canton, thirteen red and white horizontal stripes
+uy: yellow Sun of May, white canton, nine blue and white horizontal stripes
+uz: white crescent, twelve white stars, blue white red and green horizontal stripes
+va: two crossed yellow and grey keys, yellow papal tiara, square, yellow and white vertical bicolour
+vc: three green diamonds, blue yellow and green vertical stripes
+ve: eight white stars, yellow blue and red horizontal tricolour
+vn: yellow star
+vu: yellow boar's tusk, two crossed yellow namele leaves, black triangle, black and yellow Y shape
+ws: five white stars, white Southern Cross, blue canton
+xk: yellow map, six white stars
+ye: red white and black horizontal tricolour
+za: green Y shape, black triangle
+zm: orange eagle, red black and orange vertical stripes
+zw: yellow Zimbabwe Bird, red star, white triangle, green yellow red and black horizontal stripes
