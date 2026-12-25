@@ -11,7 +11,7 @@ An iOS app about the flags of the world, for adults and flag fans. SwiftUI, iOS 
 
 ## The painted flags
 
-Moving forward in the app is painted: a brush crosses the page leaving a flag in ink and wash, and the wind carries it off to show the next page. Painted flags also flap at the head of some pages. They are drawn live in Metal from the same artwork as everything else, so every flag and every generated design has one.
+Moving forward in the app is painted: a brush crosses the page leaving a flag in ink and wash, and the wind carries it off to show the next page. Painted flags also flap at the head of some pages, though not the index, which is only the search box and the flags. They are drawn live in Metal from the same artwork as everything else, so every flag and every generated design has one.
 
 - They are only ever transitions and page headers. Wherever a flag is there to be learned, matched or looked at closely, it is the plain, accurate one.
 - They never give away an answer. Going to colour a flag from memory shows blank cloth, and the flag of the day is never picked at random.

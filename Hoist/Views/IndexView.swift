@@ -4,7 +4,6 @@ struct IndexView: View {
     @Environment(Progress.self) private var progress
     @State private var query = UserDefaults.standard.string(forKey: "search") ?? ""
     @State private var continent: String?
-    @State private var header = Cloth.any()
     @State private var about = UserDefaults.standard.string(forKey: "open") == "about"
     @State private var path: [Country] = UserDefaults.standard.string(forKey: "open").flatMap(Atlas.shared.find).map { [$0] } ?? []
 
@@ -32,15 +31,6 @@ struct IndexView: View {
         NavigationStack(path: $path) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    if sought.isEmpty, continent == nil {
-                        PaintedFlag(cloth: header)
-                            .frame(height: 190)
-                            .frame(maxWidth: 520)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.trailing, 26) // clear of the A to Z strip
-                            .padding(.top, -6)
-                            .accessibilityHidden(true)
-                    }
                     LazyVStack(alignment: .leading, spacing: 26) {
                         ForEach(sections, id: \.letter) { section in
                             LetterSection(letter: section.letter, flags: section.flags, painted: progress.painted, open: open)

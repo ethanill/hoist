@@ -4,7 +4,6 @@ import { cloth, drawing, pickOut } from './art.js';
 import { distance } from './color.js';
 import { h, icon, iconButton, vector } from './dom.js';
 import { go, leave, rename } from './app.js';
-import { anyFlag } from './passage.js';
 import { progress } from './progress.js';
 import { find } from './search.js';
 import { Stage, still } from './stage.js';
@@ -16,7 +15,7 @@ export const flagImage = (code, props) => h(`img.flag${code === 'np' ? '.cut' : 
 export const hung = (code, props) => h('span.hung', null, flagImage(code, props));
 
 export function indexPage() {
-  const stage = new Stage({ className: 'header' }), list = h('div.list'), scrub = h('div.scrub', { 'aria-hidden': 'true' }), scroll = h('div.scroll', null, stage.el, list);
+  const list = h('div.list'), scrub = h('div.scrub', { 'aria-hidden': 'true' }), scroll = h('div.scroll', null, list);
   const title = h('h1.title', null, 'Flags of the world');
   const box = h('input', { type: 'search', placeholder: 'Country, capital or symbol', 'aria-label': 'Search by country, capital or symbol', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', oninput: render });
   const clear = h('button.clear', { 'aria-label': 'Clear text', onclick() { box.value = ''; render(); box.focus(); } }, icon('close'));
@@ -37,7 +36,6 @@ export function indexPage() {
     const named = found.named.filter(here), showing = found.showing.filter(x => here(x.country)), letters = [...new Set(named.map(c => c.letter))];
     title.textContent = only || 'Flags of the world';
     clear.hidden = !box.value;
-    stage.el.hidden = !!(sought || only);
     where.parentElement.classList.toggle('on', !!only);
     list.classList.toggle('searching', !!sought);
     list.replaceChildren(...letters.map(l => h('section.letter', { 'data-letter': l }, h('h2', null, l), h('div.grid', null, named.filter(c => c.letter === l).map(c => cell(c))))));
@@ -54,7 +52,6 @@ export function indexPage() {
     scrub.hidden = !!sought;
     scrub.replaceChildren(...letters.map(l => h('b', null, l)));
     scroll.scrollTop = 0;
-    if (!stage.el.hidden) stage.wake();
   }
 
   // Touch the letters and slide to jump.
@@ -77,8 +74,6 @@ export function indexPage() {
   render();
   let known = progress.paintedCount;
   return { el, title: '', shown() {
-    stage.show(stage.wanted ?? anyFlag());
-    stage.wake();
     if (known !== progress.paintedCount) { known = progress.paintedCount; const top = scroll.scrollTop; render(); scroll.scrollTop = top; }
   } };
 }

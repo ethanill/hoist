@@ -1,6 +1,7 @@
 // Pages, tabs and the way between them.
 import { atlas, load, thumb } from './atlas.js';
 import { h, icon } from './dom.js';
+import { painter } from './painter.js';
 import { anyFlag, turn } from './passage.js';
 import { flagPage, indexPage, zoomPage } from './flags.js';
 import { cardsPage, learnPage, pairsPage } from './learn.js';
@@ -134,6 +135,8 @@ async function start() {
   history.replaceState({ at }, '', location.hash || '#/flags');
   stack[at] = build(location.hash);
   reveal(stack[at]);
+  // Get the brush ready once the page is up, so the first turn of a page does not stutter.
+  setTimeout(painter, 400);
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search.includes('offline'))) {
     await navigator.serviceWorker.register('sw.js').catch(() => {});
