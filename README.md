@@ -4,7 +4,7 @@ An iOS app about the flags of the world, for adults and flag fans. SwiftUI, iOS 
 
 - **Flags**: 197 flags from A to Z, with a continent filter. Search by country, capital or what is on the flag: bird, green star, red white blue. Each has its date of adoption, official proportions, history and the meaning of its parts. Tap a part to pick it out on the flag. Tap the flag to zoom in.
 - **Learn**: colour flags from memory, flashcards that bring back the ones you miss, and a quiz on pairs that are easy to mix up.
-- **Flaggle**: drag each name onto its flag. The levels go by population: easy has 10 flags from the more populous half of all countries, medium has 25 spread across the most populous three quarters, and hard has 25 from the 50 least populous. The score is your time plus ten seconds for each mistake.
+- **Flaggle**: flags in a scrolling column, and beside it every name at once, from A to Z. Drag each name across to its flag, or tap one and then the other. The levels go by population: easy has 10 flags from the more populous half of all countries, medium has 25 spread across the most populous three quarters, and hard has 25 from the 50 least populous. The score is your time plus ten seconds for each mistake. Too many mistakes end the round without a score: 5 on easy, 10 on the others.
 - **Generator**: shuffles the layouts, colours and emblems of real flags into new ones. Lock the parts you like, save designs, share them as pictures.
 
 "Hoist" is the edge of a flag nearest the pole.
@@ -84,6 +84,6 @@ This rebuilds `FlagData` and stops if a meaning points at a colour or shape its 
 - The list is the 193 members of the United Nations plus Vatican City, Palestine, Kosovo and Taiwan.
 - Afghanistan is shown with the black, red and green flag of the republic, not the white flag the Taliban have flown since 2021.
 - The rule for each Flaggle level is in `Difficulty.groups`, in `Hoist/Model/FlaggleRound.swift`, with a copy in `web/js/round.js`.
-- Chad and Romania never appear in the same Flaggle round, and nor do Indonesia and Monaco, because their flags cannot be told apart fairly at that size.
+- Chad and Romania never appear in the same Flaggle round, and nor do Indonesia and Monaco, because their flags cannot be told apart fairly.
 - The generator rejects any design that turns out to be a real flag.
 - The histories and meanings were checked in December 2026 against Wikipedia and the World Factbook, and against laws, government pages and Flags of the World where those disagreed. No flag expert has reviewed them. Official meanings are given as such, and popular or legendary ones are worded that way.

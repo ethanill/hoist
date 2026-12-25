@@ -234,32 +234,74 @@ final class FlaggleTests: XCTestCase {
         XCTAssertTrue(r.isOver)
     }
 
-    func testCyclingShowsEveryNameAndLosesNone() {
-        var r = FlaggleRound(.hard, from: all)
-        let before = r.names
-        var seen = Set<String>()
-        for _ in 0..<5 { seen.formUnion(r.names.prefix(12)); r.cycle(12) }
-        XCTAssertEqual(seen, Set(before))
-        XCTAssertEqual(Set(r.names), Set(before))
-    }
-
-    /// All the flags must be on screen at once, down to the smallest phone.
-    func testBoardFits() {
-        for size in [CGSize(width: 343, height: 330), CGSize(width: 370, height: 480), CGSize(width: 1000, height: 760)] {
-            for d in Difficulty.allCases {
-                let f = BoardLayout.frames(count: d.count, in: size)
-                let page = CGRect(origin: .zero, size: size).insetBy(dx: -0.5, dy: -0.5)
-                XCTAssertEqual(f.count, d.count)
-                XCTAssertTrue(f.allSatisfy(page.contains))
-                XCTAssertGreaterThan(f[0].width, 34, "\(d) at \(size)")
-                for i in f.indices { for j in f.indices where i < j { XCTAssertFalse(f[i].intersects(f[j])) } }
-            }
+    func testTooManyMistakesEndTheRound() {
+        for d in Difficulty.allCases {
+            var r = FlaggleRound(d, from: all)
+            let a = r.flags[0], b = r.flags[1], c = r.flags[2]
+            XCTAssertTrue(r.place(c, on: c))
+            for _ in 0..<d.limit { XCTAssertFalse(r.isLost); XCTAssertFalse(r.place(a, on: b)) }
+            XCTAssertTrue(r.isLost)
+            XCTAssertFalse(r.isOver)
+            XCTAssertFalse(r.place(a, on: a), "nothing more can be matched")
+            XCTAssertEqual(r.matched, [c])
+            XCTAssertEqual(r.mistakes, d.limit)
         }
     }
 
-    func testBoardHasAFrameForEveryFlagEvenAtNoSize() {
-        for size in [CGSize.zero, CGSize(width: 0, height: 400), CGSize(width: 300, height: 1), CGSize(width: 5, height: 5)] {
-            XCTAssertEqual(BoardLayout.frames(count: 50, in: size).count, 50)
+    func testSheetMarksEveryFlagOnceInOrder() {
+        var r = FlaggleRound(.easy, from: all)
+        let a = r.flags[0], b = r.flags[1], c = r.flags[2], d = r.flags[3]
+        _ = r.place(a, on: a)
+        for name in [c, d, c, b] { _ = r.place(name, on: b) }
+        _ = r.place(d, on: c)
+        XCTAssertEqual(r.sheet.map(\.flag), r.flags)
+        XCTAssertEqual(r.sheet[0], .init(flag: a, mark: .right, said: []))
+        XCTAssertEqual(r.sheet[1], .init(flag: b, mark: .mixed, said: [c, d]), "still marked once it is matched, and each wrong name shown once")
+        XCTAssertEqual(r.sheet[2], .init(flag: c, mark: .mixed, said: [d]))
+        XCTAssertTrue(r.sheet.dropFirst(3).allSatisfy { $0.mark == .missed && $0.said.isEmpty })
+    }
+
+    func testNamesRunFromAToZAndFlagsDoNot() {
+        for d in Difficulty.allCases {
+            var r = FlaggleRound(d, from: all)
+            let shown = r.names.map { Atlas.shared[$0].spokenName }
+            XCTAssertEqual(shown, shown.sorted { $0.compare($1, options: [.diacriticInsensitive, .caseInsensitive]) == .orderedAscending })
+            XCTAssertEqual(Set(r.names), Set(r.flags))
+            XCTAssertNotEqual(r.names, r.flags)
+            let taken = r.names[3], rest = r.names.filter { $0 != taken }
+            XCTAssertTrue(r.place(taken, on: taken))
+            XCTAssertEqual(r.names, rest)
+        }
+        let names = FlaggleRound.aToZ(all).map { Atlas.shared[$0].spokenName }
+        XCTAssertEqual(names.count, 197)
+        XCTAssertLessThan(names.firstIndex(of: "Dominica")!, names.firstIndex(of: "DR Congo")!)
+        XCTAssertLessThan(names.firstIndex(of: "Qatar")!, names.firstIndex(of: "Republic of the Congo")!)
+    }
+
+    /// Every name is in view, in order and clear of the others, on the smallest phone as on an iPad.
+    @MainActor func testEveryNameFitsBesideTheFlags() {
+        for (width, height, least) in [(375, 599, 12), (375, 680, 13), (402, 730, 14), (440, 808, 15), (620, 1100, 17), (620, 700, 17)] as [(CGFloat, CGFloat, CGFloat)] {
+            for turn in 0..<60 {
+                let names = FlaggleRound(turn.isMultiple(of: 2) ? .medium : .hard, from: all).names.map { Atlas.shared[$0].spokenName }
+                let boxes = NameBoxes(names, in: CGSize(width: width, height: height), most: 17)
+                XCTAssertEqual(boxes.frames.count, 25)
+                XCTAssertGreaterThanOrEqual(boxes.size, least, "\(width) by \(height)")
+                XCTAssertGreaterThanOrEqual(boxes.flags, width == 620 ? 268 : width * 0.43 - 1)
+                let room = CGRect(x: 0, y: 0, width: width - boxes.flags - 20, height: height - 24)
+                for (a, b) in zip(boxes.frames, boxes.frames.dropFirst()) {
+                    XCTAssertTrue(b.minX > a.maxX && b.minY == a.minY || b.minY > a.maxY && b.minX == 0)
+                }
+                XCTAssertTrue(boxes.frames.allSatisfy { room.insetBy(dx: -0.5, dy: -0.5).contains($0) && $0.height >= 24 })
+            }
+        }
+        // The longest names that one round could ever hold, on the smallest phone.
+        for d in [Difficulty.medium, .hard] {
+            let each = d == .hard ? 25 : 1
+            let worst = d.groups(of: all).flatMap { $0.map { Atlas.shared[$0].spokenName }.sorted { $0.count > $1.count }.prefix(each) }
+            let boxes = NameBoxes(worst, in: CGSize(width: 375, height: 599), most: 20)
+            XCTAssertEqual(boxes.frames.count, 25)
+            XCTAssertLessThanOrEqual(boxes.frames.last!.maxY, 575)
+            XCTAssertGreaterThanOrEqual(boxes.size, 11)
         }
     }
 

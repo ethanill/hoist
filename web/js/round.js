@@ -2,10 +2,11 @@
 import { atlas } from './atlas.js';
 import { chance, shuffled } from './random.js';
 
+/** `limit` is how many mistakes end a round early, so that guessing at everything gets nowhere. */
 export const levels = [
-  { id: 'easy', count: 10, name: 'Easy', note: "From the more populous half of the world's countries" },
-  { id: 'medium', count: 25, name: 'Medium', note: 'Spread across the most populous three quarters' },
-  { id: 'hard', count: 25, name: 'Hard', note: 'From the 50 least populous countries' }];
+  { id: 'easy', count: 10, limit: 5, name: 'Easy', note: "From the more populous half of the world's countries" },
+  { id: 'medium', count: 25, limit: 10, name: 'Medium', note: 'Spread across the most populous three quarters' },
+  { id: 'hard', count: 25, limit: 10, name: 'Hard', note: 'From the 50 least populous countries' }];
 
 /**
  * The flags a round is dealt from, most populous first. It takes the same number from each group, so the 25 small
@@ -19,6 +20,10 @@ export function groups({ id, count }) {
   return Array.from({ length: count }, (_, i) => ranked.slice(at(i), at(i + 1)));
 }
 
+const plain = code => atlas.byCode.get(code).spokenName.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** In the order a reader would look for them: by the name as it is shown, accents aside. */
+export const aToZ = codes => codes.map(c => [plain(c), c]).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(x => x[1]);
+
 export class Round {
   constructor(level, rng = chance) {
     const from = groups(level), picked = [];
@@ -30,41 +35,30 @@ export class Round {
       }
     });
     this.flags = shuffled(picked, rng);
-    this.dealt = shuffled(this.flags, rng);
-    this.names = [...this.dealt];
+    this.names = aToZ(this.flags);
     this.matched = new Set();
     this.mixups = [];
+    this.limit = level.limit;
   }
   get isOver() { return !this.names.length; }
+  get isLost() { return this.mixups.length >= this.limit; }
 
   /** Tries a name on a flag. A wrong try is remembered so it can be shown at the end. */
   place(name, flag) {
-    if (!this.names.includes(name) || this.matched.has(flag)) return false;
+    if (this.isLost || !this.names.includes(name) || this.matched.has(flag)) return false;
     if (name !== flag) { this.mixups.push({ name, flag }); return false; }
     this.matched.add(flag);
     this.names = this.names.filter(n => n !== name);
     return true;
   }
 
-  /** Sends the first `n` names to the back so the next ones can be seen. */
-  cycle(n) { if (n < this.names.length) this.names = [...this.names.slice(n), ...this.names.slice(0, n)]; }
-}
-
-export const GAP = 8;
-
-/** Finds the biggest flag size at which every flag fits on screen at once. */
-export function boardFrames(count, W, H) {
-  if (W <= 0 || H <= 0) return Array.from({ length: count }, () => ({ x: 0, y: 0, w: 0, h: 0 }));
-  let c = 1, w = 0;
-  for (let n = 1; n <= Math.max(1, Math.min(count, 12)); n++) {
-    const rows = Math.ceil(count / n), fits = Math.min((W - GAP * (n - 1)) / n, (H - GAP * (rows - 1)) / rows * 1.5);
-    if (fits > w) { c = n; w = fits; }
+  /** How each flag went, in the order they were laid out, with the wrong names that were tried on it. */
+  get sheet() {
+    return this.flags.map(flag => {
+      const said = [...new Set(this.mixups.filter(m => m.flag === flag).map(m => m.name))];
+      return { flag, said, mark: said.length ? 'mixed' : this.matched.has(flag) ? 'right' : 'missed' };
+    });
   }
-  const h = w / 1.5, rows = Math.ceil(count / c);
-  // Spread the slack out rather than leaving it all at one edge.
-  const gx = c > 1 ? Math.min((W - w * c) / (c - 1), GAP * 3) : 0, gy = rows > 1 ? Math.min((H - h * rows) / (rows - 1), GAP * 3) : 0;
-  const x0 = (W - w * c - gx * (c - 1)) / 2, y0 = (H - h * rows - gy * (rows - 1)) / 2;
-  return Array.from({ length: count }, (_, i) => ({ x: x0 + i % c * (w + gx), y: y0 + Math.floor(i / c) * (h + gy), w, h }));
 }
 
 /** 83.4 becomes "1:23". */

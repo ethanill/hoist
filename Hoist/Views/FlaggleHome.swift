@@ -19,7 +19,7 @@ struct FlaggleHome: View {
                         Text("Flaggle")
                             .font(.bodoni(64, relativeTo: .largeTitle))
                             .accessibilityAddTraits(.isHeader)
-                        Text("The flags and the names are jumbled up. Drag each name onto its flag. The clock is running, and every mistake adds ten seconds.")
+                        Text("The flags are jumbled up and the names run from A to Z. Scroll through the flags, and drag each name across to its flag. The clock is running, and every mistake adds ten seconds. Five mistakes end an easy round, and ten end the others.")
                             .font(.body)
                     }
                     ForEach(Difficulty.allCases) { d in

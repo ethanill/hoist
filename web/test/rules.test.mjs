@@ -6,7 +6,7 @@ import { atlas, load, today } from '../js/atlas.js';
 import { name } from '../js/color.js';
 import { deal, dye, meanings, nameOf, realFlag, shuffle } from '../js/mixer.js';
 import { Seeded } from '../js/random.js';
-import { boardFrames, clock, groups, levels, Round } from '../js/round.js';
+import { aToZ, clock, groups, levels, Round } from '../js/round.js';
 import { find } from '../js/search.js';
 
 const read = p => JSON.parse(readFileSync(new URL(p, import.meta.url)));
@@ -59,7 +59,7 @@ test('colours have the same names', () => {
 });
 
 test('the levels have the same flags, sizes and words as the app', () => {
-  assert.deepEqual(levels.map(l => ({ name: l.name, count: l.count, note: l.note, groups: groups(l) })), app.levels);
+  assert.deepEqual(levels.map(l => ({ name: l.name, count: l.count, limit: l.limit, note: l.note, groups: groups(l) })), app.levels);
 });
 
 test('a round of Flaggle', () => {
@@ -69,6 +69,8 @@ test('a round of Flaggle', () => {
     for (const g of from) assert.equal(r.flags.filter(c => g.includes(c)).length, level.count / from.length, 'the same number from each group');
     if (level.id === 'medium') assert.notDeepEqual(r.flags, from.map(g => g.find(c => r.flags.includes(c))), 'the board does not give away the order');
     assert.deepEqual([...r.names].sort(), [...r.flags].sort());
+    assert.deepEqual(r.names, app.aToZ.filter(c => r.flags.includes(c)), 'names run from A to Z, as in the app');
+    assert.notDeepEqual(r.flags, r.names, 'the flags are jumbled');
     for (const t of atlas.twins) assert.ok(!t.every(c => r.flags.includes(c)), 'twins are never dealt together');
   }
   const r = new Round(levels[0]), [a, b] = r.flags;
@@ -77,12 +79,36 @@ test('a round of Flaggle', () => {
   assert.equal(r.place(a, a), true);
   assert.equal(r.place(b, a), false);
   assert.equal(r.mixups.length, 1, 'a finished flag cannot be got wrong');
-  const front = r.names[0];
-  r.cycle(2);
-  assert.equal(r.names.indexOf(front), 7);
+  assert.deepEqual(r.names, aToZ(r.flags.slice(1)), 'what is left stays in order');
   for (const c of r.flags) r.place(c, c);
   assert.ok(r.isOver);
   assert.equal(clock(83.4), '1:23');
+});
+
+test('too many mistakes end a round', () => {
+  for (const level of levels) {
+    const r = new Round(level), [a, b, c] = r.flags;
+    assert.ok(r.place(c, c));
+    for (let k = 0; k < level.limit; k++) { assert.ok(!r.isLost); assert.equal(r.place(a, b), false); }
+    assert.ok(r.isLost && !r.isOver);
+    assert.equal(r.place(a, a), false, 'nothing more can be matched');
+    assert.equal(r.matched.size, 1);
+    r.place(a, b);
+    assert.equal(r.mixups.length, level.limit);
+  }
+});
+
+test('the sheet at the end marks every flag once, in the order it was laid out', () => {
+  const r = new Round(levels[0]), [a, b, c, d] = r.flags;
+  r.place(a, a);
+  r.place(c, b); r.place(d, b); r.place(c, b); r.place(b, b);
+  r.place(d, c);
+  const marks = r.sheet;
+  assert.deepEqual(marks.map(m => m.flag), r.flags);
+  assert.deepEqual(marks[0], { flag: a, said: [], mark: 'right' });
+  assert.deepEqual(marks[1], { flag: b, said: [c, d], mark: 'mixed' }, 'still marked once it is matched, and each wrong name shown once');
+  assert.deepEqual(marks[2], { flag: c, said: [d], mark: 'mixed' });
+  assert.ok(marks.slice(3).every(m => m.mark === 'missed' && !m.said.length));
 });
 
 test('the About page has its words, and sources for every flag', () => {
@@ -91,15 +117,4 @@ test('the About page has its words, and sources for every flag', () => {
   assert.ok(s.main.length && s.main.every(m => m.about && link(m)));
   assert.deepEqual(Object.keys(s.flags).sort(), atlas.countries.map(c => c.code).sort());
   assert.ok(Object.values(s.flags).every(ls => ls.length && ls.every(link)));
-});
-
-test('every flag fits on the board', () => {
-  for (const { count } of levels) for (const [w, h] of [[343, 380], [288, 300], [900, 500], [700, 900]]) {
-    const f = boardFrames(count, w, h);
-    assert.equal(f.length, count);
-    for (const a of f) {
-      assert.ok(a.x >= -0.01 && a.y >= -0.01 && a.x + a.w <= w + 0.01 && a.y + a.h <= h + 0.01);
-      assert.ok(f.every(b => a === b || a.x + a.w <= b.x + 0.01 || b.x + b.w <= a.x + 0.01 || a.y + a.h <= b.y + 0.01 || b.y + b.h <= a.y + 0.01));
-    }
-  }
 });

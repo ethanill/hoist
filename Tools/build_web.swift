@@ -85,7 +85,8 @@ write([
         let hits = (0..<96).map { i in s.region(at: CGPoint(x: (Double(i % 12) + 0.5) / 12 * size.width, y: (Double(i / 12) + 0.5) / 8 * size.height)) ?? -1 }
         return ["code": code, "palette": s.palette(seed: 7).map(\.hex), "hits": hits, "own": s.regions.indices.map { s.region(at: s.anchor($0)) ?? -1 }]
     },
-    "levels": Difficulty.allCases.map { ["name": $0.name, "count": $0.count, "note": $0.note, "groups": $0.groups(of: atlas.countries)] as [String: Any] },
+    "levels": Difficulty.allCases.map { ["name": $0.name, "count": $0.count, "limit": $0.limit, "note": $0.note, "groups": $0.groups(of: atlas.countries)] as [String: Any] },
+    "aToZ": FlaggleRound.aToZ(atlas.countries),
     "days": (1...28).map { d -> String in day.day = d; return atlas.today(Calendar.current.date(from: day)!).code },
     "colours": Dictionary(uniqueKeysWithValues: Set(atlas.kit.values.flatMap(\.palette)).map { ($0.hex, $0.name) }),
 ] as [String: Any], CommandLine.arguments[2])

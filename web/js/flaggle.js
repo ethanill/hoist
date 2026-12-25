@@ -1,4 +1,4 @@
-// Flaggle: the flags and the names are jumbled up. Drag each name onto its flag, against the clock.
+// Flaggle: flags down one side, names down the other. Match them against the clock.
 import { atlas, country } from './atlas.js';
 import { cloth, describe } from './art.js';
 import { name as colourName } from './color.js';
@@ -7,14 +7,14 @@ import { go, leave } from './app.js';
 import { flagImage, hung } from './flags.js';
 import { anyFlag, clears, turn } from './passage.js';
 import { progress, total } from './progress.js';
-import { boardFrames, clock, GAP, levels, Round } from './round.js';
+import { clock, levels, Round } from './round.js';
 import { Stage } from './stage.js';
 
 export function flaggleHome() {
   const stage = new Stage({ className: 'header' }), cards = h('div.levels');
   const samples = levels.map(l => new Round(l).flags);
   const el = h('main.page.flaggle', { tabindex: '-1' }, h('div.scroll', null, h('div.column', null, stage.el, h('h1', null, 'Flaggle'),
-    h('p', null, 'The flags and the names are jumbled up. Drag each name onto its flag. The clock is running, and every mistake adds ten seconds.'), cards)));
+    h('p', null, 'The flags are jumbled up and the names run from A to Z. Scroll through the flags, and drag each name across to its flag. The clock is running, and every mistake adds ten seconds. Five mistakes end an easy round, and ten end the others.'), cards)));
   return { el, title: 'Flaggle', shown() {
     // Each level is shown as what it is: that many flags, from the countries it uses.
     cards.replaceChildren(...levels.map((l, i) => {
@@ -29,33 +29,6 @@ export function flaggleHome() {
   } };
 }
 
-const CHIP = 34, SPACE = 6;
-const widths = new Map();
-/** Measured on a real chip, since a small error in each adds up along a row. */
-function chipWidth(code) {
-  if (!widths.has(code)) {
-    const c = h('span.chip', { 'aria-hidden': 'true', style: { position: 'absolute', visibility: 'hidden' } }, country(code).spokenName);
-    document.body.append(c);
-    widths.set(code, c.getBoundingClientRect().width + 0.05);
-    c.remove();
-  }
-  return widths.get(code);
-}
-/** As many names from the front of the queue as fit in the tray. */
-function fitting(names, width, rows) {
-  let row = 1, x = 0;
-  const out = [];
-  for (const code of names) {
-    const w = chipWidth(code);
-    if (x > 0 && x + w > width) { row++; x = 0; }
-    if (row > rows) break;
-    x += w + SPACE;
-    out.push(code);
-  }
-  return out;
-}
-const rowsFor = (names, width) => { let r = 1; while (r < 12 && fitting(names, width, r).length < names.length) r++; return r; };
-
 export function gamePage(id) {
   const el = h('main.page.game', { tabindex: '-1' });
   const level = levels.find(l => l.id === id), out = () => leave('#/flaggle');
@@ -63,120 +36,165 @@ export function gamePage(id) {
 
   function play() {
     const round = new Round(level);
-    let start = Math.max(performance.now(), clears), held = null, frames = [], over = null, finished = false;
+    let start = Math.max(performance.now(), clears), held = null, finished = false;
     const time = h('span.time', { role: 'timer', 'aria-label': 'Time' }, '0:00'), note = h('span.note', { role: 'status' }), done = h('b'), slips = h('span');
-    const board = h('div.field'), tray = h('div.tray'), more = h('button.more'), hand = h('div.hand', null, tray, more);
-    const flags = round.flags.map(code => {
-      const b = h('button.spot', { 'aria-label': describe(code, colourName), onclick() { if (held) place(held, code); } }, flagImage(code));
-      board.append(b);
-      return { code, b };
-    });
+    const flags = h('div.side.flags', { role: 'group', 'aria-label': 'Flags' }), names = h('div.side.names', { role: 'group', 'aria-label': 'Names, A to Z' });
     const ticker = setInterval(() => { time.textContent = clock(Math.max(0, performance.now() - start) / 1000); }, 200);
-
-    const layout = () => {
-      frames = boardFrames(flags.length, board.clientWidth, board.clientHeight);
-      flags.forEach(({ b }, i) => { const f = frames[i]; Object.assign(b.style, { left: `${f.x}px`, top: `${f.y}px`, width: `${f.w}px`, height: `${f.h}px` }); b.classList.toggle('roomy', f.w > 84); });
-    };
-    const watch = new ResizeObserver(() => { deal(); layout(); });
-    stop = () => { clearInterval(ticker); watch.disconnect(); };
+    stop = () => clearInterval(ticker);
 
     function score() {
       done.textContent = `${round.matched.size} of ${round.flags.length}`;
-      slips.textContent = count(round.mixups.length, 'mistake');
+      slips.textContent = `${round.mixups.length} of ${count(round.limit, 'mistake')}`;
+      slips.classList.toggle('near', round.limit - round.mixups.length <= 2);
     }
-    /** Room for every name, up to a little under half the screen. On a small phone the rest are dealt a tray at a time. */
-    function deal() {
-      const width = hand.clientWidth;
-      if (!width) return;
-      const most = Math.max(3, Math.floor(el.clientHeight * 0.45 / (CHIP + SPACE))), all = rowsFor(round.dealt, width);
-      // The button for the rest is as tall as a row, so one more row of names can have its place.
-      const rows = all <= most + 1 ? all : most, shown = fitting(round.names, width, rows);
-      tray.style.minHeight = `${rows * (CHIP + SPACE)}px`;
-      tray.replaceChildren(...shown.map(chip));
-      const rest = round.names.length - shown.length;
-      more.hidden = !rest;
-      more.replaceChildren(icon('turn'), `Show other names (${rest} more)`);
-      more.onclick = () => { held = null; round.cycle(shown.length); deal(); };
+    function hold(b) {
+      held?.setAttribute('aria-pressed', 'false');
+      held = b;
+      held?.setAttribute('aria-pressed', 'true');
     }
-    function hold(code) {
-      held = code;
-      for (const c of tray.children) c.setAttribute('aria-pressed', String(c.dataset.code === held));
-      board.classList.toggle('ready', !!held);
-    }
+    const live = b => !b.matches('.done, .leaving');
 
-    function chip(code) {
-      const c = h('button.chip', { 'data-code': code, 'aria-pressed': String(held === code) }, country(code).spokenName);
-      let from = null, ghost = null, dragged = false;
-      // The name rides above the finger so it can be read, and it is the name that is aimed. A name would hide a small
-      // flag completely, so there it hangs below and points up at its target.
-      const small = () => (frames[0]?.h ?? 0) < 64;
-      const aim = e => [e.clientX, e.clientY - (e.pointerType === 'mouse' ? 0 : small() ? 72 : 38)];
-      const follow = e => {
-        const [x, y] = aim(e);
-        ghost.style.transform = `translate(${x}px, ${y + (small() ? 34 : 0)}px) translate(-50%, -50%) scale(1.08)`;
-        mark(target(x, y));
+    /** A flag or a name. It can be dragged to the other side, or tapped and then its partner tapped. */
+    function piece(isFlag, code) {
+      const label = country(code).spokenName;
+      const b = isFlag ? h('button.spot', { 'aria-label': describe(code, colourName), 'aria-pressed': 'false' }, flagImage(code)) : h('button.tag', { 'aria-pressed': 'false' }, label);
+      const other = isFlag ? names : flags;
+      let from = null, at = null, way = null, ghost = null, over = null, moved = false, press = 0, edge = 0, last = 0;
+
+      const target = () => {
+        const r = other.getBoundingClientRect();
+        if (at[0] < r.left || at[0] > r.right || at[1] < r.top || at[1] > r.bottom) return null;
+        return [...other.children].find(x => { const q = x.getBoundingClientRect(); return live(x) && at[0] >= q.left - 2.5 && at[0] <= q.right + 2.5 && at[1] >= q.top - 2.5 && at[1] <= q.bottom + 2.5; }) ?? null;
       };
-      const end = (e, drop) => {
+      const mark = x => { if (x === over) return; over?.classList.remove('over'); over = x; over?.classList.add('over'); };
+      // Held near the top or bottom of the flags for a moment, they scroll along.
+      const carry = now => {
+        if (!ghost || !el.isConnected) return;
+        const r = other.getBoundingClientRect(), inside = at[0] >= r.left && at[0] <= r.right, to = !inside ? 0 : at[1] < r.top + 60 ? -1 : at[1] > r.bottom - 60 ? 1 : 0;
+        if (!to) edge = 0; else if (!edge) edge = now; else if (now - edge > 300) other.scrollTop += Math.round(to * 420 * Math.min(now - last, 50) / 1000);
+        last = now;
+        mark(target());
+        requestAnimationFrame(carry);
+      };
+      // The piece rides above a finger so that it can be seen. The finger itself does the aiming.
+      const follow = touch => { ghost.style.transform = `translate(${at[0]}px, ${at[1] - (touch ? 46 : 0)}px) translate(-50%, -50%)`; };
+      const lift = touch => {
+        way = 'drag';
+        hold(null);
+        note.textContent = '';
+        ghost = h(`span.lifted${isFlag ? '' : '.tag'}`, { 'aria-hidden': 'true' }, isFlag ? flagImage(code) : label);
+        el.append(ghost);
+        b.classList.add('gone');
+        edge = 0;
+        follow(touch);
+        requestAnimationFrame(carry);
+      };
+      const end = drop => {
+        clearTimeout(press);
         from = null;
         if (!ghost) return;
+        const t = drop && target();
         ghost.remove();
         ghost = null;
-        c.classList.remove('gone');
+        b.classList.remove('gone');
         mark(null);
-        const t = drop && target(...aim(e));
-        if (t) place(code, t);
+        if (t) match(b, t);
       };
-      c.addEventListener('pointerdown', e => { if (e.button) return; from = [e.clientX, e.clientY]; dragged = false; c.setPointerCapture(e.pointerId); });
-      c.addEventListener('pointermove', e => {
-        if (!from) return;
-        if (!ghost && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 4) {
-          dragged = true;
-          hold(null);
-          ghost = h(`span.chip.lifted${small() ? '.pointing' : ''}`, { 'aria-hidden': 'true' }, country(code).spokenName);
-          el.append(ghost);
-          c.classList.add('gone');
-        }
-        if (ghost) follow(e);
+      // On a flag, a finger heading for the names drags, even at a steep slant, and one going up or down scrolls. Names do not scroll.
+      const steer = (x, y) => {
+        const across = x - from[0], along = Math.abs(y - from[1]);
+        if (!way && Math.hypot(across, along) > 5) way = !isFlag || across > along * 0.55 ? 'drag' : 'scroll';
+        return way;
+      };
+      b.addEventListener('pointerdown', e => {
+        if (e.button || !e.isPrimary || !live(b)) return;
+        from = at = [e.clientX, e.clientY];
+        way = null;
+        moved = false;
+        clearTimeout(press);
+        // A short press picks it up whichever way it then goes.
+        if (e.pointerType === 'mouse') b.setPointerCapture(e.pointerId); else press = setTimeout(() => { if (from && !way && live(b)) lift(true); }, 220);
       });
-      c.addEventListener('pointerup', e => end(e, true));
-      c.addEventListener('pointercancel', e => end(e, false));
-      c.addEventListener('click', () => { if (dragged) { dragged = false; return; } hold(held === code ? null : code); });
-      return c;
+      b.addEventListener('pointermove', e => {
+        if (!from || !e.isPrimary) return;
+        const touch = e.pointerType !== 'mouse';
+        at = [e.clientX, e.clientY];
+        if (Math.hypot(at[0] - from[0], at[1] - from[1]) > 5) {
+          if (!ghost && (!touch || steer(...at) === 'drag')) lift(touch);
+          if (ghost) moved = true;
+        }
+        if (ghost) follow(touch);
+      });
+      b.addEventListener('touchmove', e => { if (from && e.cancelable && (ghost || steer(e.touches[0].clientX, e.touches[0].clientY) !== 'scroll')) e.preventDefault(); }, { passive: false });
+      b.addEventListener('pointerup', () => end(moved));
+      b.addEventListener('pointercancel', () => end(false));
+      b.addEventListener('click', () => {
+        if (moved) { moved = false; return; }
+        if (!live(b)) return;
+        if (held && held.classList.contains('spot') !== isFlag) match(held, b); else hold(held === b ? null : b);
+      });
+      Object.assign(b, { code, isFlag });
+      return b;
     }
 
-    function target(x, y) {
-      const b = board.getBoundingClientRect(), px = x - b.left, py = y - b.top;
-      let best = null, near = Infinity;
-      frames.forEach((f, i) => {
-        if (round.matched.has(round.flags[i]) || px < f.x - GAP || py < f.y - GAP || px > f.x + f.w + GAP || py > f.y + f.h + GAP) return;
-        const d = Math.hypot(f.x + f.w / 2 - px, f.y + f.h / 2 - py);
-        if (d < near) { near = d; best = round.flags[i]; }
-      });
-      return best;
-    }
-    function mark(code) {
-      if (code === over) return;
-      over = code;
-      for (const f of flags) f.b.classList.toggle('over', f.code === code);
-    }
-    function place(name, code) {
-      if (round.matched.has(code) || finished) return;
-      hold(null);
-      const { b } = flags.find(f => f.code === code);
-      if (round.place(name, code)) {
-        note.textContent = '';
-        b.classList.add('done');
-        b.setAttribute('aria-label', `${country(code).spokenName}, matched`);
-        b.append(h('span.tick', null, icon('check'), h('span', null, country(code).spokenName)));
-        deal();
-        if (round.isOver) finish(code);
-      } else {
-        note.textContent = `That isn't ${country(name).spokenName}.`;
-        b.classList.remove('shake');
+    /** Takes a piece away and passes the keyboard on to its neighbour. Flags close up. Names stay where they are, so that none moves under a finger. */
+    function close(b) {
+      if (b.matches(':focus-visible')) {
+        const all = [...b.parentNode.children], i = all.indexOf(b);
+        (all.slice(i + 1).find(live) ?? all.slice(0, i).findLast(live))?.focus({ preventScroll: !b.isFlag });
+      }
+      if (b.isFlag) {
+        b.style.height = `${b.offsetHeight}px`;
         b.getBoundingClientRect();
-        b.classList.add('shake');
+        setTimeout(() => { b.remove(); cue(); }, 240);
+      }
+      b.classList.add('leaving');
+    }
+    /** Shows that there are more flags below. */
+    const cue = () => flags.classList.toggle('more', flags.scrollHeight - flags.scrollTop - flags.clientHeight > 20);
+    /** Finds the largest text, and then the tallest boxes, that let every name be seen at once. Before the text gets small, the flags give up some width. */
+    function fit() {
+      const room = names.getBoundingClientRect().bottom - parseFloat(getComputedStyle(names).paddingBottom);
+      if (!names.clientHeight) return;
+      const fits = (share, size, tall) => {
+        el.style.setProperty('--share', `${share}%`);
+        el.style.setProperty('--size', `${size}px`);
+        el.style.setProperty('--tall', `${tall}px`);
+        return names.lastChild.getBoundingClientRect().bottom <= room + 0.5;
+      };
+      const most = Math.min(parseFloat(getComputedStyle(document.documentElement).fontSize), 20), snug = size => Math.round(size * 1.15 + 10);
+      let share = 52, size = most, tall = 46;
+      while (!fits(share, size, snug(size)) && size > 9) {
+        if (size > 14 || share <= 43) size -= 0.5; else { share -= 3; size = Math.min(most, size + 1); }
+      }
+      while (!fits(share, size, tall) && tall > snug(size)) tall--;
+    }
+    function match(a, b) {
+      if (finished) return;
+      hold(null);
+      const [flag, name] = a.isFlag ? [a, b] : [b, a], label = country(name.code).spokenName;
+      if (round.place(name.code, flag.code)) {
+        note.textContent = '';
+        flag.classList.add('done');
+        flag.setAttribute('aria-label', `${label}, matched`);
+        flag.append(h('span.tick', null, icon('check'), h('span', null, label)));
+        close(name);
+        if (round.isOver) finish(flag.code); else setTimeout(() => close(flag), 650);
+      } else {
+        note.textContent = round.limit - round.mixups.length === 1 ? 'One more mistake ends the round.' : `That isn't ${label}.`;
+        flag.classList.remove('shake');
+        flag.getBoundingClientRect();
+        flag.classList.add('shake');
+        if (round.isLost) lose();
       }
       score();
+    }
+    /** No score, and no painting either: that is for a round that was won. */
+    async function lose() {
+      finished = true;
+      stop();
+      await wait(0.9);
+      result(round);
     }
     async function finish(code) {
       finished = true;
@@ -186,22 +204,32 @@ export function gamePage(id) {
       if (el.isConnected && !el.hidden) turn({ flag: cloth.country(code), swap: () => result(round, s, best) }); else result(round, s, best);
     }
 
-    el.replaceChildren(h('header.play', null, iconButton('close', 'Leave the game', out), time, note, h('span.score', null, done, slips)), board, hand);
+    flags.append(...round.flags.map(c => piece(true, c)));
+    names.append(...round.names.map(c => piece(false, c)));
+    const arrow = h('i', { style: `animation-delay: ${Math.round(Math.max(0, start - performance.now()) + 300)}ms` });
+    el.replaceChildren(h('header.play', null, iconButton('close', 'Leave the game', out), time, note, h('span.score', null, done, slips)), h('div.sides', null, flags, h('span.cue', { 'aria-hidden': 'true' }, arrow), names));
+    flags.addEventListener('scroll', cue, { passive: true });
+    const sizes = new ResizeObserver(() => { fit(); cue(); });
+    sizes.observe(names);
+    stop = () => { clearInterval(ticker); sizes.disconnect(); };
     score();
-    watch.observe(board);
-    watch.observe(hand);
-    deal();
-    layout();
   }
 
+  /** The whole round as a marked sheet. `s` is missing when too many mistakes ended it. */
   function result(round, s, best) {
-    const half = code => h('a.half', { href: `#/flags/${code}` }, hung(code), h('span.name', null, country(code).spokenName));
-    const mixed = [...new Map(round.mixups.map(m => [m.name + m.flag, m])).values()];
-    const slips = s.mistakes ? `${clock(s.seconds)} on the clock, plus ${s.mistakes * 10} seconds for ${count(s.mistakes, 'mistake')}.` : 'No mistakes.';
+    const sheet = round.sheet, words = { right: 'Right first try', mixed: 'Mixed up', missed: 'Not reached' };
+    const mark = (kind, props) => h('span.mark', { 'data-mark': kind, ...props }, h('i', null, kind !== 'missed' && icon(kind === 'right' ? 'check' : 'cross')));
+    const key = [['right', 'first try'], ['mixed', 'mixed up'], ['missed', 'not reached']].map(([kind, text]) => [kind, sheet.filter(m => m.mark === kind).length, text]).filter(k => k[1]);
+    const how = s
+      ? ['Your time is ', h('b', null, clock(total(s))), s.mistakes ? `. That is ${clock(s.seconds)} on the clock, plus ${s.mistakes * 10} seconds for ${count(s.mistakes, 'mistake')}.` : ', with no mistakes.', best && ` It is your best ${level.name.toLowerCase()} round.`]
+      : `You matched ${round.matched.size} of ${round.flags.length}. The ${{ 5: 'fifth', 10: 'tenth' }[round.limit]} mistake ended the round.`;
     el.replaceChildren(h('div.scroll', null, h('div.column.result', null,
-      h('div', null, h('h1', null, `All ${round.flags.length} matched`), h('p.big', null, clock(total(s))), h('p', null, slips + (best ? ` Your best ${level.name.toLowerCase()} round.` : ''))),
-      mixed.length > 0 && h('section', null, h('h2', null, 'What you mixed up'), mixed.map(m => h('div.mix', null, half(m.name), half(m.flag)))),
-      h('section', null, h('h2', null, 'Flags in this round'), h('div.grid', null, round.flags.map(country).sort((a, b) => atlas.countries.indexOf(a) - atlas.countries.indexOf(b)).map(c => half(c.code)))))),
+      h('h1', null, s ? `All ${round.flags.length} matched` : 'Round over'), h('p', null, how),
+      key.length > 1 && h('p.key', null, key.map(([kind, n, text]) => h('span', null, mark(kind, { 'aria-hidden': 'true' }), `${n} ${text}`))),
+      h('div.marked', null, sheet.map(({ flag, said, mark: kind }) => h('a', { href: `#/flags/${flag}` },
+        h('span.corner', { style: { '--wide': String(Math.min(1, country(flag).aspect / 1.5)) } }, hung(flag), mark(kind, { role: 'img', 'aria-label': `${words[kind]}: ` })),
+        h('b', null, country(flag).spokenName),
+        said.length > 0 && h('span.said', null, 'You said', said.map(name => h('em', null, country(name).spokenName)))))))),
     h('div.foot', null, h('button.soft', { onclick: out }, 'Done'), h('button.filled', { onclick: () => turn({ flag: anyFlag(), swap: play }) }, 'Play again')));
   }
 
