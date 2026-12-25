@@ -6,7 +6,7 @@ import { atlas, load, today } from '../js/atlas.js';
 import { name } from '../js/color.js';
 import { deal, dye, meanings, nameOf, realFlag, shuffle } from '../js/mixer.js';
 import { Seeded } from '../js/random.js';
-import { aToZ, clock, groups, levels, Round } from '../js/round.js';
+import { boardFrames, aToZ, clock, groups, levels, Round } from '../js/round.js';
 import { find } from '../js/search.js';
 
 const read = p => JSON.parse(readFileSync(new URL(p, import.meta.url)));
@@ -83,6 +83,18 @@ test('a round of Flaggle', () => {
   for (const c of r.flags) r.place(c, c);
   assert.ok(r.isOver);
   assert.equal(clock(83.4), '1:23');
+});
+
+test('every flag fits on the board of a wide window, and none is small', () => {
+  for (const { count } of levels) for (const [w, h] of [[860, 330], [984, 440], [1240, 500], [1400, 700], [1460, 900]]) {
+    const f = boardFrames(count, w, h);
+    assert.equal(f.length, count);
+    for (const a of f) {
+      assert.ok(a.w >= 100, `${a.w} wide at ${w} by ${h}`);
+      assert.ok(a.x >= -0.01 && a.y >= -0.01 && a.x + a.w <= w + 0.01 && a.y + a.h <= h + 0.01);
+      assert.ok(f.every(b => a === b || a.x + a.w <= b.x + 0.01 || b.x + b.w <= a.x + 0.01 || a.y + a.h <= b.y + 0.01 || b.y + b.h <= a.y + 0.01));
+    }
+  }
 });
 
 test('too many mistakes end a round', () => {

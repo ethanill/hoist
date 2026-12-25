@@ -33,6 +33,8 @@ private final class Fitted {
 /// Flags down one side, every name on the other. Match them against the clock.
 struct FlaggleGame: View {
     let difficulty: Difficulty
+    /// Leaves the game for the Flags tab.
+    let browse: () -> Void
 
     @Environment(Progress.self) private var progress
     @Environment(\.dismiss) private var dismiss
@@ -52,28 +54,28 @@ struct FlaggleGame: View {
     @State private var shaking: String?
     @State private var note = ""
 
-    private static let headerHeight: CGFloat = 48
+    @ScaledMetric(relativeTo: .title2) private var headerHeight: CGFloat = 50
 
-    init(difficulty: Difficulty) {
+    init(difficulty: Difficulty, browse: @escaping () -> Void) {
         self.difficulty = difficulty
+        self.browse = browse
         _round = State(initialValue: FlaggleRound(difficulty, from: Atlas.shared.countries))
     }
 
     var body: some View {
         Group {
             if let result {
-                FlaggleResult(round: round, score: result.score, isBest: result.best, again: restart) { dismiss() }
+                FlaggleResult(round: round, score: result.score, isBest: result.best, browse: browse, again: restart) { dismiss() }
             } else {
-                game
+                game.dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
         }
         .background(Theme.paper.ignoresSafeArea())
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
     private var game: some View {
         GeometryReader { geo in
-            let room = CGSize(width: min(geo.size.width, 620), height: geo.size.height - Self.headerHeight)
+            let room = CGSize(width: min(geo.size.width, 620), height: geo.size.height - headerHeight)
             let order = FlaggleRound.aToZ(round.flags.map { Atlas.shared[$0] })
             let boxes = fitted.boxes(order, in: room, most: min(largest, 20))
             VStack(spacing: 0) {
@@ -148,30 +150,31 @@ struct FlaggleGame: View {
         HStack(spacing: 14) {
             Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44) }
                 .accessibilityLabel("Leave the game")
-            TimelineView(.periodic(from: start, by: 1)) { t in
-                Text(max(0, t.date.timeIntervalSince(start)).clock).font(.title2.weight(.medium)).monospacedDigit()
+            VStack(alignment: .leading, spacing: -1) {
+                TimelineView(.periodic(from: start, by: 1)) { t in
+                    Text(max(0, t.date.timeIntervalSince(start)).clock).font(.title2.weight(.medium))
+                }
+                Text("\(round.matched.count) of \(round.flags.count)").font(.caption).foregroundStyle(Theme.haze)
+                    .accessibilityLabel("\(round.matched.count) of \(round.flags.count) matched")
             }
+            .monospacedDigit()
+            .fixedSize()
             Text(note)
                 .font(.footnote)
                 .foregroundStyle(Theme.wrong)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .center)
-            VStack(alignment: .trailing, spacing: 0) {
-                Text("\(round.matched.count) of \(round.flags.count)").font(.subheadline.weight(.semibold))
-                Text("\(round.mistakes) of \(difficulty.limit) mistakes").font(.caption).foregroundStyle(difficulty.limit - round.mistakes <= 2 ? Theme.wrong : Theme.haze)
-            }
-            .monospacedDigit()
-            .fixedSize()
+            Chances(left: difficulty.limit - round.mistakes, of: difficulty.limit)
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, 16)
-        .frame(height: Self.headerHeight)
+        .frame(height: headerHeight)
     }
 
     /// The piece at a point, if it is still to be matched. Pieces scrolled away under the header do not count.
     private func piece(at p: CGPoint) -> Piece? {
-        guard p.y >= Self.headerHeight else { return nil }
+        guard p.y >= headerHeight else { return nil }
         let live = round.flags.filter { !round.matched.contains($0) }.map { Piece(isFlag: true, code: $0) } + round.names.map { Piece(isFlag: false, code: $0) }
         return live.first { places.frames[$0]?.insetBy(dx: -2.5, dy: -2.5).contains(p) == true }
     }
@@ -294,6 +297,39 @@ private struct FlagPiece: View {
     }
 }
 
+/// How many more mistakes the round will stand. There is a dot for each, and those that are gone turn into crosses.
+private struct Chances: View {
+    let left: Int
+    let of: Int
+
+    @ScaledMetric(relativeTo: .subheadline) private var dot: CGFloat = 8
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 5) {
+            Text(left == 0 ? "No chances left" : left == 1 ? "1 chance left" : "\(left) chances left")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(left <= 2 ? Theme.wrong : Theme.ink)
+                .monospacedDigit()
+            HStack(spacing: dot / 2) {
+                ForEach(0..<of, id: \.self) { i in
+                    ZStack {
+                        if i < left {
+                            Circle().fill(Theme.ink).transition(.opacity)
+                        } else {
+                            Image(systemName: "xmark").font(.system(size: dot * 1.1, weight: .black)).foregroundStyle(Theme.wrong)
+                                .transition(.scale(scale: 2.2).combined(with: .opacity))
+                        }
+                    }
+                    .frame(width: dot, height: dot)
+                }
+            }
+            .accessibilityHidden(true)
+        }
+        .fixedSize()
+        .animation(.easeOut(duration: 0.35), value: left)
+    }
+}
+
 /// A fade and an arrow over the foot of the flags, to show that they go on.
 private struct MoreBelow: View {
     let start: Date
@@ -372,16 +408,29 @@ private struct FlaggleResult: View {
     /// Missing when too many mistakes ended the round.
     let score: Score?
     let isBest: Bool
+    let browse: () -> Void
     let again: () -> Void
     let done: () -> Void
 
+    /// The flag being read about. Going back from it returns to the sheet as it was left.
+    @State private var path: [Country] = []
     @Environment(\.horizontalSizeClass) private var width
     @ScaledMetric(relativeTo: .footnote) private var text: CGFloat = 14
     @ScaledMetric(relativeTo: .footnote) private var narrowest: CGFloat = 95
 
     var body: some View {
+        NavigationStack(path: $path) {
+            marks
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .paperPage()
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: Country.self) { FlagDetail(country: $0) }
+        }
+    }
+
+    private var marks: some View {
         let sheet = round.sheet, wide = width == .regular
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(score == nil ? "Round over" : "All \(round.flags.count) matched").font(.bodoni(39)).accessibilityAddTraits(.isHeader)
                 how.font(.body).padding(.top, 8)
@@ -392,8 +441,19 @@ private struct FlaggleResult: View {
                     }
                     .padding(.top, 14)
                 }
+                HStack(spacing: 14) {
+                    Text("Choose any flag to learn more about it.").font(.body).frame(maxWidth: .infinity, alignment: .leading)
+                    Button { Passage.turn(to: browse) } label: { Label("Browse flags", systemImage: "flag").padding(.horizontal, 16) }
+                        .buttonStyle(QuietButton())
+                        .fixedSize()
+                }
+                .padding(.top, 18)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? narrowest * 1.4 : narrowest), spacing: wide ? 20 : 14, alignment: .top)], spacing: wide ? 26 : 20) {
-                    ForEach(sheet, id: \.flag) { MarkedFlag(marked: $0, text: wide ? text + 2 : text) }
+                    ForEach(sheet, id: \.flag) { m in
+                        Button { Passage.turn(.pageOwn) { path.append(Atlas.shared[m.flag]) } } label: { MarkedFlag(marked: m, text: wide ? text + 2 : text) }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Opens its page")
+                    }
                 }
                 .padding(.top, 22)
             }
@@ -450,7 +510,7 @@ private struct MarkedFlag: View {
                     FlagThumb(code: marked.flag).overlay(alignment: .bottomTrailing) { MarkBadge(mark: marked.mark).padding(2.5).background(Theme.paper, in: .circle).offset(x: 7, y: 7) }
                 }
                 .padding(.bottom, 7)
-            Text(name).fontWeight(.semibold)
+            Text(name).fontWeight(.semibold).underline(color: Theme.haze)
             if !said.isEmpty {
                 Text("You said")
                 ForEach(said, id: \.self) { Text($0).fontWeight(.semibold).foregroundStyle(Theme.wrong) }
@@ -458,6 +518,7 @@ private struct MarkedFlag: View {
         }
         .font(.system(size: text))
         .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(.rect)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name + [.right: ", right first try", .mixed: ", mixed up. You said \(said.formatted())", .missed: ", not reached"][marked.mark]!)
     }

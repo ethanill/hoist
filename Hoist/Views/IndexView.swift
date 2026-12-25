@@ -1,11 +1,12 @@
 import SwiftUI
 
 struct IndexView: View {
+    @Binding var path: [Country]
+    @Binding var about: Bool
+
     @Environment(Progress.self) private var progress
     @State private var query = UserDefaults.standard.string(forKey: "search") ?? ""
     @State private var continent: String?
-    @State private var about = UserDefaults.standard.string(forKey: "open") == "about"
-    @State private var path: [Country] = UserDefaults.standard.string(forKey: "open").flatMap(Atlas.shared.find).map { [$0] } ?? []
 
     static let continents = ["Africa", "Asia", "Europe", "North America", "South America", "Oceania"]
 

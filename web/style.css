@@ -218,10 +218,22 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .game { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .play { display: flex; align-items: center; gap: 12px; padding: var(--top) 16px 0 6px; min-height: calc(var(--top) + 50px); flex: none; }
 .time { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.note { flex: 1; font-size: 13px; text-align: center; color: var(--wrong); }
-.score { font-size: 12px; text-align: right; color: var(--haze); font-variant-numeric: tabular-nums; }
-.score .near { color: var(--wrong); }
-.score b { display: block; font-size: 15px; color: var(--ink); }
+/* Never taller than the header, or the whole game would shift. */
+.note { flex: 1; font-size: 13px; line-height: 1.200; text-align: center; color: var(--wrong); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.clock { line-height: 1.150; font-variant-numeric: tabular-nums; }
+.clock > * { display: block; }
+.done-count { font-size: 12px; color: var(--haze); white-space: nowrap; }
+.done-count span { position: absolute; clip-path: inset(50%); }
+.chances { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; white-space: nowrap; }
+.chances b { font-size: 15px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chances .near { color: var(--wrong); }
+/* One for each chance. Those that are gone turn into crosses. */
+.pips { --pip: 8px; display: flex; gap: 4px; }
+.pips i { position: relative; width: var(--pip); height: var(--pip); border-radius: 50%; background: var(--ink); }
+.pips .used { background: none; animation: spent .400s ease-out; }
+.pips .used::before, .pips .used::after { content: ""; position: absolute; inset: calc(50% - 1.200px) -1px; border-radius: 1px; background: var(--wrong); rotate: 45deg; }
+.pips .used::after { rotate: -45deg; }
+@keyframes spent { 40% { transform: scale(2.200); } }
 .sides { flex: 1; min-height: 0; display: grid; grid-template-columns: min(var(--share), 268px) minmax(0, 1fr); width: 100%; max-width: 620px; margin: 0 auto; }
 .side { grid-area: 1 / 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding: 12px 8px calc(12px + var(--bottom)) 16px; }
 .side::-webkit-scrollbar { display: none; }
@@ -243,7 +255,24 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .gone { opacity: .3; }
 .leaving { opacity: 0; }
 .spot.leaving { height: 0 !important; margin: 0; overflow: hidden; }
+.game:not(.wide) .spot.left { display: none; }
 .tag.leaving { visibility: hidden; }
+/* A wide window has every flag on show, with the names below. */
+.wide .sides { display: flex; flex-direction: column; max-width: 1500px; }
+.wide .cue { display: none; }
+.wide .flags { position: relative; flex: 1; overflow: visible; padding: 8px 20px; }
+.wide .names { flex: none; overflow: visible; justify-content: center; gap: 7px; padding: 8px 20px calc(16px + var(--bottom)); }
+.wide .spot { position: absolute; margin: 0; aspect-ratio: auto; touch-action: none; transition: none; }
+.wide .spot.over, .wide .spot[aria-pressed=true] { z-index: 1; }
+.wide .spot.over .flag, .wide .spot[aria-pressed=true] .flag { transform: scale(1.080); }
+.wide .play { gap: 18px; padding-left: 14px; padding-right: 20px; min-height: calc(var(--top) + 58px); }
+.wide .clock, .wide .chances { flex: 1 0 0; display: flex; flex-direction: row; align-items: center; gap: 14px; }
+.wide .clock { align-items: baseline; }
+.wide .chances { justify-content: flex-end; }
+.wide .done-count, .wide .chances b { font-size: 17px; }
+.wide .done-count span { position: static; clip-path: none; }
+.wide .note { flex: 0 1 auto; font-size: 16px; }
+.wide .pips { --pip: 11px; gap: 6px; }
 .lifted { position: fixed; left: 0; top: 0; z-index: 9; width: max-content; margin: 0; pointer-events: none; box-shadow: 0 5px 18px rgb(0 0 0 / .35); }
 .lifted.tag { max-width: 190px; }
 .lifted .flag { display: block; width: 120px; }
@@ -256,9 +285,11 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .result h1 { font-size: min(2.300rem, 11vw); margin-bottom: 8px; }
 .key { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 14px; font-size: .840rem; }
 .key > span { display: flex; align-items: center; gap: 5px; }
+.onward { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; }
+.onward .soft { width: auto; flex: none; min-height: 44px; padding: 8px 16px; }
 .marked { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(95px, 5.600rem), 1fr)); gap: 20px 14px; align-items: start; margin-top: 22px; }
 .marked b, .said { display: block; font-size: .840rem; line-height: 1.250; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
-.marked b { font-weight: 600; margin-top: 9px; }
+.marked b { font-weight: 600; margin-top: 9px; text-decoration: underline; text-decoration-color: var(--haze); text-underline-offset: 3px; }
 .said { margin-top: 2px; }
 .said em { display: block; font-style: normal; font-weight: 600; color: var(--wrong); }
 .corner { display: block; position: relative; }
@@ -340,6 +371,6 @@ dd { font-weight: 500; flex: 1 1 6rem; }
   .foot { padding-top: 6px; padding-bottom: calc(6px + var(--bottom)); }
   .filled, .soft { min-height: 44px; padding-block: 8px; }
 }
-@media (hover: hover) { .colophon a:hover { text-decoration-color: currentcolor; } .cell:hover .name, .marked a:hover b, .alike:hover b { text-decoration: underline; text-underline-offset: 2px; } .part:not(:disabled):hover { background: color-mix(in srgb, var(--cloud) 60%, transparent); } }
+@media (hover: hover) { .colophon a:hover, .marked a:hover b { text-decoration-color: currentcolor; } .cell:hover .name, .alike:hover b { text-decoration: underline; text-underline-offset: 2px; } .part:not(:disabled):hover { background: color-mix(in srgb, var(--cloud) 60%, transparent); } }
 @media (max-height: 480px) and (min-width: 560px) { .sides { max-width: 900px; grid-template-columns: min(34%, 268px) minmax(0, 1fr); } .cue { height: 64px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }

@@ -61,5 +61,21 @@ export class Round {
   }
 }
 
+export const GAP = 8;
+/** Finds the biggest flag size at which every flag fits on screen at once. */
+export function boardFrames(count, W, H) {
+  if (W <= 0 || H <= 0) return Array.from({ length: count }, () => ({ x: 0, y: 0, w: 0, h: 0 }));
+  let c = 1, w = 0;
+  for (let n = 1; n <= Math.max(1, Math.min(count, 12)); n++) {
+    const rows = Math.ceil(count / n), fits = Math.min((W - GAP * (n - 1)) / n, (H - GAP * (rows - 1)) / rows * 1.5);
+    if (fits > w) { c = n; w = fits; }
+  }
+  const h = w / 1.5, rows = Math.ceil(count / c);
+  // Spread the slack out rather than leaving it all at one edge.
+  const gx = c > 1 ? Math.min((W - w * c) / (c - 1), GAP * 3) : 0, gy = rows > 1 ? Math.min((H - h * rows) / (rows - 1), GAP * 3) : 0;
+  const x0 = (W - w * c - gx * (c - 1)) / 2, y0 = (H - h * rows - gy * (rows - 1)) / 2;
+  return Array.from({ length: count }, (_, i) => ({ x: x0 + i % c * (w + gx), y: y0 + Math.floor(i / c) * (h + gy), w, h }));
+}
+
 /** 83.4 becomes "1:23". */
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
