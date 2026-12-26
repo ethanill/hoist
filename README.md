@@ -34,7 +34,7 @@ Launch arguments open a screen directly, which helps when checking layouts: `-ta
 
 ## The web version
 
-`web` is the whole app again for a browser, meant for `flags.ethanillingworth.com`. It is plain HTML, CSS and JavaScript with no framework, and it uses the same `FlagData` as the iPhone app. The painted flags are drawn in WebGL 2 with the same brush.
+`web` is the whole app again for a browser, at `hoist.ethanillingworth.com`. It is plain HTML, CSS and JavaScript with no framework, and it uses the same `FlagData` as the iPhone app. The painted flags are drawn in WebGL 2 with the same brush.
 
     Tools/build_web.sh        # builds the site into build/web
     node --test web/test      # checks that it gives the same answers as the iPhone app
@@ -47,6 +47,7 @@ To look at it on this Mac, run `python3 -m http.server 4173 -d build/web` and op
 - Added to a Home Screen it opens full screen and downloads every flag, so it works offline. In a browser tab it keeps the flags already looked at.
 - Titles use Bodoni 72, which only Apple devices have. Elsewhere they fall back to Bodoni MT, Didot or Georgia.
 - `web/CNAME` holds the address for GitHub Pages.
+- The site was first at `flags.ethanillingworth.com`. The page in `moved` stays there and sends every link on to the same page at the new address, along with the visitor's saved progress, which a browser would otherwise keep at the old one. `web/js/moved.js` takes it in. GitHub Pages allows one address for each repository, so the site is served from `ethanill/hoist-web`, which holds only the built files, and `Tools/publish_moved.sh` puts the forwarding page on this repository's own `gh-pages` branch.
 
 ## Where things are
 
@@ -58,6 +59,7 @@ To look at it on this Mac, run `python3 -m http.server 4173 -d build/web` and op
 | `Hoist/Views` | The screens. |
 | `FlagData` | Generated. Artwork, thumbnails and text that ship in the app. |
 | `web` | The web version: pages, styles, scripts and tests. |
+| `moved` | The page at the site's old address. |
 | `Tools` | Scripts and source text that generate `FlagData`, and build the web version. |
 
 ## Search

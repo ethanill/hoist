@@ -1,9 +1,12 @@
 // Everything the site remembers between visits, kept on this device only.
+import { atlas } from './atlas.js';
+import { levels } from './round.js';
 import { due } from './stamps.js';
 
 const KEY = 'progress';
 // stamps: each stamp in the passport, with the day it was earned as 2026-12-26. Empty for one earned before days were kept.
 // fresh: stamps that have not been seen in the passport yet.
+// came: a fingerprint of the progress last brought from the old address, which may be handed over again and again.
 let saved = { painted: [], boxes: {}, best: {}, designs: [], stamps: null, fresh: [] };
 try { saved = { ...saved, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* no storage, or damaged */ }
 
@@ -54,6 +57,37 @@ export const progress = {
   sawPassport() { if (saved.fresh.length) { saved.fresh = []; keep(); } },
   /** Look-alikes told apart since the last miss. */
   ran(run) { stampWhatIsDue({ run }); },
+  /**
+   * Adds progress brought from the site's old address, keeping the better of the two. Call once the flags are loaded, and
+   * before `openPassport`. It comes by way of a link, so nothing is taken from it that this site could not have saved itself.
+   */
+  receive(more) {
+    const text = JSON.stringify(more), came = [...text].reduce((n, c) => Math.imul(n ^ c.codePointAt(0), 16777619) >>> 0, 2166136261);
+    if (!more || typeof more !== 'object' || saved.came === came) return;
+    const entries = o => (o && typeof o === 'object' ? Object.entries(o) : []), list = l => (Array.isArray(l) ? l : []);
+    const whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most, flag = c => atlas.byCode.has(c), stamp = id => atlas.stamps.some(s => s.id === id);
+    const was = this.stamps, won = new Set();
+
+    saved.painted = [...new Set([...saved.painted, ...list(more.painted).filter(flag)])];
+    for (const [c, b] of entries(more.boxes)) if (flag(c) && whole(b, KNOWN)) saved.boxes[c] = Math.max(this.box(c), b);
+    for (const [id, s] of entries(more.best)) {
+      const level = levels.find(l => l.id === id);
+      if (!level || !Number.isFinite(s?.seconds) || s.seconds <= 0 || !whole(s.mistakes, level.limit - 1)) continue;
+      if (!saved.best[id] || total(s) < total(saved.best[id])) { saved.best[id] = { seconds: s.seconds, mistakes: s.mistakes }; won.add(id); }
+    }
+    for (const r of list(more.designs)) {
+      if (!r || !(r.layout in atlas.kit) || !(r.colours in atlas.kit) || !(r.emblem === null || atlas.kit[r.emblem]?.motif > 0) || !whole(r.turn, 2 ** 32)) continue;
+      if (!this.hasDesign(r)) saved.designs.push({ layout: r.layout, colours: r.colours, emblem: r.emblem, turn: r.turn });
+    }
+    const theirs = entries(more.stamps).filter(([id, day]) => stamp(id) && /^(\d{4}-\d\d-\d\d)?$/.test(day));
+    if (theirs.length) {
+      // The stamp of a level has the day of the best time.
+      saved.stamps = { ...was, ...Object.fromEntries(theirs.map(([id, day]) => [id, (won.has(id) ? day || was[id] : was[id] || day) || ''])) };
+      saved.fresh = [...new Set([...saved.fresh, ...list(more.fresh).filter(id => id in saved.stamps && !(id in was))])];
+    }
+    saved.came = came;
+    keep();
+  },
   /** Call once the flags are loaded. What was done before there was a passport, or a stamp for it, counts too, but nobody knows the day. */
   openPassport() {
     const ids = due(this.done).filter(id => !(id in this.stamps));

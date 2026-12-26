@@ -1,9 +1,11 @@
 #!/bin/sh
 # Builds the web version and puts it live, by replacing the gh-pages branch that GitHub Pages serves.
-# usage: Tools/publish_web.sh [repository]          (the default is this project's own "origin")
+# GitHub Pages has one address for each repository. This project's own still answers for the old address (see publish_moved.sh),
+# so the site is served from a repository beside it, hoist-web, which holds nothing else.
+# usage: Tools/publish_web.sh [repository]
 set -e
 cd "$(dirname "$0")/.."
-TO=${1:-$(git remote get-url origin)}
+TO=${1:-$(git remote get-url origin | sed -E 's|/hoist(\.git)?$|/hoist-web\1|')}
 Tools/build_web.sh
 node --test web/test >/dev/null || { echo "The web tests fail, so nothing was published. Run: node --test web/test"; exit 1; }
 V=$(sed -n "s/.*'hoist-\([0-9a-f]*\)'.*/\1/p" build/web/sw.js)

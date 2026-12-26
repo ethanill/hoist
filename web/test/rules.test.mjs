@@ -188,6 +188,42 @@ test('a stamp that is new to the passport is there for those who had already ear
   delete globalThis.localStorage;
 });
 
+test('progress brought from the old address adds to what is here, and nothing else gets in', async () => {
+  const start = async (here, n) => {
+    globalThis.localStorage = { getItem: () => JSON.stringify(here), setItem(k, v) { this.last = JSON.parse(v); } };
+    return (await import(`../js/progress.js?${n}`)).progress;
+  };
+  const design = { layout: 'fr', colours: 'ie', emblem: null, turn: 0 };
+  const old = { painted: ['fr', 'ke'], boxes: { de: 3, jp: 1 }, best: { easy: { seconds: 34.6, mistakes: 0 }, hard: { seconds: 300, mistakes: 2 } }, designs: [design], stamps: { easy: '2026-12-20', first: '', clean: '2026-12-20' }, fresh: ['clean'] };
+
+  // To a new address where nothing has been done yet, everything goes over as it was.
+  const empty = await start({}, 1);
+  empty.receive(old);
+  const { came, ...rest } = localStorage.last;
+  assert.deepEqual(rest, old);
+  empty.openPassport();
+  assert.deepEqual([empty.stamps.hard, empty.stamps.prize, empty.stamps.easy], ['', '', '2026-12-20']);
+
+  // Where there is progress already, the better of the two stays, and what has been seen is not new again.
+  const some = await start({ painted: ['ke', 'jp'], boxes: { de: 1, jp: 2 }, best: { easy: { seconds: 50, mistakes: 0 }, hard: { seconds: 200, mistakes: 0 } }, designs: [design], stamps: { easy: '2026-12-26', hard: '2026-12-26', clean: '2026-12-26' }, fresh: [] }, 2);
+  some.receive(old);
+  assert.deepEqual([some.painted('fr'), some.paintedCount, some.box('de'), some.box('jp'), some.best('easy').seconds, some.best('hard').seconds, some.designs.length], [true, 3, 3, 2, 34.6, 200, 1]);
+  assert.deepEqual([some.stamps, some.fresh], [{ easy: '2026-12-20', hard: '2026-12-26', clean: '2026-12-26', first: '' }, []]);
+
+  // The same again changes nothing, even for something that has been taken out since.
+  some.toggleDesign(design);
+  some.receive(old);
+  assert.equal(some.designs.length, 0);
+
+  // Damaged or made-up progress.
+  const safe = await start({}, 3);
+  for (const bad of [null, 7, 'x', [], { painted: 'fr', boxes: 3, best: [], designs: {}, stamps: 'x', fresh: 1 },
+    { painted: ['zz', 4, null], boxes: { zz: 3, fr: 99, de: '3' }, best: { easy: { seconds: 0, mistakes: 0 }, hard: { seconds: 9, mistakes: 10 }, medium: null, extreme: { seconds: 1, mistakes: 0 } },
+      designs: [null, { layout: 'zz', colours: 'fr', emblem: null, turn: 0 }, { layout: 'fr', colours: 'fr', emblem: 'zz', turn: 0 }], stamps: { nope: '', easy: '<b>', hard: 5 }, fresh: ['nope'] }]) safe.receive(bad);
+  assert.deepEqual([safe.paintedCount, safe.known, safe.learning, safe.best('easy'), safe.best('medium'), safe.best('hard'), safe.designs, safe.stamps, safe.fresh], [0, 0, 0, null, null, null, [], {}, []]);
+  delete globalThis.localStorage;
+});
+
 test('the About page has its words, and sources for every flag', () => {
   const s = read('../../build/web/data/sources.json'), link = l => l.title && new URL(l.url).protocol === 'https:';
   assert.ok(s.about.length && s.about.every(a => a.title && a.text && (!a.link || link(a.link))));

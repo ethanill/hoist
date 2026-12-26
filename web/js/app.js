@@ -1,4 +1,5 @@
 // Pages, tabs and the way between them.
+import { brought } from './moved.js'; // first, as it tidies the address
 import { atlas, load, thumb } from './atlas.js';
 import { h, icon } from './dom.js';
 import { painter } from './painter.js';
@@ -163,6 +164,7 @@ async function start() {
     app.replaceChildren(h('div.page', null, h('div.empty', null, h('h2', null, 'The flags could not be loaded'), h('p', null, 'Check your connection, then try again.'), h('button.filled', { onclick: () => location.reload() }, 'Try again'))));
     return;
   }
+  if (brought) progress.receive(brought);
   progress.openPassport();
   // After a reload, earlier pages are made again when they are gone back to.
   at = history.state?.at ?? 0;
