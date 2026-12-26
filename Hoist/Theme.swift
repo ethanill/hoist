@@ -66,6 +66,16 @@ extension View {
         background(Theme.paper.ignoresSafeArea())
             .toolbarBackground(Theme.paper, for: .navigationBar)
     }
+
+    /// For a scrolling page with no navigation bar. What scrolls off the top fades out before it reaches the clock.
+    func withoutBar() -> some View {
+        toolbar(.hidden, for: .navigationBar)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear.frame(height: 0)
+                    .background(Theme.paper, ignoresSafeAreaEdges: .top)
+                    .overlay(alignment: .top) { PageFade() }
+            }
+    }
 }
 
 /// Softens the edge where a scrolling page passes under something pinned.

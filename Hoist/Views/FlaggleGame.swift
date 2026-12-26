@@ -54,7 +54,12 @@ struct FlaggleGame: View {
     @State private var shaking: String?
     @State private var note = ""
 
-    @ScaledMetric(relativeTo: .title2) private var headerHeight: CGFloat = 50
+    /// The flag being read about after the round. Going back from it returns to the results as they were left.
+    @State private var reading: [Country] = []
+
+    @ScaledMetric(relativeTo: .title2) private var tall: CGFloat = 50
+    /// No taller than the largest text the game uses.
+    private var headerHeight: CGFloat { min(tall, 60) }
 
     init(difficulty: Difficulty, browse: @escaping () -> Void) {
         self.difficulty = difficulty
@@ -65,7 +70,14 @@ struct FlaggleGame: View {
     var body: some View {
         Group {
             if let result {
-                FlaggleResult(round: round, score: result.score, isBest: result.best, browse: browse, again: restart) { dismiss() }
+                NavigationStack(path: $reading) {
+                    FlaggleResult(round: round, score: result.score, isBest: result.best, open: { c in Passage.turn(.pageOwn) { reading.append(c) } }, browse: browse, again: restart) { dismiss() }
+                        // Set here and not inside, or the sizes the page works out for itself would not keep to it.
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        .paperPage()
+                        .withoutBar()
+                        .navigationDestination(for: Country.self) { FlagDetail(country: $0) }
+                }
             } else {
                 game.dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
@@ -408,29 +420,18 @@ private struct FlaggleResult: View {
     /// Missing when too many mistakes ended the round.
     let score: Score?
     let isBest: Bool
+    let open: (Country) -> Void
     let browse: () -> Void
     let again: () -> Void
     let done: () -> Void
 
-    /// The flag being read about. Going back from it returns to the sheet as it was left.
-    @State private var path: [Country] = []
     @Environment(\.horizontalSizeClass) private var width
     @ScaledMetric(relativeTo: .footnote) private var text: CGFloat = 14
     @ScaledMetric(relativeTo: .footnote) private var narrowest: CGFloat = 95
 
     var body: some View {
-        NavigationStack(path: $path) {
-            marks
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .paperPage()
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: Country.self) { FlagDetail(country: $0) }
-        }
-    }
-
-    private var marks: some View {
         let sheet = round.sheet, wide = width == .regular
-        return ScrollView {
+        ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(score == nil ? "Round over" : "All \(round.flags.count) matched").font(.bodoni(39)).accessibilityAddTraits(.isHeader)
                 how.font(.body).padding(.top, 8)
@@ -450,7 +451,7 @@ private struct FlaggleResult: View {
                 .padding(.top, 18)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? narrowest * 1.4 : narrowest), spacing: wide ? 20 : 14, alignment: .top)], spacing: wide ? 26 : 20) {
                     ForEach(sheet, id: \.flag) { m in
-                        Button { Passage.turn(.pageOwn) { path.append(Atlas.shared[m.flag]) } } label: { MarkedFlag(marked: m, text: wide ? text + 2 : text) }
+                        Button { open(Atlas.shared[m.flag]) } label: { MarkedFlag(marked: m, text: wide ? text + 2 : text) }
                             .buttonStyle(.plain)
                             .accessibilityHint("Opens its page")
                     }

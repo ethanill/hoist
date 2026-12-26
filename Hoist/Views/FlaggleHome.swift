@@ -35,7 +35,7 @@ struct FlaggleHome: View {
                 .frame(maxWidth: .infinity)
             }
             .paperPage()
-            .toolbar(.hidden, for: .navigationBar)
+            .withoutBar()
             .onAppear {
                 guard samples.isEmpty else { return }
                 for d in Difficulty.allCases { samples[d] = FlaggleRound(d, from: Atlas.shared.countries).flags }
