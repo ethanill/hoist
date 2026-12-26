@@ -62,7 +62,7 @@ struct GamesView: View {
                 case .learn: LearnView()
                 case .flaggle: FlaggleHome(browse: browse)
                 case .generator: GeneratorView(recipe: $recipe, locked: $locked)
-                case .passport: PassportView()
+                case .passport: PassportView { path.removeAll { $0 == .passport } }
                 }
             }
             .onAppear {
@@ -104,12 +104,13 @@ struct GamesView: View {
     }
 
     /// The way in to the passport. It is the passport itself, so as not to be taken for another game: the cover, and past its
-    /// edge a page with the latest stamps, or outlines of those to come.
+    /// edge a page with the top prize once it is won, the latest stamps, and outlines of those to come.
     private func passport(width: CGFloat) -> some View {
         let got = progress.stamps, new = progress.freshStamps.count, room = min(width, 1120) - 40, large = textSize.isAccessibilitySize
         let title = "Passport", text = "A stamp for each best time and everything else you achieve."
         let now = "\(got.count) of \(Stamp.all.count) stamps" + (new > 0 ? ", \(new) new" : "")
-        let latest = Stamp.all.filter { got[$0.id] != nil }.enumerated().sorted { (got[$1.element.id]!, $0.offset) < (got[$0.element.id]!, $1.offset) }.map(\.element)
+        func when(_ s: Stamp) -> String { s.id == "prize" ? "9" : got[s.id]! }
+        let latest = Stamp.all.filter { got[$0.id] != nil }.enumerated().sorted { (when($1.element), $0.offset) < (when($0.element), $1.offset) }.map(\.element)
         let shown = (latest + Stamp.all.filter { got[$0.id] == nil }).prefix(room >= 900 ? 4 : room >= 660 ? 3 : 2)
         // Each stamp fits a box, as some are much wider than others.
         let box = room >= 900 ? CGSize(width: 86, height: 80) : room >= 660 ? CGSize(width: 74, height: 74) : CGSize(width: 88, height: 58)

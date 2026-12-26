@@ -54,11 +54,11 @@ export const progress = {
   sawPassport() { if (saved.fresh.length) { saved.fresh = []; keep(); } },
   /** Look-alikes told apart since the last miss. */
   ran(run) { stampWhatIsDue({ run }); },
-  /** Call once the flags are loaded. What was done before there was a passport counts too, but nobody knows the day. */
+  /** Call once the flags are loaded. What was done before there was a passport, or a stamp for it, counts too, but nobody knows the day. */
   openPassport() {
-    if (saved.stamps) return;
-    const ids = due(this.done);
-    Object.assign(saved, { stamps: Object.fromEntries(ids.map(id => [id, ''])), fresh: ids });
+    const ids = due(this.done).filter(id => !(id in this.stamps));
+    if (saved.stamps && !ids.length) return;
+    Object.assign(saved, { stamps: { ...saved.stamps, ...Object.fromEntries(ids.map(id => [id, ''])) }, fresh: [...saved.fresh, ...ids] });
     keep();
   },
 };
@@ -73,7 +73,7 @@ function put(ids, day = new Date()) {
   keep();
 }
 function stampWhatIsDue(more) {
-  progress.openPassport();
+  if (!saved.stamps) progress.openPassport();
   const ids = due({ ...progress.done, ...more }).filter(id => !(id in saved.stamps));
   if (!ids.length) return;
   put(ids);

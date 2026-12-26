@@ -1,6 +1,6 @@
 // Goes to another page by painting it. A brush crosses the old page leaving a flag on clean paper, and the wind
-// takes the flag off again to show the new page. Only moves forward are painted. Going back is always immediate,
-// and nothing here ever gets in the way of a touch.
+// takes the flag off again to show the new page. Moves forward are painted, and so is leaving the passport. Going back is
+// immediate everywhere else, and nothing here ever gets in the way of a touch.
 import { atlas, today } from './atlas.js';
 import { cloth } from './art.js';
 import { h } from './dom.js';

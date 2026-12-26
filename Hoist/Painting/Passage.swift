@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 /// Goes to another page by painting it. A brush crosses the old page leaving a flag on clean paper,
-/// and the wind takes the flag off again to show the new page. Only moves forward are painted.
-/// Going back is always immediate, and nothing here ever gets in the way of a touch.
+/// and the wind takes the flag off again to show the new page. Moves forward are painted,
+/// and so is leaving the passport. Going back is immediate everywhere else, and nothing here ever gets in the way of a touch.
 @MainActor
 enum Passage {
     private(set) static var window: UIWindow?

@@ -7,6 +7,7 @@ const total = s => s.seconds + s.mistakes * 10;
 const continents = d => new Set(d.painted.map(c => atlas.byCode.get(c)?.continent).filter(Boolean)).size;
 
 const rules = {
+  prize: (d, rounds) => rounds.some(r => r.level === 'hard'),
   easy: (d, rounds) => rounds.some(r => r.level === 'easy'),
   medium: (d, rounds) => rounds.some(r => r.level === 'medium'),
   hard: (d, rounds) => rounds.some(r => r.level === 'hard'),

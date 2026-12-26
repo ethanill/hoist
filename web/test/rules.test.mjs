@@ -135,25 +135,57 @@ test('stamps are earned for the same things as in the app', () => {
 
 test('stamps keep to their page and clear of each other and of its title', () => {
   const { width: W, scale } = atlas.passport;
-  const corners = (s, [x, y, turn], k) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
-    const px = a * s.w * k / 2, py = b * s.h * k / 2, t = turn * Math.PI / 180;
+  // The outline of a stamp: the tightest ring round everything drawn in it.
+  const points = d => {
+    const out = [];
+    for (const [, c, rest] of d.matchAll(/([MLC])([^MLCZ]*)/g)) {
+      const n = rest.match(/-?[\d.]+/g).map(Number);
+      for (let i = 0; i < n.length; i += c === 'C' ? 6 : 2) {
+        const from = out.at(-1), [p, q, to] = [0, 2, 4].map(j => [n[i + j], n[i + j + 1]]);
+        if (c !== 'C') out.push(p);
+        else for (const t of [0.25, 0.5, 0.75, 1]) out.push([0, 1].map(k => (1 - t) ** 3 * from[k] + 3 * (1 - t) ** 2 * t * p[k] + 3 * (1 - t) * t * t * q[k] + t ** 3 * to[k]));
+      }
+    }
+    return out;
+  };
+  const ring = all => {
+    const sorted = all.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const half = ps => ps.reduce((h, c) => {
+      while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (c[1] - h.at(-2)[1]) <= (h.at(-1)[1] - h.at(-2)[1]) * (c[0] - h.at(-2)[0])) h.pop();
+      return [...h, c];
+    }, []).slice(0, -1);
+    return [...half(sorted), ...half(sorted.reverse())];
+  };
+  const placed = (s, [x, y, turn], k) => ring(s.marks.filter(m => m.d).flatMap(m => points(m.d))).map(([a, b]) => {
+    const px = (a - s.w / 2) * k, py = (b - s.h / 2) * k, t = turn * Math.PI / 180;
     return [x + px * Math.cos(t) - py * Math.sin(t), y + px * Math.sin(t) + py * Math.cos(t)];
   });
-  // How far apart two boxes are along the direction that parts them best. Below zero they overlap.
-  const gap = (a, b) => Math.max(...[a, b].flatMap(p => [0, 1].map(i => {
-    const [dx, dy] = [p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]], n = Math.hypot(dx, dy), along = q => q.map(c => (c[0] * dx + c[1] * dy) / n);
+  // How far apart two outlines are along the direction that parts them best. Below zero they overlap.
+  const gap = (a, b) => Math.max(...[a, b].flatMap(p => p.map((from, i) => {
+    const to = p[(i + 1) % p.length], [dx, dy] = [to[1] - from[1], from[0] - to[0]], n = Math.hypot(dx, dy) || 1, along = q => q.map(c => (c[0] * dx + c[1] * dy) / n);
     const [m, o] = [along(a), along(b)];
     return Math.max(Math.min(...o) - Math.max(...m), Math.min(...m) - Math.max(...o));
   })));
   for (const [way, k] of [['low', 1], ['tall', scale]]) for (const page of [0, 1]) {
-    const H = atlas.passport[way], boxes = atlas.stamps.filter(s => s.page === page).map(s => ({ id: s.id, at: corners(s, s[way], k), round: ['easy', 'medium', 'clean', 'continents', 'fifty', 'close'].includes(s.id) }));
-    for (const b of boxes) {
-      // The corners of a round stamp are empty.
-      const slack = b.round ? 9 * k : 0;
-      for (const [x, y] of b.at) assert.ok(x > 4 - slack && x < W - 4 + slack && y > 30 - slack && y < H - 4 + slack, `${b.id} is off the ${way} page at ${x.toFixed()}, ${y.toFixed()}`);
-      for (const o of boxes) if (o !== b) assert.ok(gap(b.at, o.at) > -(slack + (o.round ? 9 * k : 0)), `${b.id} is on top of ${o.id} on the ${way} page, by ${-gap(b.at, o.at).toFixed(1)}`);
+    const H = atlas.passport[way], all = atlas.stamps.filter(s => s.page === page).map(s => ({ id: s.id, at: placed(s, s[way], k * s.fit) }));
+    for (const b of all) {
+      for (const [x, y] of b.at) assert.ok(x > 3 && x < W - 3 && y > 28 && y < H - 3, `${b.id} is off the ${way} page at ${x.toFixed()}, ${y.toFixed()}`);
+      for (const o of all) if (o !== b) assert.ok(gap(b.at, o.at) > 2, `${b.id} is on top of ${o.id} on the ${way} page, by ${-gap(b.at, o.at).toFixed(1)}`);
     }
   }
+});
+
+test('a stamp that is new to the passport is there for those who had already earned it', async () => {
+  globalThis.localStorage = { getItem: () => JSON.stringify({ best: { hard: { seconds: 300, mistakes: 2 } }, stamps: { hard: '2026-12-20' }, fresh: [] }), setItem() {} };
+  const { progress, onStamps } = await import('../js/progress.js'), heard = [];
+  onStamps(ids => heard.push(ids));
+  progress.openPassport();
+  progress.openPassport();
+  assert.deepEqual([progress.stamps, progress.fresh, heard], [{ hard: '2026-12-20', prize: '' }, ['prize'], []]);
+  progress.record({ seconds: 40, mistakes: 1 }, 'easy');
+  assert.deepEqual(heard, [['easy', 'minute']]);
+  assert.match(progress.stamps.easy, /^\d{4}-\d\d-\d\d$/, 'one earned now has its day');
+  delete globalThis.localStorage;
 });
 
 test('the About page has its words, and sources for every flag', () => {

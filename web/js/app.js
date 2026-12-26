@@ -88,14 +88,31 @@ export function go(hash, { flag, plain = false } = {}) {
   }
 }
 
-/** Leaves a page: back to where the reader came from, or up to its section if they came straight here. */
-export function leave(up) {
-  if (at > 0) return history.back();
-  history.replaceState({ at }, '', up);
-  const old = page;
-  stack[at] = build(up);
-  reveal(stack[at]);
-  forget([old]);
+/** A step back that is being painted: where to, and the pages it leaves behind. */
+let leaving = null;
+/** A page that was shown before the browser had gone back to it. */
+let ahead = null;
+/** Leaves a page: back to where the reader came from, or up to its section if they came straight here. At once, unless it is to be painted. */
+export function leave(up, painted = false) {
+  if (leaving) return;
+  if (at > 0 && !painted) return history.back();
+  const old = page, step = leaving = { to: Math.max(at - 1, 0), left: [] };
+  if (at === 0) {
+    history.replaceState({ at }, '', up);
+    step.left = [old];
+    stack[0] = build(up);
+  }
+  // The browser may take its time to go back, so neither the paint nor the page waits for it.
+  const swap = () => {
+    leaving = null;
+    const next = stack[step.to];
+    if (page !== old || !next) return; // gone on elsewhere already, or a page from before a reload, which comes with the browser
+    if (at !== step.to) ahead = next;
+    reveal(next, painted);
+    forget(step.left);
+  };
+  if (at > 0) history.back();
+  if (painted) turn({ flag: anyFlag(), keepsTabs: !!old.tab && !!stack[step.to]?.tab, swap }); else swap();
 }
 
 /** Changes the address without a new step in the history. */
@@ -109,11 +126,13 @@ addEventListener('popstate', e => {
   let to = e.state?.at;
   if (to === undefined) { to = at + 1; history.replaceState({ at: to }, '', location.hash); stack = stack.slice(0, to); } // typed in by hand
   at = to;
-  const next = stack[to] ??= build(location.hash);
-  reveal(next);
   // A game or a quiz that has been left is over. Going forward to it starts another.
-  forget(stack.slice(to + 1));
+  const next = stack[to] ??= build(location.hash), left = stack.slice(to + 1), shown = ahead === next;
   stack.length = to + 1;
+  ahead = null;
+  if (leaving?.to === to) { leaving.left = left; return; } // it is shown once the paint has covered this one
+  if (!shown) reveal(next);
+  forget(left);
 });
 
 // Links to other pages are painted too, unless they are being opened in a new tab.

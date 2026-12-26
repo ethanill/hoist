@@ -40,12 +40,12 @@ final class Progress {
     init(store: UserDefaults = .standard) {
         self.store = store
         saved = store.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
-        // What was done before there was a passport counts too, but nobody knows the day.
-        if saved.stamps == nil {
-            let due = Stamp.due(done)
+        // What was done before there was a passport, or a stamp for it, counts too, but nobody knows the day.
+        let due = Stamp.due(done).filter { stamps[$0] == nil }
+        if saved.stamps == nil || !due.isEmpty {
             var s = saved
-            s.stamps = Dictionary(uniqueKeysWithValues: due.map { ($0, "") })
-            s.fresh = due
+            s.stamps = stamps.merging(due.map { ($0, "") }) { old, _ in old }
+            s.fresh = freshStamps + due
             saved = s
         }
     }

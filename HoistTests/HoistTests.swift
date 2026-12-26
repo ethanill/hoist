@@ -354,6 +354,27 @@ final class StampTests: XCTestCase {
         XCTAssertEqual(Set(Progress(store: kept).stamps.keys), ["easy", "close", "clean", "minute"])
     }
 
+    func testTheTopPrizeIsForFinishingHardAtAll() {
+        let p = Progress(store: store())
+        p.record(Score(seconds: 80, mistakes: 0), .medium)
+        XCTAssertNil(p.stamps["prize"])
+        p.sawNews()
+        p.record(Score(seconds: 3000, mistakes: 9), .hard)
+        XCTAssertEqual(p.news, ["prize", "hard", "close"], "slow and full of mistakes still counts")
+        XCTAssertEqual(Stamp.heading(p.news), "Top prize")
+        let day = p.stamps["prize"]
+        p.sawNews()
+        p.record(Score(seconds: 100, mistakes: 1), .hard)
+        XCTAssertEqual([p.news, [p.stamps["prize"]!]], [[], [day!]], "it is won once")
+        // Someone who finished Hard before there was a top prize has it waiting for them.
+        let kept = store(#"{"painted":[],"boxes":{},"best":{"3":{"seconds":300,"mistakes":2}},"designs":[],"stamps":{"hard":"2026-12-20"},"fresh":["hard"]}"#)
+        for _ in 0..<2 {
+            let q = Progress(store: kept)
+            XCTAssertEqual(q.stamps, ["hard": "2026-12-20", "prize": ""])
+            XCTAssertEqual([q.freshStamps, q.news], [["hard", "prize"], []])
+        }
+    }
+
     func testStampsForLearningAndMaking() {
         let p = Progress(store: store()), one = Set(Atlas.shared.countries.map(\.continent)).map { k in Atlas.shared.countries.first { $0.continent == k }!.code }
         XCTAssertEqual(one.count, 6)
@@ -379,8 +400,9 @@ final class StampTests: XCTestCase {
     }
 
     func testEveryStampCanBeDrawn() {
-        XCTAssertEqual(Set(Stamp.all.map(\.id)).count, 12)
-        XCTAssertEqual([0, 1].map { p in Stamp.all.count { $0.page == p } }, [6, 6])
+        XCTAssertEqual(Set(Stamp.all.map(\.id)).count, 13)
+        XCTAssertEqual([0, 1].map { p in Stamp.all.count { $0.page == p } }, [7, 6])
+        XCTAssertEqual(Stamp.all.filter { $0.ink == .gold }.map(\.id), ["prize"], "only the top prize is gold")
         for d in Difficulty.allCases { XCTAssertNotNil(Stamp.find(d.stamp)) }
         for s in Stamp.all {
             let size = CGSize(width: s.width, height: s.height), ink = CGColor(gray: 0, alpha: 1)

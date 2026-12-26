@@ -4,9 +4,10 @@ import SwiftUI
 struct PassportView: View {
     /// Shown on top of another page, and so in need of a way to close it.
     var onTop = false
+    /// Goes back to the page it was opened from.
+    let close: () -> Void
 
     @Environment(Progress.self) private var progress
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.horizontalSizeClass) private var width
     @State private var chosen: String?
@@ -88,8 +89,9 @@ struct PassportView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) { PageTitle("Passport") }
-            if onTop { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            if onTop { ToolbarItem(placement: .cancellationAction) { Button("Done") { Passage.turn(to: close) } } }
         }
+        .background { if !onTop { BackButton { Passage.turn(keepsTabs: true, to: close) } } }
         .sensoryFeedback(.impact(weight: .heavy), trigger: landed.count)
         .sensoryFeedback(.selection, trigger: chosen)
     }
@@ -155,7 +157,7 @@ struct PassportView: View {
             ForEach(Stamp.all.filter { $0.page == p }) { s in
                 let at = plan.low ? s.low : s.tall
                 place(s)
-                    .frame(width: s.width * k * u, height: s.height * k * u)
+                    .frame(width: s.width * s.fit * k * u, height: s.height * s.fit * k * u)
                     .rotationEffect(.degrees(at.turn))
                     .position(x: at.x * u, y: at.y * u)
             }
@@ -189,13 +191,13 @@ struct PassportView: View {
     /// What to do for a stamp, and how that is going.
     private func story(_ s: Stamp) -> String {
         let date = progress.stamps[s.id], best = date == nil ? nil : Difficulty.allCases.first { $0.stamp == s.id }.flatMap { progress.best($0) }
-        let state = date.map { d in Stamp.day(d).map { "Stamped on \($0)." } ?? "Stamped for what you did before you had a passport." }
+        let state = date.map { d in Stamp.day(d).map { "Stamped on \($0)." } ?? "You did this before there was a stamp for it." }
         return [s.task, best.map { "Your best time is \($0.total.clock)." }, state ?? Stamp.soFar(s.id, progress.done)].compactMap { $0 }.joined(separator: " ")
     }
 
     private var slip: some View {
         let s = chosen.flatMap(Stamp.find), got = progress.stamps.count, wide = width == .regular, fresh = begun ? fresh : progress.freshStamps
-        let title = s?.title ?? (fresh.count > 1 ? "\(fresh.count) new stamps" : fresh.count == 1 ? "New stamp" : "\(got) of \(Stamp.all.count) stamps")
+        let title = s?.title ?? (!fresh.isEmpty ? Stamp.heading(fresh) : "\(got) of \(Stamp.all.count) stamps")
         let text = s.map(story) ?? (!fresh.isEmpty ? fresh.compactMap { Stamp.find($0)?.title }.joined(separator: ", ") + "." : got == Stamp.all.count ? "Your passport is full." : "Each outline is a stamp to collect. Tap one to see how.")
         return VStack(alignment: wide ? .center : .leading, spacing: 3) {
             Text(title).font(.bodoni(25, relativeTo: .title2)).foregroundStyle(Theme.ink)
@@ -229,9 +231,29 @@ struct PassportView: View {
         withAnimation(.timingCurve(0.2, 0.6, 0.3, 1, duration: 0.46)) { page = 0 }
         try? await Task.sleep(for: .seconds(0.5))
         withAnimation(.easeOut(duration: 0.25)) { opened = true }
-        for id in fresh {
+        // The top prize comes down last.
+        for id in fresh.filter({ $0 != "prize" }) + fresh.filter({ $0 == "prize" }) {
             withAnimation(.timingCurve(0.5, 0, 0.9, 0.5, duration: 0.17)) { _ = landed.insert(id) }
             try? await Task.sleep(for: .seconds(0.2))
+        }
+    }
+}
+
+/// Gives the back button of a page something else to do. Swiping back from the edge is left as it is.
+private struct BackButton: UIViewControllerRepresentable {
+    let action: () -> Void
+
+    func makeUIViewController(context: Context) -> Hook { Hook() }
+    func updateUIViewController(_ hook: Hook, context: Context) { hook.action = action }
+
+    final class Hook: UIViewController {
+        var action: () -> Void = {}
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            var page: UIViewController = self
+            while let up = page.parent, !(up is UINavigationController) { page = up }
+            page.navigationItem.backAction = UIAction { [weak self] _ in self?.action() }
         }
     }
 }
@@ -255,7 +277,7 @@ struct StampNotice: View {
                 ForEach(ids.prefix(3).compactMap(Stamp.find)) { StampPicture(stamp: $0).frame(height: ids.count > 2 ? 44 : 50) }
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(ids.count > 1 ? "\(ids.count) new stamps" : "New stamp").font(.headline)
+                Text(Stamp.heading(ids)).font(.headline)
                 Text(ids.compactMap { Stamp.find($0)?.title }.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.haze)
             }
             .multilineTextAlignment(.leading)
@@ -300,7 +322,7 @@ private struct StampNews: ViewModifier {
                 try? await Task.sleep(for: .seconds(6))
                 if !Task.isCancelled { withAnimation(.easeIn(duration: 0.26)) { showing = [] } }
             }
-            .fullScreenCover(isPresented: $passport) { NavigationStack { PassportView(onTop: true) } }
+            .fullScreenCover(isPresented: $passport) { NavigationStack { PassportView(onTop: true) { passport = false } } }
     }
 }
 

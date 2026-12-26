@@ -80,7 +80,7 @@ struct FlaggleGame: View {
                         .paperPage()
                         .withoutBar()
                         .navigationDestination(for: Country.self) { FlagDetail(country: $0) }
-                        .fullScreenCover(isPresented: $passport) { NavigationStack { PassportView(onTop: true) } }
+                        .fullScreenCover(isPresented: $passport) { NavigationStack { PassportView(onTop: true) { passport = false } } }
                 }
             } else {
                 game.dynamicTypeSize(...DynamicTypeSize.xxLarge)

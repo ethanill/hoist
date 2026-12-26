@@ -20,7 +20,7 @@ enum Theme {
     static func ink(_ i: Stamp.Ink) -> Color { inks[i]! }
     private static let inks: [Stamp.Ink: Color] = [
         .blue: adaptive(0x274B8A, 0x92B2EA), .green: adaptive(0x1E6A49, 0x7FC8A3), .red: adaptive(0xA5342F, 0xEE978D),
-        .violet: adaptive(0x5D3F88, 0xBFA3E4), .black: adaptive(0x2B313A, 0xC5CED8)]
+        .violet: adaptive(0x5D3F88, 0xBFA3E4), .black: adaptive(0x2B313A, 0xC5CED8), .gold: adaptive(0xA67A10, 0xCFA548)]
 
     private static func adaptive(_ light: Int, _ dark: Int) -> Color {
         func ui(_ v: Int) -> UIColor {

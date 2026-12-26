@@ -20,8 +20,11 @@ extension Stamp {
                 cg.setLineDash(phase: 0, lengths: entry == nil ? [2.5, 3] : [])
                 cg.addPath(.flag(d))
                 cg.strokePath()
-            case .solid(let d):
+            case .solid(let d, let out):
+                if out, entry == nil { continue }
                 cg.addPath(.flag(d))
+                cg.setBlendMode(out ? .destinationOut : .normal)
+                defer { cg.setBlendMode(.normal) }
                 if entry != nil { cg.fillPath(); continue }
                 cg.setLineWidth(1)
                 cg.setLineDash(phase: 0, lengths: [2.5, 3])
@@ -30,7 +33,8 @@ extension Stamp {
                 cg.setBlendMode(out && entry != nil ? .destinationOut : .normal)
                 Self.write(Self.fill(t, entry), size, at: CGPoint(x: x, y: y), in: cg)
                 cg.setBlendMode(.normal)
-            case .bent(let t, let radius, let size, let top):
+            case .bent(let t, let radius, let size, let top, let out):
+                cg.setBlendMode(out && entry != nil ? .destinationOut : .normal)
                 // Letters one at a time, each turned to stand on the curve.
                 let letters = Self.fill(t, entry).map(String.init), wide = letters.map { Self.line($0, size).width + size * 0.1 }, all = wide.reduce(0, +)
                 var along = 0.0
@@ -38,14 +42,22 @@ extension Stamp {
                     let a = (along + w / 2 - all / 2) / radius
                     along += w
                     cg.saveGState()
-                    cg.translateBy(x: width / 2, y: height / 2)
+                    cg.translateBy(x: width / 2, y: width / 2)
                     cg.rotate(by: top ? a : -a)
                     Self.write(letter, size, at: CGPoint(x: 0, y: top ? -radius : radius), in: cg)
                     cg.restoreGState()
                 }
+                cg.setBlendMode(.normal)
             }
         }
         guard entry != nil else { return }
+        if ink == .gold {
+            // Foil does not wear like ink. It catches the light.
+            cg.setBlendMode(.sourceAtop)
+            let shine = CGGradient(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colorComponents: Self.shine.flatMap { [1, 1, 1, $0.1] }, locations: Self.shine.map(\.0), count: Self.shine.count)!
+            cg.drawLinearGradient(shine, start: .zero, end: CGPoint(x: width, y: height * 0.8), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            return
+        }
         // The small gaps in the ink of a rubber stamp.
         var rng = Seeded(UInt64(Self.all.firstIndex { $0.id == id }! + 1))
         func next() -> Double { Double(rng.next() >> 40) / Double(1 << 24) }
@@ -56,6 +68,9 @@ extension Stamp {
             cg.fillEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
         }
     }
+
+    /// Where light falls across the foil, and how strongly.
+    private static let shine: [(CGFloat, CGFloat)] = [(0, 0.02), (0.22, 0.34), (0.36, 0.04), (0.55, 0), (0.7, 0.4), (0.82, 0.06), (1, 0.16)]
 
     private static func fill(_ t: String, _ entry: Entry?) -> String {
         t.replacingOccurrences(of: "{time}", with: entry?.time ?? "").replacingOccurrences(of: "{date}", with: entry?.date ?? "")
@@ -117,7 +132,7 @@ struct PassportCrest: View {
             for m in Stamp.crest {
                 switch m {
                 case .line(let d, let w): cg.addPath(.flag(d)); cg.setLineWidth(w); cg.strokePath()
-                case .solid(let d): cg.addPath(.flag(d)); cg.fillPath()
+                case .solid(let d, _): cg.addPath(.flag(d)); cg.fillPath()
                 default: break
                 }
             }

@@ -62,9 +62,9 @@ func wide(_ text: String, _ size: Double) -> Double {
 func mark(_ m: Stamp.Mark) -> [String: Any] {
     switch m {
     case .line(let d, let w): ["d": d, "w": w]
-    case .solid(let d): ["d": d]
+    case .solid(let d, let out): out ? ["d": d, "out": true] : ["d": d]
     case .words(let t, let x, let y, let size, let out): ["t": t, "x": x, "y": y, "size": size, "out": out, "wide": wide(t, size)]
-    case .bent(let t, let r, let size, let top): ["t": t, "r": r, "size": size, "top": top, "wide": wide(t, size) + Double(t.count) * size * 0.1]
+    case .bent(let t, let r, let size, let top, let out): ["t": t, "r": r, "size": size, "top": top, "out": out, "wide": wide(t, size) + Double(t.count) * size * 0.1]
     }
 }
 
@@ -80,7 +80,7 @@ write([
     "passport": ["pages": Stamp.pages, "width": Stamp.pageWidth, "low": Stamp.lowHeight, "tall": Stamp.tallHeight, "scale": Stamp.tallScale, "crest": Stamp.crest.map(mark)] as [String: Any],
     "stamps": Stamp.all.map { s -> [String: Any] in
         func place(_ p: Stamp.Place) -> [Double] { [p.x, p.y, p.turn] }
-        return ["id": s.id, "title": s.title, "task": s.task, "ink": s.ink.rawValue, "page": s.page, "w": s.width, "h": s.height, "low": place(s.low), "tall": place(s.tall),
+        return ["id": s.id, "title": s.title, "task": s.task, "ink": s.ink.rawValue, "page": s.page, "w": s.width, "h": s.height, "fit": s.fit, "low": place(s.low), "tall": place(s.tall),
                 "marks": s.marks.map(mark)]
     },
 ] as [String: Any], CommandLine.arguments[1])

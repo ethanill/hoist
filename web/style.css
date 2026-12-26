@@ -4,14 +4,14 @@
   --rim: rgb(0 0 0 / .45); /* the hairline round a flag */
   --signal: #ffc72b; /* signal flag Q: only for flags coloured from memory */
   /* The inks of the stamps, and the cover of the passport they are in. */
-  --blue: #274b8a; --green: #1e6a49; --red: #a5342f; --violet: #5d3f88; --black: #2b313a; --leaf: #f1f5f8; --cover: #1b2c44; --gilt: #dbe3ec;
+  --blue: #274b8a; --green: #1e6a49; --red: #a5342f; --violet: #5d3f88; --black: #2b313a; --gold: #a67a10; --leaf: #f1f5f8; --cover: #1b2c44; --gilt: #dbe3ec;
   --bodoni: "Bodoni 72", "Bodoni 72 Oldstyle", "Bodoni Moda", "Bodoni MT", Didot, "Playfair Display", Georgia, serif;
   --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px); --tabs: 0px; --tall: 210px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root { --paper: #0d1218; --cloud: #1b242d; --ink: #eef2f6; --haze: #9dabb8; --line: #34404b; --right: #6fd3a0; --wrong: #ff8a7e; --rim: rgb(255 255 255 / .5);
-    --blue: #92b2ea; --green: #7fc8a3; --red: #ee978d; --violet: #bfa3e4; --black: #c5ced8; --leaf: #1a232c; --cover: #32475f; }
+    --blue: #92b2ea; --green: #7fc8a3; --red: #ee978d; --violet: #bfa3e4; --black: #c5ced8; --gold: #cfa548; --leaf: #1a232c; --cover: #32475f; }
 }
 * { box-sizing: border-box; margin: 0; }
 html { font: 17px/1.350 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; height: 100%; background: var(--paper); }
@@ -274,7 +274,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .place[aria-pressed=true] { scale: 1.07; }
 .stamp { display: block; }
 .place .stamp { width: 100%; }
-.stamp.blue { color: var(--blue); } .stamp.green { color: var(--green); } .stamp.red { color: var(--red); } .stamp.violet { color: var(--violet); } .stamp.black { color: var(--black); }
+.stamp.blue { color: var(--blue); } .stamp.green { color: var(--green); } .stamp.red { color: var(--red); } .stamp.violet { color: var(--violet); } .stamp.black { color: var(--black); } .stamp.gold { color: var(--gold); }
 .stamp.todo { color: var(--haze); opacity: .62; transition: opacity .160s; }
 [aria-pressed=true] > .stamp.todo { opacity: 1; }
 /* A phone shows one page at a time. The other is a swipe away, or a tap on the arrow at the fold. */

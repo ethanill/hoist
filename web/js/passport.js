@@ -29,6 +29,15 @@ function wear(ctx, s) {
   }
 }
 
+/** The top prize is foil, which does not wear like ink. It catches the light. */
+function shine(ctx, s) {
+  const light = ctx.createLinearGradient(0, 0, s.w, s.h * 0.8);
+  for (const [at, a] of [[0, 0.02], [0.22, 0.34], [0.36, 0.04], [0.55, 0], [0.7, 0.4], [0.82, 0.06], [1, 0.16]]) light.addColorStop(at, `rgb(255 255 255 / ${a})`);
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, s.w, s.h);
+}
+
 /** Draws a stamp in the colour of its canvas. One that has not been earned is only an outline of where it will go. */
 function drawStamp(ctx, s, colour, earned) {
   const best = progress.best(s.id), date = progress.stamps[s.id];
@@ -39,6 +48,8 @@ function drawStamp(ctx, s, colour, earned) {
   for (const m of s.marks) {
     ctx.globalCompositeOperation = 'source-over';
     if (m.d) {
+      if (m.out && !earned) continue;
+      if (m.out) ctx.globalCompositeOperation = 'destination-out';
       const path = new Path2D(m.d);
       if (earned && !m.w) { ctx.fill(path); continue; }
       ctx.lineWidth = earned ? m.w : 1;
@@ -49,6 +60,7 @@ function drawStamp(ctx, s, colour, earned) {
     const text = fill(m.t);
     if (!text) continue;
     ctx.font = `600 ${m.size}px ${FONT}`;
+    if (m.out && earned) ctx.globalCompositeOperation = 'destination-out';
     if (m.r) {
       // Letters one at a time, each turned to stand on the curve.
       const wide = [...text].map(c => ctx.measureText(c).width + m.size * 0.1), all = wide.reduce((a, b) => a + b, 0), k = Math.min(1, m.wide * 1.06 / all);
@@ -57,18 +69,15 @@ function drawStamp(ctx, s, colour, earned) {
         const a = (along + wide[i] / 2 - all / 2) * k / m.r;
         along += wide[i];
         ctx.save();
-        ctx.translate(s.w / 2, s.h / 2);
+        ctx.translate(s.w / 2, s.w / 2);
         ctx.rotate(m.top ? a : -a);
         ctx.scale(k, 1);
         ctx.fillText(c, 0, m.top ? -m.r : m.r);
         ctx.restore();
       });
-    } else {
-      if (m.out && earned) ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillText(text, m.x, m.y, m.wide * 1.06);
-    }
+    } else ctx.fillText(text, m.x, m.y, m.wide * 1.06);
   }
-  if (earned) wear(ctx, s);
+  if (earned) (s.ink === 'gold' ? shine : wear)(ctx, s);
 }
 
 /** A picture of a stamp. */
@@ -88,15 +97,19 @@ function crest() {
 /** The front of the passport, closed. */
 const cover = () => h('span.cover', { 'aria-hidden': 'true' }, h('b', null, 'Passport'), crest(), h('span', null, 'Hoist'));
 
+/** What to call stamps that have just been earned. */
+const heading = ids => ids.includes('prize') ? 'Top prize' : ids.length > 1 ? `${ids.length} new stamps` : 'New stamp';
+
 /** Tells the reader about new stamps, and leads to them. */
 export const stampNews = ids => h('a.news', { href: '#/passport' }, h('span.seals', null, ids.slice(0, 3).map(id => stampPicture(find(id)))),
-  h('span', null, h('b', null, ids.length > 1 ? `${ids.length} new stamps` : 'New stamp'), h('span', null, ids.map(id => find(id).title).join(', '))));
+  h('span', null, h('b', null, heading(ids)), h('span', null, ids.map(id => find(id).title).join(', '))));
 
 /** The way in from the Games page. It is the passport itself, so as not to be taken for another game: the cover, and past
-    its edge a page with the latest stamps, or outlines of those to come. */
+    its edge a page with the top prize once it is won, the latest stamps, and outlines of those to come. */
 export function passportPanel() {
   const all = atlas.stamps, dates = progress.stamps, got = all.filter(s => s.id in dates), fresh = progress.fresh.length;
-  const shown = [...got.sort((a, b) => (dates[a.id] < dates[b.id] ? 1 : dates[a.id] > dates[b.id] ? -1 : 0)), ...all.filter(s => !(s.id in dates))].slice(0, 4);
+  const when = s => s.id === 'prize' ? '9' : dates[s.id];
+  const shown = [...got.sort((a, b) => (when(a) < when(b) ? 1 : when(a) > when(b) ? -1 : 0)), ...all.filter(s => !(s.id in dates))].slice(0, 4);
   return h('a.booklet', { href: '#/passport' },
     h('span.front', null, crest(), h('span.what', null, h('b', null, 'Passport'), h('span', null, 'A stamp for each best time and everything else you achieve.'), h('span.now', null, `${got.length} of ${all.length} stamps${fresh ? `, ${fresh} new` : ''}`))),
     h('span.peek', { 'aria-hidden': 'true' }, print(180, 560), h('span.seals', null, shown.map(s => { const el = stampPicture(s); el.style.setProperty('--r', String(s.w / s.h)); return el; }))));
@@ -125,9 +138,11 @@ function print(H, W = atlas.passport.width) {
 }
 
 export function passportPage() {
+  // It opens with a flourish, so it closes with one.
+  const out = () => leave('#/games', true);
   const slip = h('div.slip', { role: 'status' }), spread = h('div.spread');
   const arrow = h('button.turn', { onclick: () => go(1 - at) }), book = h('div.book', null, spread, arrow, h('i'), h('i')), scroll = h('div.scroll', null, book);
-  const el = h('main.page.passport', { tabindex: '-1' }, h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('h1.title', null, 'Passport'), h('span')), scroll, slip);
+  const el = h('main.page.passport', { tabindex: '-1' }, h('header.bar', null, iconButton('back', 'Back', out), h('h1.title', null, 'Passport'), h('span')), scroll, slip);
   /** The page in view, where there is only room for one. */
   let at = 0;
   let shape = '', seen = '', room = 0, opening = false, fresh = [];
@@ -136,11 +151,11 @@ export function passportPage() {
     for (const b of book.querySelectorAll('.place')) b.setAttribute('aria-pressed', String(b.dataset.id === s?.id));
     const got = Object.keys(progress.stamps).length;
     if (!s) return slip.replaceChildren(...(fresh.length
-      ? [h('b', null, fresh.length > 1 ? `${fresh.length} new stamps` : 'New stamp'), h('p', null, `${fresh.map(id => find(id).title).join(', ')}.`)]
+      ? [h('b', null, heading(fresh)), h('p', null, `${fresh.map(id => find(id).title).join(', ')}.`)]
       : [h('b', null, `${got} of ${atlas.stamps.length} stamps`), h('p', null, got === atlas.stamps.length ? 'Your passport is full.' : 'Each outline is a stamp to collect. Tap one to see how.')]));
     const date = progress.stamps[s.id], best = date !== undefined && progress.best(s.id);
     slip.replaceChildren(h('b', null, s.title), h('p', null, [s.task, best && `Your best time is ${clock(total(best))}.`,
-      date === undefined ? soFar(s.id, progress.done) : date ? `Stamped on ${day(date, 'long')}.` : 'Stamped for what you did before you had a passport.'].filter(Boolean).join(' ')));
+      date === undefined ? soFar(s.id, progress.done) : date ? `Stamped on ${day(date, 'long')}.` : 'You did this before there was a stamp for it.'].filter(Boolean).join(' ')));
   }
 
   /** Both pages as large as they go. A phone has room for one at a time, and the edge of the other past the fold. */
@@ -168,7 +183,7 @@ export function passportPage() {
       atlas.stamps.filter(s => s.page === p).map(s => {
         const [x, y, turn] = s[way], got = s.id in progress.stamps;
         return h('button.place', { 'data-id': s.id, 'aria-pressed': String(s.id === pressed), 'aria-label': `${s.title}, ${got ? 'stamped' : 'not stamped yet'}`,
-          style: { '--x': String(x), '--y': String(y), '--wide': String(s.w * k), '--high': String(s.h * k), rotate: `${turn}deg` },
+          style: { '--x': String(x), '--y': String(y), '--wide': String(s.w * s.fit * k), '--high': String(s.h * s.fit * k), rotate: `${turn}deg` },
           onclick: e => { say(e.currentTarget.getAttribute('aria-pressed') === 'true' ? null : s); go(p); } }, stampPicture(s));
       })))));
   }
@@ -198,12 +213,13 @@ export function passportPage() {
     // The view follows once the cover is well on its way.
     spread.animate([{ translate: `${shut}px 0` }, { translate: '0 0' }], { duration: 660, delay: 420, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'backwards' });
     arrow.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 1050, fill: 'backwards' });
-    fresh.forEach((id, i) => spread.querySelector(`[data-id=${id}]`)?.animate([{ scale: '1.9', opacity: 0 }, { opacity: 1, offset: 0.6 }, { scale: '.96', offset: 0.8 }, { scale: '1' }],
+    // The top prize comes down last.
+    [...fresh].sort((a, b) => (a === 'prize') - (b === 'prize')).forEach((id, i) => spread.querySelector(`[data-id=${id}]`)?.animate([{ scale: '1.9', opacity: 0 }, { opacity: 1, offset: 0.6 }, { scale: '.96', offset: 0.8 }, { scale: '1' }],
       { duration: 280, delay: 1150 + i * 170, easing: 'ease-in', fill: 'backwards' }));
   }
 
   new ResizeObserver(fit).observe(scroll);
-  return { el, title: 'Passport', arriving() { opening = true; }, leave: () => leave('#/games'), shown() {
+  return { el, title: 'Passport', arriving() { opening = true; }, leave: out, shown() {
     fresh = [...progress.fresh];
     progress.sawPassport();
     shape = seen = '';
