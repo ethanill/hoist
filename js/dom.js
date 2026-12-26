@@ -1,0 +1,62 @@
+// Small helpers for making pages.
+
+/** h('button.wide', { onclick }, 'Text', child) */
+export function h(tag, props, ...kids) {
+  const [name, ...classes] = tag.split('.'), el = document.createElement(name || 'div');
+  if (classes.length) el.className = classes.join(' ');
+  if (name === 'button') el.type = 'button';
+  for (const [k, v] of Object.entries(props ?? {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'style') for (const [s, x] of Object.entries(v)) el.style.setProperty(s, x);
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k in el && k !== 'role' && typeof v !== 'string') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
+  return el;
+}
+
+const shapes = {
+  flag: '<path d="M5 21V4"/><path d="M5 4.5c3-1.6 5.300 1.400 8.500.6 2-.5 3.500-1.100 5.500-.9v9.300c-2-.2-3.500.4-5.500.9-3.200.8-5.500-2.200-8.500-.6z"/>',
+  brush: '<path d="M20.500 3.500c-4 1.800-8 5.600-10.300 9l2.300 2.300c3.400-2.300 6.800-6.600 8-11.300z"/><path d="M9 13.700c-2.300.2-3.300 1.700-3.500 3.500-.1 1.300-.9 2.200-2.200 2.600 3.700 1.200 7.600.2 7.900-3.700z"/>',
+  puzzle: '<path d="M4 8.500h4.200c.5 0 .7-.5.5-.9a2.300 2.300 0 1 1 4.200 0c-.2.4 0 .9.500.9H18v4.200c0 .5.500.7.900.5a2.100 2.100 0 1 1 0 3.900c-.4-.2-.9 0-.9.500V21H4v-3.500c0-.5.500-.7.900-.5a2.200 2.200 0 1 0 0-4c-.4.2-.9 0-.9-.5z"/>',
+  shuffle: '<path d="M3 7h3.500c5 0 6 10 11 10H21"/><path d="M3 17h3.500c1.700 0 3-1.200 4-2.800M13.500 9.800c1-1.600 2.300-2.800 4-2.800H21"/><path d="M18.300 4.200 21 7l-2.700 2.800M18.300 14.200 21 17l-2.700 2.800"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.600 2.600 3.800 5.600 3.800 9s-1.200 6.400-3.800 9c-2.600-2.600-3.800-5.600-3.800-9S9.400 5.600 12 3z"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>', back: '<path d="m14.500 5-7 7 7 7"/>', up: '<path d="m5 15 7-7 7 7"/>', down: '<path d="m5 9 7 7 7-7"/>',
+  check: '<path d="m4.500 12.500 5 5 10-11"/>', cross: '<path d="m7 7 10 10M17 7 7 17"/>', none: '<circle cx="12" cy="12" r="8.500"/><path d="M6 6l12 12"/>',
+  lock: '<rect x="5.500" y="11" width="13" height="9" rx="2" fill="currentColor"/><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>', open: '<rect x="5.500" y="11" width="13" height="9" rx="2"/><path d="M8.500 11V7.500a3.500 3.500 0 0 1 6.800-1.200"/>',
+  save: '<path d="M7 4h10v16l-5-4-5 4z"/>', saved: '<path d="M7 4h10v16l-5-4-5 4z" fill="currentColor"/>',
+  share: '<path d="M12 15V3.500M8.300 7 12 3.300 15.700 7"/><path d="M8 10.500H5.500V20.500h13V10.500H16"/>',
+  search: '<circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/>', cards: '<rect x="7" y="7.500" width="14" height="10" rx="2"/><path d="M4 14.500V6.500a2 2 0 0 1 2-2h11.500"/>',
+  same: '<circle cx="12" cy="12" r="9"/><path d="M8 10h8M8 14h8"/>', ruler: '<rect x="2.500" y="8" width="19" height="8" rx="1"/><path d="M6.500 8v3.500M10 8v2.500M13.500 8v3.500M17 8v2.500"/>',
+  turn: '<path d="M19.500 9A8 8 0 0 0 5 8M4.500 4v4.300h4.300M4.500 15A8 8 0 0 0 19 16M19.500 20v-4.300h-4.300"/>',
+};
+export function icon(name, className = '') {
+  const el = h(`span.icon${className && '.' + className}`, { 'aria-hidden': 'true' });
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round">${shapes[name]}</svg>`;
+  return el;
+}
+export const iconButton = (name, label, onclick, className = '') => h(`button.round${className}`, { 'aria-label': label, title: label, onclick }, icon(name));
+
+/** A canvas drawn in a space of the given size, redrawn sharply whenever it is laid out at another size. */
+export function vector(w, h_, draw, props) {
+  const el = h('canvas', props);
+  let done = 0;
+  el.redraw = () => {
+    const width = Math.round(el.clientWidth * Math.min(devicePixelRatio || 1, 3));
+    if (!width) return;
+    el.width = done = width;
+    el.height = Math.round(width * h_ / w);
+    const ctx = el.getContext('2d');
+    ctx.scale(el.width / w, el.height / h_);
+    el.paint(ctx);
+  };
+  el.paint = draw;
+  el.style.aspectRatio = `${w} / ${h_}`;
+  new ResizeObserver(() => { if (Math.round(el.clientWidth * Math.min(devicePixelRatio || 1, 3)) !== done) el.redraw(); }).observe(el);
+  return el;
+}
+
+export const wait = s => new Promise(r => setTimeout(r, s * 1000));
+export const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
