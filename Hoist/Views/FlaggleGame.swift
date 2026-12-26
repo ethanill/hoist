@@ -42,6 +42,9 @@ struct FlaggleGame: View {
     @State private var start = max(.now, Passage.clears)
     /// There is no score for a round that too many mistakes ended.
     @State private var result: (score: Score?, best: Bool)?
+    /// Stamps that this round earned.
+    @State private var stamps: [String] = []
+    @State private var passport = false
     @State private var carry = Carry()
     @State private var places = Places()
     @State private var fitted = Fitted()
@@ -71,12 +74,13 @@ struct FlaggleGame: View {
         Group {
             if let result {
                 NavigationStack(path: $reading) {
-                    FlaggleResult(round: round, score: result.score, isBest: result.best, open: { c in Passage.turn(.pageOwn) { reading.append(c) } }, browse: browse, again: restart) { dismiss() }
+                    FlaggleResult(round: round, score: result.score, isBest: result.best, stamps: stamps, passport: { passport = true }, open: { c in Passage.turn(.pageOwn) { reading.append(c) } }, browse: browse, again: restart) { dismiss() }
                         // Set here and not inside, or the sizes the page works out for itself would not keep to it.
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .paperPage()
                         .withoutBar()
                         .navigationDestination(for: Country.self) { FlagDetail(country: $0) }
+                        .fullScreenCover(isPresented: $passport) { NavigationStack { PassportView(onTop: true) } }
                 }
             } else {
                 game.dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -259,6 +263,8 @@ struct FlaggleGame: View {
     private func finish(_ last: String) {
         let s = Score(seconds: Date.now.timeIntervalSince(start), mistakes: round.mistakes)
         let best = progress.record(s, difficulty)
+        stamps = progress.news
+        progress.sawNews()
         Task {
             try? await Task.sleep(for: .milliseconds(600))
             Passage.turn(.only(.country(last))) { withAnimation { result = (s, best) } }
@@ -269,6 +275,7 @@ struct FlaggleGame: View {
         Passage.turn {
             round = FlaggleRound(difficulty, from: Atlas.shared.countries)
             gone = []
+            stamps = []
             note = ""
             start = max(.now, Passage.clears)
             result = nil
@@ -420,6 +427,8 @@ private struct FlaggleResult: View {
     /// Missing when too many mistakes ended the round.
     let score: Score?
     let isBest: Bool
+    let stamps: [String]
+    let passport: () -> Void
     let open: (Country) -> Void
     let browse: () -> Void
     let again: () -> Void
@@ -442,6 +451,7 @@ private struct FlaggleResult: View {
                     }
                     .padding(.top, 14)
                 }
+                if !stamps.isEmpty { Button(action: passport) { StampNotice(ids: stamps) }.buttonStyle(.plain).padding(.top, 18) }
                 HStack(spacing: 14) {
                     Text("Choose any flag to learn more about it.").font(.body).frame(maxWidth: .infinity, alignment: .leading)
                     Button { Passage.turn(to: browse) } label: { Label("Browse flags", systemImage: "flag").padding(.horizontal, 16) }

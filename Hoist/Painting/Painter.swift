@@ -73,8 +73,11 @@ final class FlagPaint {
     /// Width of the cloth for each unit of height.
     let aspect: Double
 
+    /// Very long and nearly square flags are painted a little nearer the usual shape.
+    static func aspect(_ real: Double) -> Double { min(max(real, 1.3), 1.85) }
+
     init?(_ image: CGImage, seed: UInt64, painter: Painter) {
-        aspect = min(max(Double(image.width) / Double(image.height), 1.3), 1.85)
+        aspect = Self.aspect(Double(image.width) / Double(image.height))
         guard let art = Self.texture(image, painter) else { return nil }
         self.art = art
 

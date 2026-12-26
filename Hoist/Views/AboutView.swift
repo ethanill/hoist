@@ -8,11 +8,10 @@ struct AboutView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
-                PaintedFlag(cloth: header)
+                HeaderFlag(cloth: $header)
                     .frame(height: 190)
                     .padding(.horizontal, -20)
                     .padding(.bottom, -34)
-                    .accessibilityHidden(true)
                 ForEach(sources.about, id: \.self) { s in
                     VStack(alignment: .leading, spacing: 8) {
                         if s == sources.about.first {
@@ -50,8 +49,7 @@ struct AboutView: View {
             .frame(maxWidth: .infinity)
         }
         .paperPage()
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
+        .withoutBar()
     }
 
     private func heading(_ s: String) -> some View {

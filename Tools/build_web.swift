@@ -1,10 +1,11 @@
 // Writes what the web version needs from the app's own code, so the two always agree:
-// the order of the countries, the look-alikes, and a small map of every flag's field for the generator.
+// the order of the countries, the look-alikes, the stamps of the passport, and a small map of every flag's field for the generator.
 // Also writes the app's answers to a set of searches and designs, for the web version's tests.
 //
 // build: see Tools/build_web.sh
 // usage: build_web <extra.json> <answers.json>     (FlagData must sit beside the program)
 import CoreGraphics
+import CoreText
 import Foundation
 
 extension RGB { // lives with the app's SwiftUI theme, which this tool does without
@@ -50,6 +51,23 @@ func field(_ code: String) -> [String: Any] {
     return ["colours": colours.map(\.hex), "map": map]
 }
 
+/// How wide words are in the type of the stamps, so that a browser without it can keep to the same space.
+func wide(_ text: String, _ size: Double) -> Double {
+    let font = CTFontCreateWithName("AvenirNextCondensed-DemiBold" as CFString, size, nil), full = text.replacingOccurrences(of: "{time}", with: "00:00").replacingOccurrences(of: "{date}", with: "28 MAY 2026")
+    precondition(CTFontCopyPostScriptName(font) as String == "AvenirNextCondensed-DemiBold")
+    let line = CTLineCreateWithAttributedString(NSAttributedString(string: full, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]))
+    return (CTLineGetTypographicBounds(line, nil, nil, nil) * 100).rounded() / 100
+}
+
+func mark(_ m: Stamp.Mark) -> [String: Any] {
+    switch m {
+    case .line(let d, let w): ["d": d, "w": w]
+    case .solid(let d): ["d": d]
+    case .words(let t, let x, let y, let size, let out): ["t": t, "x": x, "y": y, "size": size, "out": out, "wide": wide(t, size)]
+    case .bent(let t, let r, let size, let top): ["t": t, "r": r, "size": size, "top": top, "wide": wide(t, size) + Double(t.count) * size * 0.1]
+    }
+}
+
 func write(_ o: Any, _ path: String) {
     try! JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes]).write(to: URL(fileURLWithPath: path))
 }
@@ -59,6 +77,12 @@ write([
     "pairs": LookAlike.all.map { ["a": $0.a, "b": $0.b, "tell": $0.tell] },
     "twins": LookAlike.twins.map { $0.sorted() },
     "fields": Dictionary(uniqueKeysWithValues: codes.map { ($0, field($0)) }),
+    "passport": ["pages": Stamp.pages, "width": Stamp.pageWidth, "low": Stamp.lowHeight, "tall": Stamp.tallHeight, "scale": Stamp.tallScale, "crest": Stamp.crest.map(mark)] as [String: Any],
+    "stamps": Stamp.all.map { s -> [String: Any] in
+        func place(_ p: Stamp.Place) -> [Double] { [p.x, p.y, p.turn] }
+        return ["id": s.id, "title": s.title, "task": s.task, "ink": s.ink.rawValue, "page": s.page, "w": s.width, "h": s.height, "low": place(s.low), "tall": place(s.tall),
+                "marks": s.marks.map(mark)]
+    },
 ] as [String: Any], CommandLine.arguments[1])
 
 // Answers for the tests.
@@ -70,6 +94,14 @@ let asked = ["bird", "eagle", "green star", "red white blue", "red, white and bl
 var rng = Seeded(2026)
 let recipes = (0..<60).map { _ in Mixer.deal(nil, keeping: [], using: &rng) }
     + [Recipe(layout: "fr", colours: "ie", emblem: nil, turn: 0), Recipe(layout: "mw", colours: "hu", emblem: nil, turn: 3), Recipe(layout: "np", colours: "jm", emblem: "ke", turn: 9)]
+// One thing done at a time, on either side of each line, and then a mixture.
+let some = { (n: Int) in Set(codes.prefix(n)) }
+let feats: [Stamp.Done] = [.init(), .init(painted: ["fr"]), .init(painted: some(49)), .init(painted: some(50)), .init(painted: ["fr", "ke", "jp", "ca", "br"]), .init(painted: ["fr", "ke", "jp", "ca", "br", "nz"]),
+                           .init(known: 24), .init(known: 25), .init(designs: 1), .init(run: 9), .init(run: 10)]
+    + Difficulty.allCases.flatMap { d in
+        [0, 1, 3, 4, 5, 8, 9].flatMap { m in [Stamp.Done(best: [d: Score(seconds: 50, mistakes: m)]), Stamp.Done(round: (d, Score(seconds: 60, mistakes: m)))] }
+    }
+    + [.init(best: [.easy: Score(seconds: 59.9, mistakes: 0)]), .init(painted: some(12), known: 3, designs: 2, best: [.easy: Score(seconds: 36, mistakes: 3), .hard: Score(seconds: 200, mistakes: 0)], round: (.medium, Score(seconds: 80, mistakes: 9)), run: 4)]
 var day = DateComponents(); day.year = 2026; day.month = 12; day.hour = 12
 write([
     "searches": asked.map { q -> [String: Any] in
@@ -86,6 +118,13 @@ write([
         return ["code": code, "palette": s.palette(seed: 7).map(\.hex), "hits": hits, "own": s.regions.indices.map { s.region(at: s.anchor($0)) ?? -1 }]
     },
     "levels": Difficulty.allCases.map { ["name": $0.name, "count": $0.count, "limit": $0.limit, "note": $0.note, "groups": $0.groups(of: atlas.countries)] as [String: Any] },
+    "stamps": feats.map { d -> [String: Any] in
+        func score(_ s: Score) -> [String: Any] { ["seconds": s.seconds, "mistakes": s.mistakes] }
+        return ["painted": d.painted.sorted(), "known": d.known, "designs": d.designs, "run": d.run,
+                "best": Dictionary(uniqueKeysWithValues: d.best.map { ($0.key.stamp, score($0.value)) }),
+                "round": d.round.map { ["level": $0.level.stamp, "score": score($0.score)] as [String: Any] } ?? NSNull(),
+                "due": Stamp.due(d), "soFar": Stamp.all.map { Stamp.soFar($0.id, d) ?? NSNull() as Any }]
+    },
     "aToZ": FlaggleRound.aToZ(atlas.countries),
     "days": (1...28).map { d -> String in day.day = d; return atlas.today(Calendar.current.date(from: day)!).code },
     "colours": Dictionary(uniqueKeysWithValues: Set(atlas.kit.values.flatMap(\.palette)).map { ($0.hex, $0.name) }),

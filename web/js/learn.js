@@ -3,7 +3,7 @@ import { atlas, country, today } from './atlas.js';
 import { cloth, describe, drawing, PaintSheet } from './art.js';
 import { name } from './color.js';
 import { uncoloured } from './colour.js';
-import { h, icon, vector } from './dom.js';
+import { h, icon, iconButton, vector } from './dom.js';
 import { go, leave } from './app.js';
 import { flagCanvas } from './flags.js';
 import { progress } from './progress.js';
@@ -12,7 +12,7 @@ import { Stage } from './stage.js';
 
 export function learnPage() {
   const body = h('div.column'), stage = new Stage({ className: 'header' });
-  const el = h('main.page.learn', { tabindex: '-1' }, h('header.bar', null, h('span'), h('h1.title', null, 'Learn'), h('span')), h('div.scroll', null, body));
+  const el = h('main.page.learn', { tabindex: '-1' }, h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('h1.title', null, 'Learn'), h('span')), h('div.scroll', null, body));
   const row = (title, detail, i, onclick) => h('button.row', { onclick }, icon(i), h('span', null, h('b', null, title), h('span', null, detail)));
 
   function render() {
@@ -31,7 +31,7 @@ export function learnPage() {
         row('Look-alikes', `${atlas.pairs.length} pairs that are easy to mix up, and how to tell them apart`, 'same', () => go('#/learn/pairs'))));
     if (done) { stage.show(cloth.country(c.code)); stage.wake(); }
   }
-  return { el, title: 'Learn', shown: render };
+  return { el, title: 'Learn', shown: render, leave: () => leave('#/games') };
 }
 
 /** See the flag, name it to yourself, turn the card, say whether you knew it. */
@@ -64,7 +64,7 @@ export function cardsPage() {
 export function pairsPage() {
   const body = h('div.quiz'), tally = h('span.quiet'), deck = shuffled(atlas.pairs);
   const el = h('main.page.pairs', { tabindex: '-1' }, h('header.bar', null, h('button.text', { onclick: () => leave('#/learn') }, 'Done'), tally, h('span')), body);
-  let i = 0, right = 0;
+  let i = 0, right = 0, run = 0;
   const count = () => { tally.textContent = `${right} right, pair ${i + 1} of ${deck.length}`; };
 
   function ask() {
@@ -75,7 +75,7 @@ export function pairsPage() {
       const label = h('span.label'), b = h('button.choice', { 'aria-label': describe(code, name), onclick() {
         if (picked) return;
         picked = code;
-        if (code === asked) right++;
+        if (code === asked) { right++; progress.ran(++run); } else run = 0;
         count();
         for (const c of choices) {
           const yes = c.code === asked;

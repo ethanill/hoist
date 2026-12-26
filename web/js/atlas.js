@@ -1,5 +1,5 @@
 // All the flag data except the artwork itself, which is fetched one flag at a time (see art.js).
-export const atlas = { countries: [], kit: {}, pairs: [], twins: [], fields: {}, byCode: new Map() };
+export const atlas = { countries: [], kit: {}, pairs: [], twins: [], fields: {}, stamps: [], passport: null, byCode: new Map() };
 
 export async function load(read = p => fetch(`data/${p}.json`).then(r => { if (!r.ok) throw Error(`${p}: ${r.status}`); return r.json(); })) {
   const [flags, kit, extra] = await Promise.all(['flags', 'kit', 'extra'].map(read));
@@ -8,7 +8,7 @@ export async function load(read = p => fetch(`data/${p}.json`).then(r => { if (!
     c.spokenName = spoken(c.name);
     c.letter = plain(c.name)[0].toUpperCase();
   }
-  Object.assign(atlas, { kit, pairs: extra.pairs, twins: extra.twins, fields: extra.fields, countries: extra.order.map(c => atlas.byCode.get(c)) });
+  Object.assign(atlas, { kit, pairs: extra.pairs, twins: extra.twins, fields: extra.fields, stamps: extra.stamps, passport: extra.passport, countries: extra.order.map(c => atlas.byCode.get(c)) });
 }
 
 export const country = code => atlas.byCode.get(code);

@@ -1,7 +1,7 @@
 // Keeps the site working without a connection. VERSION is filled in by Tools/build_web.sh.
 const CACHE = 'hoist-VERSION';
 const SHELL = ['./', 'style.css', 'manifest.webmanifest', 'icons/180.png', 'icons/192.png',
-  ...['about', 'app', 'art', 'atlas', 'color', 'dom', 'flaggle', 'flags', 'generator', 'learn', 'mixer', 'painter', 'passage', 'progress', 'random', 'round', 'search', 'stage', 'colour'].map(f => `js/${f}.js`),
+  ...['about', 'app', 'art', 'atlas', 'color', 'dom', 'flaggle', 'flags', 'games', 'generator', 'learn', 'mixer', 'painter', 'passage', 'passport', 'progress', 'random', 'round', 'search', 'stage', 'stamps', 'colour'].map(f => `js/${f}.js`),
   ...['flags', 'kit', 'extra', 'sources'].map(f => `data/${f}.json`)];
 
 self.addEventListener('install', e => e.waitUntil(

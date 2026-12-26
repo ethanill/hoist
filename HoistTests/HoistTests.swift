@@ -317,6 +317,81 @@ final class FlaggleTests: XCTestCase {
     }
 }
 
+final class StampTests: XCTestCase {
+    private func store(_ saved: String? = nil) -> UserDefaults {
+        let store = UserDefaults(suiteName: "test-\(UUID())")!
+        if let saved { store.set(Data(saved.utf8), forKey: "progress") }
+        return store
+    }
+
+    func testProgressFromBeforeThePassportIsKeptAndCounts() {
+        let old = store(#"{"painted":["fr","ke"],"boxes":{"de":3},"best":{"1":{"seconds":36,"mistakes":3}},"designs":[]}"#)
+        let p = Progress(store: old)
+        XCTAssertEqual(p.painted, ["fr", "ke"])
+        XCTAssertEqual(p.best(.easy)?.total, 66)
+        XCTAssertEqual(p.knownCount, 1)
+        XCTAssertEqual(p.stamps, ["easy": "", "first": ""], "no day is made up for them")
+        XCTAssertEqual(Set(p.freshStamps), ["easy", "first"])
+        XCTAssertEqual(p.news, [])
+        XCTAssertEqual(Progress(store: old).stamps, p.stamps)
+    }
+
+    func testARoundIsStampedOnceAndABetterTimeIsStampedAgain() {
+        let kept = store(), p = Progress(store: kept)
+        XCTAssertTrue(p.stamps.isEmpty)
+        p.record(Score(seconds: 80, mistakes: 4), .easy)
+        XCTAssertEqual(p.news, ["easy", "close"])
+        XCTAssertNotNil(Stamp.day(p.stamps["easy"]!), "the day can be read back")
+        p.sawPassport()
+        XCTAssertEqual([p.news, p.freshStamps], [[], []])
+        p.record(Score(seconds: 200, mistakes: 0), .easy)
+        XCTAssertEqual([p.news, p.freshStamps], [["clean"], ["clean"]], "a round counts even when it is not the best")
+        p.sawNews()
+        p.record(Score(seconds: 59, mistakes: 1), .easy)
+        XCTAssertEqual([p.news, p.freshStamps], [[], ["clean", "easy"]])
+        p.record(Score(seconds: 59, mistakes: 0), .easy)
+        XCTAssertEqual(p.news, ["minute"])
+        XCTAssertEqual(Set(Progress(store: kept).stamps.keys), ["easy", "close", "clean", "minute"])
+    }
+
+    func testStampsForLearningAndMaking() {
+        let p = Progress(store: store()), one = Set(Atlas.shared.countries.map(\.continent)).map { k in Atlas.shared.countries.first { $0.continent == k }!.code }
+        XCTAssertEqual(one.count, 6)
+        for c in one { p.markPainted(c) }
+        XCTAssertEqual(p.news, ["first", "continents"])
+        for c in Atlas.shared.countries.prefix(60) where !p.painted.contains(c.code) && p.painted.count < 49 { p.markPainted(c.code) }
+        XCTAssertNil(p.stamps["fifty"])
+        p.markPainted(Atlas.shared.countries.first { !p.painted.contains($0.code) }!.code)
+        XCTAssertNotNil(p.stamps["fifty"])
+        for (i, c) in Atlas.shared.countries.prefix(25).enumerated() {
+            XCTAssertNil(p.stamps["cards"], "\(i) known")
+            for _ in 0..<3 { p.answer(c.code, knew: true) }
+        }
+        XCTAssertNotNil(p.stamps["cards"])
+        p.answer("af", knew: false)
+        XCTAssertNotNil(p.stamps["cards"], "a stamp is never taken back")
+        p.ran(9)
+        XCTAssertNil(p.stamps["pairs"])
+        p.ran(10)
+        XCTAssertNotNil(p.stamps["pairs"])
+        p.save(Recipe(layout: "fr", colours: "ie", emblem: nil, turn: 0))
+        XCTAssertNotNil(p.stamps["maker"])
+    }
+
+    func testEveryStampCanBeDrawn() {
+        XCTAssertEqual(Set(Stamp.all.map(\.id)).count, 12)
+        XCTAssertEqual([0, 1].map { p in Stamp.all.count { $0.page == p } }, [6, 6])
+        for d in Difficulty.allCases { XCTAssertNotNil(Stamp.find(d.stamp)) }
+        for s in Stamp.all {
+            let size = CGSize(width: s.width, height: s.height), ink = CGColor(gray: 0, alpha: 1)
+            let empty = Render.image(size: size, width: 200) { s.draw(in: $0, colour: ink, entry: nil) }.pngData()
+            let done = Render.image(size: size, width: 200) { s.draw(in: $0, colour: ink, entry: .init(time: "1:23", date: "26 DEC 2026")) }.pngData()
+            XCTAssertNotNil(done, s.id)
+            XCTAssertNotEqual(empty, done, s.id)
+        }
+    }
+}
+
 final class FlashcardTests: XCTestCase {
     func testThreeRightInARowIsKnownAndAMissStartsAgain() {
         let p = Progress(store: UserDefaults(suiteName: "test-\(UUID())")!)

@@ -7,6 +7,7 @@ import { count, h, icon, iconButton, wait } from './dom.js';
 import { go, leave } from './app.js';
 import { flagImage, hung } from './flags.js';
 import { anyFlag, clears, turn } from './passage.js';
+import { stampNews } from './passport.js';
 import { progress, total } from './progress.js';
 import { boardFrames, clock, levels, Round } from './round.js';
 import { Stage } from './stage.js';
@@ -14,9 +15,9 @@ import { Stage } from './stage.js';
 export function flaggleHome() {
   const stage = new Stage({ className: 'header' }), cards = h('div.levels');
   const samples = levels.map(l => new Round(l).flags);
-  const el = h('main.page.flaggle', { tabindex: '-1' }, h('div.scroll', null, h('div.column', null, stage.el, h('h1', null, 'Flaggle'),
+  const el = h('main.page.flaggle', { tabindex: '-1' }, h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('span'), h('span')), h('div.scroll', null, h('div.column', null, stage.el, h('h1', null, 'Flaggle'),
     h('p', null, 'The flags are jumbled up and the names run from A to Z. Drag each name onto its flag. The clock is running. Every mistake adds ten seconds and costs you a chance: you have five in an easy round, and ten in the others.'), cards)));
-  return { el, title: 'Flaggle', shown() {
+  return { el, title: 'Flaggle', leave: () => leave('#/games'), shown() {
     // Each level is shown as what it is: that many flags, from the countries it uses.
     cards.replaceChildren(...levels.map((l, i) => {
       const best = progress.best(l.id), text = best && `Best ${clock(total(best))}`;
@@ -36,11 +37,12 @@ const roomy = matchMedia('(min-width: 900px) and (min-height: 600px)');
 export function gamePage(id) {
   const el = h('main.page.game', { tabindex: '-1' });
   const level = levels.find(l => l.id === id), out = () => leave('#/flaggle');
-  let stop = () => {};
+  let stop = () => {}, news = [];
 
   function play() {
     const round = new Round(level);
     let start = Math.max(performance.now(), clears), held = null, finished = false;
+    news = [];
     const time = h('span.time', { role: 'timer', 'aria-label': 'Time' }, '0:00'), note = h('span.note', { role: 'status' });
     const done = h('span.done-count'), left = h('b', { 'aria-live': 'polite' }), pips = h('span.pips', { 'aria-hidden': 'true' }, Array.from({ length: round.limit }, () => h('i')));
     const wide = () => el.classList.contains('wide');
@@ -260,6 +262,7 @@ export function gamePage(id) {
     el.replaceChildren(h('div.scroll', null, h('div.column.result', null,
       h('h1', null, s ? `All ${round.flags.length} matched` : 'Round over'), h('p', null, how),
       key.length > 1 && h('p.key', null, key.map(([kind, n, text]) => h('span', null, mark(kind, { 'aria-hidden': 'true' }), `${n} ${text}`))),
+      news.length > 0 && stampNews(news),
       h('div.onward', null, h('p', null, 'Choose any flag to learn more about it.'), h('a.soft', { href: '#/flags' }, icon('flag'), 'Browse flags')),
       h('div.marked', null, sheet.map(({ flag, said, mark: kind }) => h('a', { href: `#/flags/${flag}` },
         h('span.corner', { style: { '--wide': String(Math.min(1, country(flag).aspect / 1.5)) } }, hung(flag), mark(kind, { role: 'img', 'aria-label': `${words[kind]}: ` })),
@@ -269,5 +272,5 @@ export function gamePage(id) {
   }
 
   let begun = false;
-  return { el, title: `Flaggle, ${level.name.toLowerCase()}`, leave: out, shown() { if (!begun) { begun = true; play(); } }, gone: () => stop() };
+  return { el, news: ids => { news = ids; }, title: `Flaggle, ${level.name.toLowerCase()}`, leave: out, shown() { if (!begun) { begun = true; play(); } }, gone: () => stop() };
 }

@@ -69,7 +69,7 @@ export function indexPage() {
   for (const end of ['pointerup', 'pointercancel']) scrub.addEventListener(end, () => { current?.classList.remove('on'); current = null; });
 
   const el = h('main.page.index', { tabindex: '-1' },
-    h('header.bar', null, h('a.round', { href: '#/about', 'aria-label': 'About Hoist', title: 'About Hoist' }, icon('info')), title, h('label.round.pick', { title: 'Continent' }, icon('globe'), where)),
+    h('header.bar', null, h('span'), title, h('label.round.pick', { title: 'Continent' }, icon('globe'), where)),
     h('div.search', null, icon('search'), box, clear), scroll, scrub);
   render();
   let known = progress.paintedCount;

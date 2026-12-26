@@ -91,6 +91,21 @@ export class Stage {
     if (quiet || !this.flying.length) live.delete(this);
   }
 
+  /** A small secret, so nothing points to it: touching the cloth lets it go, and another flag is painted. */
+  changes(next) {
+    const { el } = this;
+    el.addEventListener('mousedown', e => { if (e.detail > 1) e.preventDefault(); }); // a quick second click would select the title
+    el.addEventListener('click', async e => {
+      const f = this.flying.find(f => f.leaving === null), box = el.getBoundingClientRect();
+      if (!f?.paint) return;
+      const r = this.hang(el.clientWidth, el.clientHeight, f.paint.aspect), x = e.clientX - box.left - r.x, y = e.clientY - box.top - r.y;
+      if (x < -12 || y < -12 || x > r.width + 12 || y > r.height + 12) return;
+      const cloth = next(this.wanted?.key);
+      try { await cloth.image(); } catch { return; } // offline, and never seen before: keep the one that is there
+      this.show(cloth);
+    });
+  }
+
   /** Call when the page it is on comes back into view. */
   wake() { if (this.flying.length) wake(this); }
 }

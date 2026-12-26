@@ -2,7 +2,6 @@ import SwiftUI
 
 struct IndexView: View {
     @Binding var path: [Country]
-    @Binding var about: Bool
 
     @Environment(Progress.self) private var progress
     @State private var query = UserDefaults.standard.string(forKey: "search") ?? ""
@@ -69,9 +68,6 @@ struct IndexView: View {
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Country, capital or symbol")
             .toolbar {
                 ToolbarItem(placement: .principal) { PageTitle(continent ?? "Flags of the world") }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { Passage.turn(keepsTabs: true) { about = true } } label: { Label("About Hoist", systemImage: "info.circle") }
-                }
                 ToolbarItem(placement: .topBarTrailing) { Menu {
                     Picker("Continent", selection: $continent) {
                         Text("All continents").tag(String?.none)
@@ -82,7 +78,6 @@ struct IndexView: View {
                 } }
             }
             .navigationDestination(for: Country.self) { FlagDetail(country: $0) }
-            .navigationDestination(isPresented: $about) { AboutView() }
         }
     }
 }

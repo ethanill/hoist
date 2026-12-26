@@ -7,7 +7,7 @@ WORK=build/web-tool OUT=build/web
 mkdir -p "$WORK" "$OUT/data"
 ln -sfn "$PWD/FlagData" "$WORK/FlagData"
 
-SRC="Hoist/Model/Atlas.swift Hoist/Model/FlagSearch.swift Hoist/Model/FlaggleRound.swift Hoist/Model/LookAlikes.swift Hoist/Model/Mixer.swift Hoist/Model/Progress.swift Hoist/Rendering/FlagArt.swift Hoist/Rendering/PaintSheet.swift"
+SRC="Hoist/Model/Atlas.swift Hoist/Model/FlagSearch.swift Hoist/Model/FlaggleRound.swift Hoist/Model/LookAlikes.swift Hoist/Model/Mixer.swift Hoist/Model/Progress.swift Hoist/Model/Stamps.swift Hoist/Rendering/FlagArt.swift Hoist/Rendering/PaintSheet.swift"
 if [ ! -x "$WORK/build_web" ] || [ -n "$(find $SRC Tools/build_web.swift FlagData/flags.json FlagData/kit.json -newer "$WORK/build_web")" ]; then
   cp Tools/build_web.swift "$WORK/main.swift"
   swiftc -O -o "$WORK/build_web" "$WORK/main.swift" $SRC

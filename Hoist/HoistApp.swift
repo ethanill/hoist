@@ -15,13 +15,19 @@ struct HoistApp: App {
 }
 
 struct RootView: View {
-    enum Tab: String { case flags, learn, flaggle, generator }
+    enum Tab: String { case flags, games, about }
 
-    // Launch with "-tab flaggle" to open straight on a tab.
-    @State private var tab = Tab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .flags
-    // What is open on the Flags tab. Launch with "-open jp" or "-open about" to start there.
+    @State private var tab: Tab
+    // What is open on each tab. Launch with "-open jp" to start at a flag.
     @State private var flag: [Country] = UserDefaults.standard.string(forKey: "open").flatMap(Atlas.shared.find).map { [$0] } ?? []
-    @State private var about = UserDefaults.standard.string(forKey: "open") == "about"
+    @State private var game: [Game]
+
+    /// Launch with "-tab about", "-tab flaggle" or "-tab passport" to open straight on a tab or a game.
+    init() {
+        let start = UserDefaults.standard.string(forKey: "tab") ?? "", game = Game(rawValue: start)
+        _tab = State(initialValue: game != nil ? .games : Tab(rawValue: start) ?? .flags)
+        _game = State(initialValue: game.map { [$0] } ?? [])
+    }
 
     var body: some View {
         let painted = Binding(get: { tab }, set: { new in
@@ -29,17 +35,15 @@ struct RootView: View {
             Passage.turn(keepsTabs: true) { tab = new }
         })
         TabView(selection: painted) {
-            IndexView(path: $flag, about: $about).tabItem { Label("Flags", systemImage: "flag") }.tag(Tab.flags)
-            LearnView().tabItem { Label("Learn", systemImage: "paintbrush.pointed") }.tag(Tab.learn)
-            FlaggleHome(browse: browse).tabItem { Label("Flaggle", systemImage: "puzzlepiece") }.tag(Tab.flaggle)
-            GeneratorView().tabItem { Label("Generator", systemImage: "shuffle") }.tag(Tab.generator)
+            IndexView(path: $flag).tabItem { Label("Flags", systemImage: "flag") }.tag(Tab.flags)
+            GamesView(path: $game, browse: browse).tabItem { Label("Games", systemImage: "puzzlepiece") }.tag(Tab.games)
+            AboutView().tabItem { Label("About", systemImage: "info.circle") }.tag(Tab.about)
         }
     }
 
     /// Goes to the Flags tab, at the list and not at a flag that was left open there.
     private func browse() {
         flag = []
-        about = false
         tab = .flags
     }
 }

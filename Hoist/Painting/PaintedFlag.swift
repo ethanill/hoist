@@ -16,6 +16,15 @@ enum Cloth: Hashable {
         }
     }
 
+    /// Width of the painted cloth for each unit of height.
+    @MainActor var aspect: Double {
+        switch self {
+        case .country(let code): FlagPaint.aspect(Atlas.shared[code].aspect)
+        case .design(let r): FlagPaint.aspect(Mixer.size(r).width / Mixer.size(r).height)
+        case .blank: 1.5
+        }
+    }
+
     var seed: UInt64 {
         switch self {
         case .country(let code): code.utf8.reduce(7) { $0 &* 31 &+ UInt64($1) }
@@ -53,6 +62,27 @@ struct PaintedFlag: UIViewRepresentable {
     static func dismantleUIView(_ v: FlagStage, coordinator: ()) { v.isPaused = true }
 }
 
+/// Any flag, at the head of a page. A small secret, so nothing points to it: touching the cloth lets it go, and another
+/// flag is painted.
+struct HeaderFlag: View {
+    @Binding var cloth: Cloth
+
+    var body: some View {
+        PaintedFlag(cloth: cloth)
+            .overlay {
+                GeometryReader { room in
+                    let r = FlagStage.usual(room.size, cloth.aspect).insetBy(dx: -12, dy: -12)
+                    Color.clear
+                        .contentShape(.rect)
+                        .frame(width: max(r.width, 0), height: max(r.height, 0))
+                        .onTapGesture { cloth = .any(besides: cloth) }
+                        .position(x: r.midX, y: r.midY)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 /// Where painted flags are drawn. Runs only while there is something to see.
 final class FlagStage: MTKView, MTKViewDelegate {
     private struct Flying {
@@ -68,7 +98,8 @@ final class FlagStage: MTKView, MTKViewDelegate {
     var dark = false
     var still = false { didSet { if still != oldValue { rest() } } }
     /// Where the cloth hangs. The last of the paint drifts about a quarter as far again.
-    var hang: (_ view: CGSize, _ aspect: Double) -> CGRect = { v, aspect in
+    var hang: (_ view: CGSize, _ aspect: Double) -> CGRect = FlagStage.usual
+    static func usual(_ v: CGSize, _ aspect: Double) -> CGRect {
         let h = min(v.height * 0.72, v.width * 0.72 / aspect)
         return CGRect(x: v.width * 0.045, y: v.height * 0.5 - h * 0.46, width: h * aspect, height: h)
     }

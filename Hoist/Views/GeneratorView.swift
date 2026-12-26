@@ -2,16 +2,17 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct GeneratorView: View {
+    @Binding var recipe: Recipe
+    @Binding var locked: Set<Mixer.Slot>
+
     @Environment(Progress.self) private var progress
-    @State private var recipe = Self.first()
-    @State private var locked: Set<Mixer.Slot> = []
     @State private var opened: Country?
     @State private var shuffles = 0
     /// The design while its painting covers the real thing.
     @State private var painting: Recipe?
     @Environment(\.accessibilityReduceMotion) private var still
 
-    private static func first() -> Recipe {
+    static func first() -> Recipe {
         // Open on a flag with an emblem: it shows off the idea, and is quick to check.
         var rng = SystemRandomNumberGenerator()
         while true {
@@ -23,82 +24,81 @@ struct GeneratorView: View {
     private var isSaved: Bool { progress.designs.contains(recipe) }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                VStack(spacing: 10) {
-                    MixedFlag(recipe: recipe)
-                        .opacity(painting == nil ? 1 : 0)
-                        .animation(painting == nil ? .easeIn(duration: 0.3).delay(0.15) : nil, value: painting)
-                        .frame(maxHeight: 230)
-                        .overlay {
-                            PaintedFlag(cloth: painting.map(Cloth.design))
-                                .padding(.horizontal, -28)
-                                .padding(.vertical, -20)
-                                .accessibilityHidden(true)
-                        }
-                        .task(id: shuffles) {
-                            guard painting != nil else { return }
-                            try? await Task.sleep(for: .seconds(1.1))
-                            if !Task.isCancelled { painting = nil }
-                        }
-                        .accessibilityLabel("Invented flag of \(Mixer.name(recipe))")
-                    Text(Mixer.name(recipe))
-                        .font(.bodoni(44, relativeTo: .largeTitle))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                }
-                .padding(.horizontal, 28)
-                .padding(.top, 12)
+        VStack(spacing: 0) {
+            VStack(spacing: 10) {
+                MixedFlag(recipe: recipe)
+                    .opacity(painting == nil ? 1 : 0)
+                    .animation(painting == nil ? .easeIn(duration: 0.3).delay(0.15) : nil, value: painting)
+                    .frame(maxHeight: 230)
+                    .overlay {
+                        PaintedFlag(cloth: painting.map(Cloth.design))
+                            .padding(.horizontal, -28)
+                            .padding(.vertical, -20)
+                            .accessibilityHidden(true)
+                    }
+                    .task(id: shuffles) {
+                        guard painting != nil else { return }
+                        try? await Task.sleep(for: .seconds(1.1))
+                        if !Task.isCancelled { painting = nil }
+                    }
+                    .accessibilityLabel("Invented flag of \(Mixer.name(recipe))")
+                Text(Mixer.name(recipe))
+                    .font(.bodoni(44, relativeTo: .largeTitle))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .padding(.horizontal, 28)
+            .padding(.top, 12)
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 26) {
-                        VStack(spacing: 0) {
-                            ingredient(.layout, "Layout", recipe.layout)
-                            Divider().overlay(Theme.line)
-                            ingredient(.colours, "Colours", recipe.colours)
-                            Divider().overlay(Theme.line)
-                            ingredient(.emblem, "Emblem", recipe.emblem)
-                        }
-                        meanings
-                        if !progress.designs.isEmpty { gallery }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    VStack(spacing: 0) {
+                        ingredient(.layout, "Layout", recipe.layout)
+                        Divider().overlay(Theme.line)
+                        ingredient(.colours, "Colours", recipe.colours)
+                        Divider().overlay(Theme.line)
+                        ingredient(.emblem, "Emblem", recipe.emblem)
                     }
-                    .padding(20)
-                    .frame(maxWidth: 680, alignment: .leading)
-                    .frame(maxWidth: .infinity)
+                    meanings
+                    if !progress.designs.isEmpty { gallery }
                 }
-                .overlay(alignment: .top) { PageFade() }
+                .padding(20)
+                .frame(maxWidth: 680, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
-            .foregroundStyle(Theme.ink)
-            .safeAreaInset(edge: .bottom) {
-                Button { shuffle() } label: { Label("Shuffle", systemImage: "shuffle") }
-                    .buttonStyle(FilledButton())
-                    .disabled(locked.count == 3)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: 680)
-                    .frame(maxWidth: .infinity)
-                    .background(Theme.paper)
-            }
-            .paperPage()
-            .navigationTitle("Flag generator")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) { PageTitle("Flag generator") }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { isSaved ? progress.remove(recipe) : progress.save(recipe) } label: {
-                        Label(isSaved ? "Remove from your flags" : "Save to your flags", systemImage: isSaved ? "bookmark.fill" : "bookmark")
-                    }
-                    ShareLink(item: SharedFlag(recipe: recipe), preview: SharePreview("Flag of \(Mixer.name(recipe))", image: icon)) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                    }
-                }
-            }
-            .sheet(item: $opened) { c in
-                NavigationStack { FlagDetail(country: c) }
-            }
-            .sensoryFeedback(.impact(weight: .medium), trigger: shuffles)
-            .task { await Mixer.warmUp() }
+            .overlay(alignment: .top) { PageFade() }
         }
+        .foregroundStyle(Theme.ink)
+        .safeAreaInset(edge: .bottom) {
+            Button { shuffle() } label: { Label("Shuffle", systemImage: "shuffle") }
+                .buttonStyle(FilledButton())
+                .disabled(locked.count == 3)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .frame(maxWidth: 680)
+                .frame(maxWidth: .infinity)
+                .background(Theme.paper)
+        }
+        .paperPage()
+        .navigationTitle("Flag generator")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) { PageTitle("Flag generator") }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { isSaved ? progress.remove(recipe) : progress.save(recipe) } label: {
+                    Label(isSaved ? "Remove from your flags" : "Save to your flags", systemImage: isSaved ? "bookmark.fill" : "bookmark")
+                }
+                ShareLink(item: SharedFlag(recipe: recipe), preview: SharePreview("Flag of \(Mixer.name(recipe))", image: icon)) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+            }
+        }
+        .sheet(item: $opened) { c in
+            NavigationStack { FlagDetail(country: c) }
+        }
+        .sensoryFeedback(.impact(weight: .medium), trigger: shuffles)
+        .task { await Mixer.warmUp() }
+        .tellsOfStamps()
     }
 
     private var icon: Image {

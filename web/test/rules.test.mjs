@@ -8,6 +8,7 @@ import { deal, dye, meanings, nameOf, realFlag, shuffle } from '../js/mixer.js';
 import { Seeded } from '../js/random.js';
 import { boardFrames, aToZ, clock, groups, levels, Round } from '../js/round.js';
 import { find } from '../js/search.js';
+import { due, soFar } from '../js/stamps.js';
 
 const read = p => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const app = read('answers.json');
@@ -121,6 +122,38 @@ test('the sheet at the end marks every flag once, in the order it was laid out',
   assert.deepEqual(marks[1], { flag: b, said: [c, d], mark: 'mixed' }, 'still marked once it is matched, and each wrong name shown once');
   assert.deepEqual(marks[2], { flag: c, said: [d], mark: 'mixed' });
   assert.ok(marks.slice(3).every(m => m.mark === 'missed' && !m.said.length));
+});
+
+test('stamps are earned for the same things as in the app', () => {
+  assert.ok(app.stamps.length > 40);
+  for (const { due: ids, soFar: far, ...done } of app.stamps) {
+    assert.deepEqual(due(done), ids, JSON.stringify(done));
+    assert.deepEqual(atlas.stamps.map(s => soFar(s.id, done)), far);
+  }
+  assert.deepEqual(new Set(app.stamps.flatMap(s => s.due)), new Set(atlas.stamps.map(s => s.id)), 'every stamp can be earned');
+});
+
+test('stamps keep to their page and clear of each other and of its title', () => {
+  const { width: W, scale } = atlas.passport;
+  const corners = (s, [x, y, turn], k) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => {
+    const px = a * s.w * k / 2, py = b * s.h * k / 2, t = turn * Math.PI / 180;
+    return [x + px * Math.cos(t) - py * Math.sin(t), y + px * Math.sin(t) + py * Math.cos(t)];
+  });
+  // How far apart two boxes are along the direction that parts them best. Below zero they overlap.
+  const gap = (a, b) => Math.max(...[a, b].flatMap(p => [0, 1].map(i => {
+    const [dx, dy] = [p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]], n = Math.hypot(dx, dy), along = q => q.map(c => (c[0] * dx + c[1] * dy) / n);
+    const [m, o] = [along(a), along(b)];
+    return Math.max(Math.min(...o) - Math.max(...m), Math.min(...m) - Math.max(...o));
+  })));
+  for (const [way, k] of [['low', 1], ['tall', scale]]) for (const page of [0, 1]) {
+    const H = atlas.passport[way], boxes = atlas.stamps.filter(s => s.page === page).map(s => ({ id: s.id, at: corners(s, s[way], k), round: ['easy', 'medium', 'clean', 'continents', 'fifty', 'close'].includes(s.id) }));
+    for (const b of boxes) {
+      // The corners of a round stamp are empty.
+      const slack = b.round ? 9 * k : 0;
+      for (const [x, y] of b.at) assert.ok(x > 4 - slack && x < W - 4 + slack && y > 30 - slack && y < H - 4 + slack, `${b.id} is off the ${way} page at ${x.toFixed()}, ${y.toFixed()}`);
+      for (const o of boxes) if (o !== b) assert.ok(gap(b.at, o.at) > -(slack + (o.round ? 9 * k : 0)), `${b.id} is on top of ${o.id} on the ${way} page, by ${-gap(b.at, o.at).toFixed(1)}`);
+    }
+  }
 });
 
 test('the About page has its words, and sources for every flag', () => {

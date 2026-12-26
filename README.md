@@ -3,9 +3,12 @@
 An iOS app about the flags of the world, for adults and flag fans. SwiftUI, iOS 17 and later, iPhone and iPad. It works offline and has no third-party code.
 
 - **Flags**: 197 flags from A to Z, with a continent filter. Search by country, capital or what is on the flag: bird, green star, red white blue. Each has its date of adoption, official proportions, history and the meaning of its parts. Tap a part to pick it out on the flag. Tap the flag to zoom in.
+- **Games**: the way in to the three games below and the passport. Each game has a panel that shows it in miniature, with today's flag, your best times and the last flag you made. The passport lies under them as what it is, a navy cover with a page of the latest stamps past its edge.
 - **Learn**: colour flags from memory, flashcards that bring back the ones you miss, and a quiz on pairs that are easy to mix up.
 - **Flaggle**: flags in a scrolling column, and beside it every name at once, from A to Z. On the web, a wide window has room for every flag at once, with the names below. Drag each name to its flag, or tap one and then the other. The levels go by population: easy has 10 flags from the more populous half of all countries, medium has 25 spread across the most populous three quarters, and hard has 25 from the 50 least populous. The score is your time plus ten seconds for each mistake. Every flag on the results page opens its own page. A counter shows how many more mistakes you can make. The last one ends the round without a score: 5 on easy, 10 on the others.
 - **Generator**: shuffles the layouts, colours and emblems of real flags into new ones. Lock the parts you like, save designs, share them as pictures.
+- **Passport**: opens like a book to two pages of stamps to collect, 12 in all. A phone shows one page at a time: swipe, or tap the arrow at the fold. The Flaggle page has your best time and its date for each level, plus stamps for no mistakes, an easy round under a minute, and finishing with one chance left. The other page is for Learn and the Generator. A stamp not earned yet is a dashed outline, and tapping any stamp says how it is earned. Anything done before there was a passport is stamped without a date.
+- **About**: how the text was checked, and the sources read for each flag.
 
 "Hoist" is the edge of a flag nearest the pole.
 
@@ -16,6 +19,7 @@ Moving forward in the app is painted: a brush crosses the page leaving a flag in
 - They are only ever transitions and page headers. Wherever a flag is there to be learned, matched or looked at closely, it is the plain, accurate one.
 - They never give away an answer. Going to colour a flag from memory shows blank cloth, and the flag of the day is never picked at random.
 - Going back is never painted, and neither is a move made straight after another. Nothing blocks a tap while paint is moving, and a Flaggle clock starts once the board can be seen.
+- Touching the flag at the head of Games or About lets it go and paints another. That is a small secret: nothing on the page points to it.
 - With Reduce Motion on, pages change the ordinary way and header flags are still.
 
 `Passage.turn` paints a move to another page. `PaintedFlag` is the view for a header.
@@ -26,7 +30,7 @@ Open `Hoist.xcodeproj` in Xcode 16 or later and run the `Hoist` scheme. To run o
 
 Tests: `xcodebuild test -project Hoist.xcodeproj -scheme Hoist -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`
 
-Launch arguments open a screen directly, which helps when checking layouts: `-tab flags -open ke`, `-tab flags -search bird`, `-tab flags -open about`, `-tab learn -colour ke`, `-tab learn -activity cards` (or `pairs`), `-tab flaggle -play 3` (1 is easy, 3 is hard), `-tab generator`.
+Launch arguments open a screen directly, which helps when checking layouts: `-tab flags -open ke`, `-tab flags -search bird`, `-tab about`, `-tab games`, `-tab passport`, `-tab learn -colour ke`, `-tab learn -activity cards` (or `pairs`), `-tab flaggle -play 3` (1 is easy, 3 is hard), `-tab generator`.
 
 ## The web version
 
@@ -38,7 +42,7 @@ Launch arguments open a screen directly, which helps when checking layouts: `-ta
 
 To look at it on this Mac, run `python3 -m http.server 4173 -d build/web` and open http://localhost:4173.
 
-- The build compiles the app's own Swift rules and has them answer a set of questions (searches, designs, tap areas, the flag of the day). The web tests compare the JavaScript with those answers, so the two cannot drift apart unnoticed.
+- The build compiles the app's own Swift rules and has them answer a set of questions (searches, designs, tap areas, the flag of the day, which stamps are due). The web tests compare the JavaScript with those answers, so the two cannot drift apart unnoticed.
 - Progress is kept in the browser, separate from the iPhone app. Safari can clear it after seven days without a visit, unless the site has been added to the Home Screen.
 - Added to a Home Screen it opens full screen and downloads every flag, so it works offline. In a browser tab it keeps the flags already looked at.
 - Titles use Bodoni 72, which only Apple devices have. Elsewhere they fall back to Bodoni MT, Didot or Georgia.
@@ -84,6 +88,7 @@ This rebuilds `FlagData` and stops if a meaning points at a colour or shape its 
 - The list is the 193 members of the United Nations plus Vatican City, Palestine, Kosovo and Taiwan.
 - Afghanistan is shown with the black, red and green flag of the republic, not the white flag the Taliban have flown since 2021.
 - The rule for each Flaggle level is in `Difficulty.groups`, in `Hoist/Model/FlaggleRound.swift`, with a copy in `web/js/round.js`.
+- The passport's stamps, their places on the page and the rule for each are in `Hoist/Model/Stamps.swift`. The web build takes the drawings from there. The rules have a copy in `web/js/stamps.js`.
 - Chad and Romania never appear in the same Flaggle round, and nor do Indonesia and Monaco, because their flags cannot be told apart fairly.
 - The generator rejects any design that turns out to be a real flag.
 - The histories and meanings were checked in December 2026 against Wikipedia and the World Factbook, and against laws, government pages and Flags of the World where those disagreed. No flag expert has reviewed them. Official meanings are given as such, and popular or legendary ones are worded that way.

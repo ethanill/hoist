@@ -1,7 +1,6 @@
 // What Hoist is, how its text was checked, and where each flag's history and meanings come from.
 import { atlas } from './atlas.js';
-import { h, iconButton } from './dom.js';
-import { leave } from './app.js';
+import { h } from './dom.js';
 import { hung } from './flags.js';
 import { anyFlag } from './passage.js';
 import { Stage } from './stage.js';
@@ -10,7 +9,8 @@ const outside = (s, props) => h('a', { href: s.url, target: '_blank', rel: 'noop
 
 export function aboutPage() {
   const stage = new Stage({ className: 'header' }), words = h('div.column');
-  const el = h('main.page.colophon', { tabindex: '-1' }, h('header.bar', null, iconButton('back', 'Back', () => leave('#/flags')), h('span'), h('span')), h('div.scroll', null, words));
+  stage.changes(anyFlag);
+  const el = h('main.page.colophon', { tabindex: '-1' }, h('div.scroll', null, words));
 
   async function fill() {
     let s;
@@ -31,5 +31,5 @@ export function aboutPage() {
     stage.wake();
   }
   fill();
-  return { el, title: 'About', tab: 'flags', leave: () => leave('#/flags'), shown() { stage.show(stage.wanted ?? anyFlag()); stage.wake(); } };
+  return { el, title: 'About', shown() { stage.show(stage.wanted ?? anyFlag()); stage.wake(); } };
 }

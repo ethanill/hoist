@@ -10,41 +10,41 @@ struct FlaggleHome: View {
     @State private var header = Cloth.any()
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    PaintedFlag(cloth: header)
-                        .frame(height: 170)
-                        .padding(.horizontal, -20)
-                        .padding(.bottom, -34)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Flaggle")
-                            .font(.bodoni(64, relativeTo: .largeTitle))
-                            .accessibilityAddTraits(.isHeader)
-                        Text("The flags are jumbled up and the names run from A to Z. Drag each name onto its flag. The clock is running. Every mistake adds ten seconds and costs you a chance: you have five in an easy round, and ten in the others.")
-                            .font(.body)
-                    }
-                    ForEach(Difficulty.allCases) { d in
-                        Button { Passage.turn { playing = d } } label: { card(d) }.buttonStyle(.plain)
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                PaintedFlag(cloth: header)
+                    .frame(height: 170)
+                    .padding(.horizontal, -20)
+                    .padding(.top, -26)
+                    .padding(.bottom, -34)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Flaggle")
+                        .font(.bodoni(64, relativeTo: .largeTitle))
+                        .accessibilityAddTraits(.isHeader)
+                    Text("The flags are jumbled up and the names run from A to Z. Drag each name onto its flag. The clock is running. Every mistake adds ten seconds and costs you a chance: you have five in an easy round, and ten in the others.")
+                        .font(.body)
                 }
-                .foregroundStyle(Theme.ink)
-                .padding(20)
-                .frame(maxWidth: 680)
-                .frame(maxWidth: .infinity)
-            }
-            .paperPage()
-            .withoutBar()
-            .onAppear {
-                guard samples.isEmpty else { return }
-                for d in Difficulty.allCases { samples[d] = FlaggleRound(d, from: Atlas.shared.countries).flags }
-            }
-            .fullScreenCover(item: $playing) { d in
-                FlaggleGame(difficulty: d) {
-                    playing = nil
-                    browse()
+                ForEach(Difficulty.allCases) { d in
+                    Button { Passage.turn { playing = d } } label: { card(d) }.buttonStyle(.plain)
                 }
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(20)
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
+        }
+        .paperPage()
+        .navigationTitle("") // the page says it, larger
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            guard samples.isEmpty else { return }
+            for d in Difficulty.allCases { samples[d] = FlaggleRound(d, from: Atlas.shared.countries).flags }
+        }
+        .fullScreenCover(item: $playing) { d in
+            FlaggleGame(difficulty: d) {
+                playing = nil
+                browse()
             }
         }
     }

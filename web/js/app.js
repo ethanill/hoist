@@ -4,30 +4,34 @@ import { h, icon } from './dom.js';
 import { painter } from './painter.js';
 import { anyFlag, turn } from './passage.js';
 import { flagPage, indexPage, zoomPage } from './flags.js';
+import { gamesPage } from './games.js';
 import { cardsPage, learnPage, pairsPage } from './learn.js';
 import { colourPage } from './colour.js';
 import { flaggleHome, gamePage } from './flaggle.js';
 import { levels } from './round.js';
 import { generatorPage } from './generator.js';
 import { aboutPage } from './about.js';
+import { passportPage, stampNews } from './passport.js';
+import { onStamps, progress } from './progress.js';
 
 const app = document.getElementById('app'), nav = document.getElementById('tabs');
-const tabs = [['flags', 'Flags', 'flag', indexPage], ['learn', 'Learn', 'brush', learnPage], ['flaggle', 'Flaggle', 'puzzle', flaggleHome], ['generator', 'Generator', 'shuffle', generatorPage]];
+const tabs = [['flags', 'Flags', 'flag'], ['games', 'Games', 'puzzle'], ['about', 'About', 'info']];
+/** The main pages, each with the tab it belongs to. */
+const mains = { flags: ['flags', indexPage], games: ['games', gamesPage], learn: ['games', learnPage], flaggle: ['games', flaggleHome], generator: ['games', generatorPage], passport: ['games', passportPage], about: ['about', aboutPage] };
 const known = code => atlas.byCode.has(code);
 
-/** A page is { el, title, tab?, shown?(painted), arriving?(), gone?(), leave?() }. One with a tab keeps the tab bar. */
+/** A page is { el, title, tab?, shown?(painted), arriving?(), gone?(), leave?(), news?(stamps) }. One with a tab keeps the tab bar. */
 const roots = {};
 function build(hash) {
-  const [, tab = 'flags', a, b] = hash.split('/');
-  if (tab === 'flags' && known(a)) return b === 'zoom' ? zoomPage(a) : flagPage(a);
-  if (tab === 'about') return aboutPage();
-  if (tab === 'learn' && a === 'colour' && known(b)) return colourPage(b);
-  if (tab === 'learn' && a === 'cards') return cardsPage();
-  if (tab === 'learn' && a === 'pairs') return pairsPage();
-  if (tab === 'flaggle' && levels.some(l => l.id === a)) return gamePage(a);
-  const [id, , , make] = tabs.find(t => t[0] === tab) ?? tabs[0];
-  // The four main pages are made once, and stay as they were left.
-  return roots[id] ??= Object.assign(make(), { tab: id });
+  const [, id = 'flags', a, b] = hash.split('/');
+  if (id === 'flags' && known(a)) return b === 'zoom' ? zoomPage(a) : flagPage(a);
+  if (id === 'learn' && a === 'colour' && known(b)) return colourPage(b);
+  if (id === 'learn' && a === 'cards') return cardsPage();
+  if (id === 'learn' && a === 'pairs') return pairsPage();
+  if (id === 'flaggle' && levels.some(l => l.id === a)) return gamePage(a);
+  const main = Object.hasOwn(mains, id) ? id : 'flags', [tab, make] = mains[main];
+  // Main pages are made once, and stay as they were left.
+  return roots[main] ??= Object.assign(make(), { tab });
 }
 
 let stack = [], at = -1, page = null;
@@ -67,7 +71,7 @@ export function go(hash, { flag, plain = false } = {}) {
   stack = [...stack.slice(0, at + 1), next];
   at++;
   history.pushState({ at }, '', hash);
-  if (plain) return reveal(next);
+  if (plain) { next.arriving?.(); return reveal(next); }
   if (flag === null) {
     // The new page goes on top at once with only its painting showing, while the brush clears the old one away.
     let lifted = false;
@@ -118,9 +122,19 @@ document.addEventListener('click', e => {
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
   e.preventDefault();
   const hash = a.getAttribute('href');
-  go(hash, { flag: /^#\/flags\/\w\w$/.test(hash) ? null : undefined });
+  // The passport opens by itself, so nothing is painted on the way to it.
+  go(hash, { flag: /^#\/flags\/\w\w$/.test(hash) ? null : undefined, plain: hash === '#/passport' });
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') page?.leave?.(); });
+
+// A page that has a place of its own for new stamps shows them there.
+onStamps(ids => {
+  if (page?.news) return page.news(ids);
+  document.querySelector('.toast')?.remove();
+  const note = h('div.toast', { role: 'status', onclick: () => note.remove() }, stampNews(ids));
+  document.body.append(note);
+  setTimeout(() => note.remove(), 6000);
+});
 
 for (const [id, title, i] of tabs) nav.append(h('a', { href: `#/${id}`, 'data-tab': id }, icon(i), h('span', null, title)));
 
@@ -130,6 +144,7 @@ async function start() {
     app.replaceChildren(h('div.page', null, h('div.empty', null, h('h2', null, 'The flags could not be loaded'), h('p', null, 'Check your connection, then try again.'), h('button.filled', { onclick: () => location.reload() }, 'Try again'))));
     return;
   }
+  progress.openPassport();
   // After a reload, earlier pages are made again when they are gone back to.
   at = history.state?.at ?? 0;
   history.replaceState({ at }, '', location.hash || '#/flags');

@@ -7,6 +7,8 @@ enum Difficulty: Int, CaseIterable, Identifiable, Codable {
     var id: Int { rawValue }
     var count: Int { self == .easy ? 10 : 25 }
     var name: String { switch self { case .easy: "Easy"; case .medium: "Medium"; case .hard: "Hard" } }
+    /// The stamp that shows its best time.
+    var stamp: String { name.lowercased() }
 }
 
 struct Score: Codable, Equatable {
@@ -24,6 +26,11 @@ final class Progress {
         var boxes: [String: Int] = [:]
         var best: [Int: Score] = [:]
         var designs: [Recipe] = []
+        // Anything added since the first version has to be optional, or progress saved without it could not be read.
+        /// Each stamp in the passport, with the day it was earned as "2026-12-26". Empty for one earned before days were kept.
+        var stamps: [String: String]?
+        /// Stamps that have not been seen in the passport yet.
+        var fresh: [String]?
     }
 
     private static let key = "progress"
@@ -33,11 +40,19 @@ final class Progress {
     init(store: UserDefaults = .standard) {
         self.store = store
         saved = store.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
+        // What was done before there was a passport counts too, but nobody knows the day.
+        if saved.stamps == nil {
+            let due = Stamp.due(done)
+            var s = saved
+            s.stamps = Dictionary(uniqueKeysWithValues: due.map { ($0, "") })
+            s.fresh = due
+            saved = s
+        }
     }
 
     // Coloured from memory, without peeking.
     var painted: Set<String> { saved.painted }
-    func markPainted(_ code: String) { saved.painted.insert(code) }
+    func markPainted(_ code: String) { saved.painted.insert(code); stampWhatIsDue() }
 
     // Flashcards: box 0 is new or missed. Each right answer moves a card up one, and box 3 is known.
     static let knownBox = 3
@@ -46,6 +61,7 @@ final class Progress {
     var knownCount: Int { saved.boxes.values.filter { $0 >= Self.knownBox }.count }
     func answer(_ code: String, knew: Bool) {
         saved.boxes[code] = knew ? min(Self.knownBox, box(code) + 1) : 0
+        stampWhatIsDue()
     }
 
     // Flaggle
@@ -53,13 +69,51 @@ final class Progress {
     /// Returns true when this is a new best.
     @discardableResult
     func record(_ score: Score, _ d: Difficulty) -> Bool {
-        if let old = saved.best[d.rawValue], old.total <= score.total { return false }
-        saved.best[d.rawValue] = score
-        return true
+        let old = saved.best[d.rawValue], isBest = old.map { score.total < $0.total } ?? true
+        if isBest { saved.best[d.rawValue] = score }
+        var now = done
+        now.round = (d, score)
+        stampWhatIsDue(now)
+        // The stamp of a level shows the best time, so a better one is stamped again.
+        if isBest, old != nil { put([d.stamp]) }
+        return isBest
     }
 
     // Generator
     var designs: [Recipe] { saved.designs }
-    func save(_ r: Recipe) { if !saved.designs.contains(r) { saved.designs.insert(r, at: 0) } }
+    func save(_ r: Recipe) { if !saved.designs.contains(r) { saved.designs.insert(r, at: 0); stampWhatIsDue() } }
     func remove(_ r: Recipe) { saved.designs.removeAll { $0 == r } }
+
+    // The passport
+    var done: Stamp.Done {
+        Stamp.Done(painted: saved.painted, known: knownCount, designs: saved.designs.count,
+                   best: Dictionary(uniqueKeysWithValues: Difficulty.allCases.compactMap { d in best(d).map { (d, $0) } }))
+    }
+    /// The day each stamp was earned. See `Saved.stamps`.
+    var stamps: [String: String] { saved.stamps ?? [:] }
+    var freshStamps: [String] { saved.fresh ?? [] }
+    /// Stamps earned a moment ago, to tell the reader about.
+    private(set) var news: [String] = []
+
+    func sawPassport() { if !freshStamps.isEmpty { saved.fresh = [] }; news = [] }
+    func sawNews() { news = [] }
+    /// Look-alikes told apart since the last miss.
+    func ran(_ run: Int) { var now = done; now.run = run; stampWhatIsDue(now) }
+
+    private func stampWhatIsDue(_ now: Stamp.Done? = nil) {
+        let new = Stamp.due(now ?? done).filter { stamps[$0] == nil }
+        guard !new.isEmpty else { return }
+        put(new)
+        news += new
+    }
+
+    private func put(_ ids: [String]) {
+        var s = saved
+        let day = Date.now.formatted(.iso8601.year().month().day())
+        for id in ids {
+            s.stamps = (s.stamps ?? [:]).merging([id: day]) { $1 }
+            if s.fresh?.contains(id) != true { s.fresh = (s.fresh ?? []) + [id] }
+        }
+        saved = s
+    }
 }

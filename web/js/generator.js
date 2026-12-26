@@ -2,11 +2,15 @@
 import { atlas, country } from './atlas.js';
 import { cloth, compose, picture } from './art.js';
 import { h, icon, iconButton, vector } from './dom.js';
-import { go } from './app.js';
+import { go, leave } from './app.js';
 import { emblemCrop, flagImage } from './flags.js';
 import { first, meanings, nameOf, shuffle } from './mixer.js';
 import { progress } from './progress.js';
 import { Stage, still } from './stage.js';
+
+/** The flag being made. The Games page shows it too. */
+let recipe = null;
+export const design = () => recipe ??= first();
 
 export function generatorPage() {
   const locked = new Set(), stage = new Stage({ className: 'flying' });
@@ -14,9 +18,9 @@ export function generatorPage() {
   const save = iconButton('save', 'Save to your flags', () => { progress.toggleDesign(recipe); render(); });
   const shuffler = h('button.filled', { onclick() { set(shuffle(recipe, locked), true); } }, icon('shuffle'), 'Shuffle');
   const el = h('main.page.generator', { tabindex: '-1' },
-    h('header.bar', null, h('span'), h('h1.title', null, 'Flag generator'), h('span.pair', null, save, iconButton('share', 'Share', share))),
+    h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('h1.title', null, 'Flag generator'), h('span.pair', null, save, iconButton('share', 'Share', share))),
     h('div.showing', null, h('div.frame', null, flag, stage.el), title), h('div.scroll', null, made), h('div.foot', null, shuffler));
-  let recipe = first(), timer = 0;
+  let timer = 0;
 
   async function set(r, painted) {
     recipe = r;
@@ -72,6 +76,6 @@ export function generatorPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1e4);
   }
 
-  set(recipe);
-  return { el, title: 'Flag generator', shown: () => stage.wake() };
+  set(design());
+  return { el, title: 'Flag generator', leave: () => leave('#/games'), shown: () => stage.wake() };
 }

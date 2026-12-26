@@ -11,36 +11,37 @@ struct LearnView: View {
     private var total: Int { Atlas.shared.countries.count }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 36) {
-                    todayFlag
-                    VStack(alignment: .leading, spacing: 0) {
-                        row("Colour any flag", "\(progress.painted.count) of \(total) coloured from memory", "paintbrush.pointed") {
-                            let c = Atlas.shared.countries.filter { !progress.painted.contains($0.code) }.randomElement() ?? today
-                            Passage.turn(.only(.blank)) { colouring = c }
-                        }
-                        Divider().overlay(Theme.line)
-                        row("Flashcards", "\(progress.knownCount) of \(total) known. Three right in a row counts as known, and cards you miss come back sooner.", "rectangle.on.rectangle.angled") { Passage.turn { activity = .cards } }
-                        Divider().overlay(Theme.line)
-                        row("Look-alikes", "\(LookAlike.all.count) pairs that are easy to mix up, and how to tell them apart", "equal.circle") { Passage.turn { activity = .pairs } }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 36) {
+                todayFlag
+                VStack(alignment: .leading, spacing: 0) {
+                    row("Colour any flag", "\(progress.painted.count) of \(total) coloured from memory", "paintbrush.pointed") {
+                        let c = Atlas.shared.countries.filter { !progress.painted.contains($0.code) }.randomElement() ?? today
+                        Passage.turn(.only(.blank)) { colouring = c }
                     }
+                    Divider().overlay(Theme.line)
+                    row("Flashcards", "\(progress.knownCount) of \(total) known. Three right in a row counts as known, and cards you miss come back sooner.", "rectangle.on.rectangle.angled") { Passage.turn { activity = .cards } }
+                    Divider().overlay(Theme.line)
+                    row("Look-alikes", "\(LookAlike.all.count) pairs that are easy to mix up, and how to tell them apart", "equal.circle") { Passage.turn { activity = .pairs } }
                 }
-                .padding(20)
-                .frame(maxWidth: 680)
-                .frame(maxWidth: .infinity)
             }
-            .paperPage()
-            .navigationTitle("Learn")
-            .toolbar { ToolbarItem(placement: .principal) { PageTitle("Learn") } }
-            .navigationBarTitleDisplayMode(.inline)
-            .fullScreenCover(item: $colouring) { ColourSession(first: $0) }
-            .fullScreenCover(item: $activity) { a in
+            .padding(20)
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
+        }
+        .paperPage()
+        .navigationTitle("Learn")
+        .toolbar { ToolbarItem(placement: .principal) { PageTitle("Learn") } }
+        .navigationBarTitleDisplayMode(.inline)
+        .fullScreenCover(item: $colouring) { ColourSession(first: $0).tellsOfStamps() }
+        .fullScreenCover(item: $activity) { a in
+            Group {
                 switch a {
                 case .cards: Flashcards()
                 case .pairs: LookAlikeQuiz()
                 }
             }
+            .tellsOfStamps()
         }
     }
 
@@ -163,10 +164,13 @@ struct Flashcards: View {
 
 /// Two flags that look alike, one name. The answer always comes with the way to tell them apart.
 struct LookAlikeQuiz: View {
+    @Environment(Progress.self) private var progress
     @Environment(\.dismiss) private var dismiss
     @State private var deck = LookAlike.all.shuffled()
     @State private var i = 0
     @State private var right = 0
+    /// How many were right since the last miss.
+    @State private var run = 0
     @State private var picked: String?
     @State private var order: [String] = []
     @State private var asked = ""
@@ -237,7 +241,10 @@ struct LookAlikeQuiz: View {
     private func pick(_ code: String) {
         guard picked == nil else { return }
         picked = code
-        if code == asked { right += 1 }
+        guard code == asked else { return run = 0 }
+        right += 1
+        run += 1
+        progress.ran(run)
     }
 }
 

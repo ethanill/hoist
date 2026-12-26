@@ -13,6 +13,15 @@ enum Theme {
     static let right = adaptive(0x1B7A4B, 0x6FD3A0)
     static let wrong = adaptive(0xB7281F, 0xFF8A7E)
 
+    // The passport: its cover, what is printed on that, its pages, and the inks of its stamps.
+    static let cover = adaptive(0x1B2C44, 0x32475F)
+    static let gilt = adaptive(0xDBE3EC, 0xDBE3EC)
+    static let leaf = adaptive(0xF1F5F8, 0x1A232C)
+    static func ink(_ i: Stamp.Ink) -> Color { inks[i]! }
+    private static let inks: [Stamp.Ink: Color] = [
+        .blue: adaptive(0x274B8A, 0x92B2EA), .green: adaptive(0x1E6A49, 0x7FC8A3), .red: adaptive(0xA5342F, 0xEE978D),
+        .violet: adaptive(0x5D3F88, 0xBFA3E4), .black: adaptive(0x2B313A, 0xC5CED8)]
+
     private static func adaptive(_ light: Int, _ dark: Int) -> Color {
         func ui(_ v: Int) -> UIColor {
             UIColor(red: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
