@@ -62,9 +62,9 @@ export function gamesPage() {
   return { el, title: 'Games', shown() {
     const c = today(), r = design(), done = levels.filter(l => progress.best(l.id));
     games.replaceChildren(
-      entry('#/learn', 'Learn', 'Colour flags from memory, turn flashcards and tell look-alikes apart.', progress.painted(c.code) ? `Today's flag is done: ${c.spokenName}` : `Today's flag: ${c.spokenName}`, toColour(c)),
-      entry('#/flaggle', 'Flaggle', 'Put every name on its flag, against the clock.', done.length ? `Best: ${done.map(l => `${l.name.toLowerCase()} ${clock(total(progress.best(l.id)))}`).join(', ')}` : 'Easy, medium or hard', toMatch()),
-      entry('#/generator', 'Generator', 'Shuffle real flags into new ones.', `Latest: ${nameOf(r)}`, toMake(r)));
+      entry('#/learn', 'Learn', 'Train your eye with colouring, flashcards and look-alikes.', progress.painted(c.code) ? `Today's flag is done: ${c.spokenName}` : `Today's flag: ${c.spokenName}`, toColour(c)),
+      entry('#/flaggle', 'Flaggle', 'Jumbled flags, a list of names and a ticking clock. Match them all.', done.length ? `Best: ${done.map(l => `${l.name.toLowerCase()} ${clock(total(progress.best(l.id)))}`).join(', ')}` : 'Easy, medium or hard', toMatch()),
+      entry('#/generator', 'Generator', 'Mash up real flags and invent your own country.', `Latest invention: ${nameOf(r)}`, toMake(r)));
     pass.replaceChildren(passportPanel());
     stage.show(stage.wanted ?? anyFlag());
     stage.wake();

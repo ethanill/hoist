@@ -177,8 +177,9 @@ struct FlaggleGame: View {
             .fixedSize()
             Text(note)
                 .font(.footnote)
+                .multilineTextAlignment(.center)
                 .foregroundStyle(Theme.wrong)
-                .lineLimit(2)
+                .lineLimit(3)
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .center)
             Chances(left: difficulty.limit - round.mistakes, of: difficulty.limit)
@@ -245,7 +246,8 @@ struct FlaggleGame: View {
                 withAnimation(.easeOut(duration: 0.22)) { _ = gone.insert(flag) }
             }
         } else {
-            note = difficulty.limit - round.mistakes == 1 ? "One more mistake ends the round." : "That isn't \(Atlas.shared[name].spokenName)."
+            let left = difficulty.limit - round.mistakes
+            note = left == 1 ? "Last chance, the next mistake ends the round." : "Not \(Atlas.shared[name].spokenName)." + (left > 0 ? " +10 seconds" : "")
             shaking = flag
             Task { try? await Task.sleep(for: .milliseconds(350)); shaking = nil }
             if round.isLost { lose() }
@@ -442,7 +444,7 @@ private struct FlaggleResult: View {
         let sheet = round.sheet, wide = width == .regular
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(score == nil ? "Round over" : "All \(round.flags.count) matched").font(.bodoni(39)).accessibilityAddTraits(.isHeader)
+                Text(score == nil ? "Out of chances" : isBest ? "New best time!" : "All \(round.flags.count) matched!").font(.bodoni(39)).accessibilityAddTraits(.isHeader)
                 how.font(.body).padding(.top, 8)
                 if sheet.contains(where: { $0.mark != sheet[0].mark }) {
                     ViewThatFits(in: .horizontal) {
@@ -452,11 +454,13 @@ private struct FlaggleResult: View {
                     .padding(.top, 14)
                 }
                 if !stamps.isEmpty { Button(action: passport) { StampNotice(ids: stamps) }.buttonStyle(.plain).padding(.top, 18) }
-                HStack(spacing: 14) {
-                    Text("Choose any flag to learn more about it.").font(.body).frame(maxWidth: .infinity, alignment: .leading)
-                    Button { Passage.turn(to: browse) } label: { Label("Browse flags", systemImage: "flag").padding(.horizontal, 16) }
+                // Side by side only where the words have room beside the button.
+                let onward = wide ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                onward {
+                    Text("Pick any flag to learn more about it and improve your skills.").font(.body).frame(maxWidth: .infinity, alignment: .leading)
+                    Button { Passage.turn(to: browse) } label: { Label("Browse all flags", systemImage: "flag").padding(.horizontal, 16) }
                         .buttonStyle(QuietButton())
-                        .fixedSize()
+                        .fixedSize(horizontal: wide, vertical: true)
                 }
                 .padding(.top, 18)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? narrowest * 1.4 : narrowest), spacing: wide ? 20 : 14, alignment: .top)], spacing: wide ? 26 : 20) {
@@ -487,11 +491,11 @@ private struct FlaggleResult: View {
 
     private var how: Text {
         guard let score else {
-            return Text("You matched \(round.matched.count) of \(round.flags.count). The \(round.difficulty == .easy ? "fifth" : "tenth") mistake ended the round.")
+            return Text("You matched \(round.matched.count) of \(round.flags.count) before your chances ran out. Go again?")
         }
-        let slips = score.mistakes == 0 ? ", with no mistakes." :
-            ". That is \(score.seconds.clock) on the clock, plus \(score.mistakes * 10) seconds for \(score.mistakes == 1 ? "1 mistake" : "\(score.mistakes) mistakes")."
-        return Text("Your time is ") + Text(score.total.clock).bold() + Text(slips + (isBest ? " It is your best \(round.difficulty.name.lowercased()) round." : ""))
+        let slips = score.mistakes == 0 ? " without a single mistake. Flawless." :
+            ". That's \(score.seconds.clock) on the clock, plus \(score.mistakes * 10) seconds for \(score.mistakes == 1 ? "1 mistake" : "\(score.mistakes) mistakes")."
+        return Text(score.mistakes == 0 ? "" : "Your time: ") + Text(score.total.clock).bold() + Text(slips + (isBest ? " Your fastest \(round.difficulty.name.lowercased()) round yet." : ""))
     }
 
     /// What the marks mean, and how many there are of each.

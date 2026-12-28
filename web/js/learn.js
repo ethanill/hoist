@@ -23,12 +23,12 @@ export function learnPage() {
     }
     body.replaceChildren(
       h('button.daily', { onclick: () => go(`#/learn/colour/${c.code}`, { flag: cloth.blank }) },
-        h('span.ask', null, done ? `Today's flag, done: ${c.spokenName}` : `Can you colour ${c.spokenName} from memory?`), flag,
-        h('span.quiet', null, done ? 'A new flag arrives tomorrow.' : "Today's flag. Tap to start.")),
+        h('span.ask', null, done ? `${c.spokenName}, from memory. Nice work.` : `Can you colour ${c.spokenName} from memory?`), flag,
+        h('span.quiet', null, done ? 'Come back tomorrow for a new one.' : "Today's flag. Give it a go.")),
       h('div.rows', null,
-        row('Colour any flag', `${progress.paintedCount} of ${total} coloured from memory`, 'brush', () => go(`#/learn/colour/${uncoloured()}`, { flag: cloth.blank })),
-        row('Flashcards', `${progress.known} of ${total} known. Three right in a row counts as known, and cards you miss come back sooner.`, 'cards', () => go('#/learn/cards')),
-        row('Look-alikes', `${atlas.pairs.length} pairs that are easy to mix up, and how to tell them apart`, 'same', () => go('#/learn/pairs'))));
+        row('Colour a surprise flag', `${progress.paintedCount} of ${total} in your collection`, 'brush', () => go(`#/learn/colour/${uncoloured()}`, { flag: cloth.blank })),
+        row('Flashcards', `${progress.known} of ${total} known. Get a flag right three times running to bank it. Miss it and it'll be back.`, 'cards', () => go('#/learn/cards')),
+        row('Look-alikes', `Chad or Romania? ${atlas.pairs.length} pairs that fool people, and how to tell them apart.`, 'same', () => go('#/learn/pairs'))));
     if (done) { stage.show(cloth.country(c.code)); stage.wake(); }
   }
   return { el, title: 'Learn', shown: render, leave: () => leave('#/games') };
@@ -83,13 +83,13 @@ export function pairsPage() {
           c.b.setAttribute('aria-label', country(c.code).spokenName);
           c.label.append(icon(yes ? 'check' : 'cross'), country(c.code).spokenName);
         }
-        tell.textContent = (picked === asked ? 'Yes. ' : 'Not this time. ') + pair.tell;
+        tell.textContent = (picked === asked ? 'Yes! ' : 'Caught out. ') + pair.tell;
         next.disabled = false;
       } }, h('span.fit', { style: { '--aspect': String(country(code).aspect) } }, flagCanvas(code, { 'aria-hidden': 'true' })), label);
       return { code, b, label };
     });
     const next = h('button.filled', { disabled: true, onclick() { i = (i + 1) % deck.length; ask(); } }, 'Next pair');
-    body.replaceChildren(h('h1', null, `Which is ${country(asked).spokenName}?`), h('div.choices', null, choices.map(c => c.b)), tell, h('div.foot', null, next));
+    body.replaceChildren(h('h1', null, `Which one is ${country(asked).spokenName}?`), h('div.choices', null, choices.map(c => c.b)), tell, h('div.foot', null, next));
   }
   ask();
   return { el, title: 'Look-alikes', leave: () => leave('#/learn') };

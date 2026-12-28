@@ -57,9 +57,9 @@ export function colourPage(code) {
     function say() {
       const left = n - paint.size;
       message.className = `message ${solved ? 'right' : wrong.size ? 'wrong' : ''}`;
-      message.textContent = solved ? (peeked ? `That's right. Do it without peeking to add ${c.spokenName} to your collection.` : `Right from memory. ${c.spokenName} is in your collection.`)
-        : wrong.size ? (wrong.size === 1 ? 'One area is wrong. It is marked with a cross.' : `${wrong.size} areas are wrong. They are marked with crosses.`)
-        : !brush ? 'Pick a colour, then tap where it goes.' : !left ? 'All coloured. Check your work.' : left === 1 ? '1 area left' : `${left} areas left`;
+      message.textContent = solved ? (peeked ? `Right, but you peeked. Do it from memory to add ${c.spokenName} to your collection.` : `Spot on! ${c.spokenName} joins your collection.`)
+        : wrong.size ? (wrong.size === 1 ? 'Not quite. One area is wrong, marked with a cross.' : `Not quite. ${wrong.size} areas are wrong, marked with crosses.`)
+        : !brush ? 'Pick a colour, then tap where it goes.' : !left ? "All filled in. Think you've got it?" : left === 1 ? '1 area left' : `${left} areas left`;
       flag.setAttribute('aria-label', solved ? `Finished flag of ${c.spokenName}` : `Uncoloured flag of ${c.spokenName}, ${paint.size} of ${n} areas coloured`);
       check.disabled = paint.size < n;
       areas.replaceChildren(...(brush ? sheet.regions.map((_, i) => h('button', { onclick: () => put(i) }, `Colour area ${i + 1} ${called.get(brush)}`)) : []));

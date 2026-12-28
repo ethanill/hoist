@@ -107,7 +107,7 @@ struct GamesView: View {
     /// edge a page with the top prize once it is won, the latest stamps, and outlines of those to come.
     private func passport(width: CGFloat) -> some View {
         let got = progress.stamps, new = progress.freshStamps.count, room = min(width, 1120) - 40, large = textSize.isAccessibilitySize
-        let title = "Passport", text = "A stamp for each best time and everything else you achieve."
+        let title = "Passport", text = "Earn stamps for fast times, clean rounds and flags you know by heart."
         let now = "\(got.count) of \(Stamp.all.count) stamps" + (new > 0 ? ", \(new) new" : "")
         func when(_ s: Stamp) -> String { s.id == "prize" ? "9" : got[s.id]! }
         let latest = Stamp.all.filter { got[$0.id] != nil }.enumerated().sorted { (when($1.element), $0.offset) < (when($0.element), $1.offset) }.map(\.element)
@@ -177,13 +177,13 @@ struct GamesView: View {
     private func words(_ game: Game) -> (title: String, text: String, now: String) {
         switch game {
         case .learn:
-            return ("Learn", "Colour flags from memory, turn flashcards and tell look-alikes apart.",
+            return ("Learn", "Train your eye with colouring, flashcards and look-alikes.",
                     progress.painted.contains(today.code) ? "Today's flag is done: \(today.spokenName)" : "Today's flag: \(today.spokenName)")
         case .flaggle:
             let best = Difficulty.allCases.compactMap { d in progress.best(d).map { "\(d.name.lowercased()) \($0.total.clock)" } }
-            return ("Flaggle", "Put every name on its flag, against the clock.", best.isEmpty ? "Easy, medium or hard" : "Best: " + best.joined(separator: ", "))
+            return ("Flaggle", "Jumbled flags, a list of names and a ticking clock. Match them all.", best.isEmpty ? "Easy, medium or hard" : "Best: " + best.joined(separator: ", "))
         case .generator:
-            return ("Generator", "Shuffle real flags into new ones.", "Latest: \(Mixer.name(recipe))")
+            return ("Generator", "Mash up real flags and invent your own country.", "Latest invention: \(Mixer.name(recipe))")
         case .passport:
             return ("", "", "")
         }

@@ -15,7 +15,7 @@ export const design = () => recipe ??= first();
 export function generatorPage() {
   const locked = new Set(), stage = new Stage({ className: 'flying' });
   const flag = h('div.mixed'), title = h('h2', { 'aria-live': 'polite' }), made = h('div.column');
-  const save = iconButton('save', 'Save to your flags', () => { progress.toggleDesign(recipe); render(); });
+  const save = iconButton('save', 'Save to your inventions', () => { progress.toggleDesign(recipe); render(); });
   const shuffler = h('button.filled', { onclick() { set(shuffle(recipe, locked), true); } }, icon('shuffle'), 'Shuffle');
   const el = h('main.page.generator', { tabindex: '-1' },
     h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('h1.title', null, 'Flag generator'), h('span.pair', null, save, iconButton('share', 'Share', share))),
@@ -55,12 +55,12 @@ export function generatorPage() {
     const name = nameOf(recipe), saved = progress.hasDesign(recipe), all = meanings(recipe);
     title.textContent = name;
     save.replaceChildren(icon(saved ? 'saved' : 'save'));
-    save.setAttribute('aria-label', save.title = saved ? 'Remove from your flags' : 'Save to your flags');
+    save.setAttribute('aria-label', save.title = saved ? 'Remove from your inventions' : 'Save to your inventions');
     shuffler.disabled = locked.size === 3;
     made.replaceChildren(
-      h('div.rows', null, part('layout', 'Layout', recipe.layout), part('colours', 'Colours', recipe.colours), part('emblem', 'Emblem', recipe.emblem)),
-      ...(all.length ? [h('section', null, h('h2', null, 'What its parts mean at home'), all.map(m => h('p.meaning', null, h('b', null, `${m.title}, from ${country(m.source).spokenName}`), m.text)))] : []),
-      ...(progress.designs.length ? [h('section', null, h('h2', null, 'Your flags'), h('div.grid', null, progress.designs.map(d => {
+      h('div.parts', null, h('p.quiet', null, 'Lock the parts you love, then shuffle the rest.'), h('div.rows', null, part('layout', 'Layout', recipe.layout), part('colours', 'Colours', recipe.colours), part('emblem', 'Emblem', recipe.emblem))),
+      ...(all.length ? [h('section', null, h('h2', null, 'The real stories behind it'), all.map(m => h('p.meaning', null, h('b', null, `${m.title}, from ${country(m.source).spokenName}`), m.text)))] : []),
+      ...(progress.designs.length ? [h('section', null, h('h2', null, 'Your inventions'), h('div.grid', null, progress.designs.map(d => {
         const spot = h('span.hung');
         compose(d).then(c => { const v = vector(c.w, c.h, c.draw, { class: 'flag', style: { '--aspect': String(c.w / c.h) } }); spot.append(v); v.redraw(); }, () => {});
         return h('button.cell', { onclick: () => { set(d); el.querySelector('.scroll').scrollTop = 0; } }, spot, h('span.name', null, nameOf(d)));

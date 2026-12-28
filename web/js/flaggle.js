@@ -14,17 +14,13 @@ import { Stage } from './stage.js';
 
 export function flaggleHome() {
   const stage = new Stage({ className: 'header' }), cards = h('div.levels');
-  const samples = levels.map(l => new Round(l).flags);
   const el = h('main.page.flaggle', { tabindex: '-1' }, h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('span'), h('span')), h('div.scroll', null, h('div.column', null, stage.el, h('h1', null, 'Flaggle'),
-    h('p', null, 'The flags are jumbled up and the names run from A to Z. Drag each name onto its flag. The clock is running. Every mistake adds ten seconds and costs you a chance: you have five in an easy round, and ten in the others.'), cards)));
+    h('p', null, 'Race the clock to match every name to its flag. Get one wrong and it costs you ten seconds and a chance.'), cards)));
   return { el, title: 'Flaggle', leave: () => leave('#/games'), shown() {
-    // Each level is shown as what it is: that many flags, from the countries it uses.
-    cards.replaceChildren(...levels.map((l, i) => {
-      const best = progress.best(l.id), text = best && `Best ${clock(total(best))}`;
-      return h('button.level', { 'aria-label': [`${l.name}, ${l.count} flags. ${l.note}`, text].filter(Boolean).join(', '), onclick: () => go(`#/flaggle/${l.id}`) },
-        h('span.head', null, h('b', null, l.name), h('span', null, `${l.count} flags`), text && h('span.best', null, text)),
-        h('span.pool', null, l.note),
-        h('span.sample', { style: { '--n': i ? '9' : '5' } }, samples[i].map(code => hung(code, { loading: 'lazy' }))));
+    cards.replaceChildren(...levels.map(l => {
+      const best = progress.best(l.id), text = best && `Best ${clock(total(best))}`, facts = `${l.count} flags, ${l.limit} chances`;
+      return h('button.level', { 'aria-label': [`${l.name}, ${facts}. ${l.note}`, text].filter(Boolean).join('. '), onclick: () => go(`#/flaggle/${l.id}`) },
+        h('img.patch', { src: `data/levels/${l.id}.png`, alt: '', width: 94, height: 94 }), h('span.brief', null, h('b', null, l.name), h('span.facts', null, facts), h('span', null, l.note)), text && h('span.best', null, text));
     }));
     stage.show(stage.wanted ?? anyFlag());
     stage.wake();
@@ -216,7 +212,10 @@ export function gamePage(id) {
         close(name);
         if (round.isOver) finish(flag.code); else setTimeout(() => close(flag), 650);
       } else {
-        note.textContent = round.limit - round.mixups.length === 1 ? 'One more mistake ends the round.' : `That isn't ${label}.`;
+        const left = round.limit - round.mixups.length;
+        note.textContent = left === 1 ? 'Last chance, the next mistake ends the round.' : `Not ${label}.${left ? ' +10 seconds' : ''}`;
+        // The longest names leave no room for the whole word.
+        if (note.scrollHeight > note.clientHeight + 1) note.textContent = note.textContent.replace(' seconds', 's');
         flag.classList.remove('shake');
         flag.getBoundingClientRect();
         flag.classList.add('shake');
@@ -257,13 +256,13 @@ export function gamePage(id) {
     const mark = (kind, props) => h('span.mark', { 'data-mark': kind, ...props }, h('i', null, kind !== 'missed' && icon(kind === 'right' ? 'check' : 'cross')));
     const key = [['right', 'first try'], ['mixed', 'mixed up'], ['missed', 'not reached']].map(([kind, text]) => [kind, sheet.filter(m => m.mark === kind).length, text]).filter(k => k[1]);
     const how = s
-      ? ['Your time is ', h('b', null, clock(total(s))), s.mistakes ? `. That is ${clock(s.seconds)} on the clock, plus ${s.mistakes * 10} seconds for ${count(s.mistakes, 'mistake')}.` : ', with no mistakes.', best && ` It is your best ${level.name.toLowerCase()} round.`]
-      : `You matched ${round.matched.size} of ${round.flags.length}. The ${{ 5: 'fifth', 10: 'tenth' }[round.limit]} mistake ended the round.`;
+      ? [s.mistakes > 0 && 'Your time: ', h('b', null, clock(total(s))), s.mistakes ? `. That's ${clock(s.seconds)} on the clock, plus ${s.mistakes * 10} seconds for ${count(s.mistakes, 'mistake')}.` : ' without a single mistake. Flawless.', best && ` Your fastest ${level.name.toLowerCase()} round yet.`]
+      : `You matched ${round.matched.size} of ${round.flags.length} before your chances ran out. Go again?`;
     el.replaceChildren(h('div.scroll', null, h('div.column.result', null,
-      h('h1', null, s ? `All ${round.flags.length} matched` : 'Round over'), h('p', null, how),
+      h('h1', null, !s ? 'Out of chances' : best ? 'New best time!' : `All ${round.flags.length} matched!`), h('p', null, how),
       key.length > 1 && h('p.key', null, key.map(([kind, n, text]) => h('span', null, mark(kind, { 'aria-hidden': 'true' }), `${n} ${text}`))),
       news.length > 0 && stampNews(news),
-      h('div.onward', null, h('p', null, 'Choose any flag to learn more about it.'), h('a.soft', { href: '#/flags' }, icon('flag'), 'Browse flags')),
+      h('div.onward', null, h('p', null, 'Pick any flag to learn more about it and improve your skills.'), h('a.soft', { href: '#/flags' }, icon('flag'), 'Browse all flags')),
       h('div.marked', null, sheet.map(({ flag, said, mark: kind }) => h('a', { href: `#/flags/${flag}` },
         h('span.corner', { style: { '--wide': String(Math.min(1, country(flag).aspect / 1.5)) } }, hung(flag), mark(kind, { role: 'img', 'aria-label': `${words[kind]}: ` })),
         h('b', null, country(flag).spokenName),

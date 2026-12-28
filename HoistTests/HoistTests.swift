@@ -176,6 +176,7 @@ final class FlaggleTests: XCTestCase {
         XCTAssertEqual(ranked.prefix(3), ["in", "cn", "us"])
         XCTAssertEqual(ranked.last, "va")
         XCTAssertEqual(Difficulty.allCases.map(\.count), [10, 25, 25])
+        for d in Difficulty.allCases { XCTAssertTrue(d.note.contains(" \(d.groups(of: all).joined().count) "), "the page says how many countries \(d.name) picks from") }
         var hardest = Set<Int>()
         for seed in 0..<60 {
             var rng = Seeded(UInt64(seed))

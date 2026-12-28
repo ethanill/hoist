@@ -20,9 +20,9 @@ extension Difficulty {
     /// Where the flags come from, for the reader.
     var note: String {
         switch self {
-        case .easy: "From the more populous half of the world's countries"
-        case .medium: "Spread across the most populous three quarters"
-        case .hard: "From the 50 least populous countries"
+        case .easy: "Picked at random from the 99 most populous countries"
+        case .medium: "Spread evenly across the 148 most populous countries"
+        case .hard: "Picked at random from the 50 least populous countries"
         }
     }
 }

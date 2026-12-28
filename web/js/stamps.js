@@ -35,6 +35,7 @@ export function due(d) {
 
 /** How far along the reader is with a stamp that takes a while. */
 export function soFar(id, d) {
+  if (levels.some(l => l.id === id)) return 'Your best time gets stamped here.';
   const n = { continents: [continents(d), 6], fifty: [d.painted.length, 50], cards: [d.known, 25] }[id];
   return n ? `${Math.min(...n)} of ${n[1]} so far.` : null;
 }

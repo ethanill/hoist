@@ -111,7 +111,7 @@ export function passportPanel() {
   const when = s => s.id === 'prize' ? '9' : dates[s.id];
   const shown = [...got.sort((a, b) => (when(a) < when(b) ? 1 : when(a) > when(b) ? -1 : 0)), ...all.filter(s => !(s.id in dates))].slice(0, 4);
   return h('a.booklet', { href: '#/passport' },
-    h('span.front', null, crest(), h('span.what', null, h('b', null, 'Passport'), h('span', null, 'A stamp for each best time and everything else you achieve.'), h('span.now', null, `${got.length} of ${all.length} stamps${fresh ? `, ${fresh} new` : ''}`))),
+    h('span.front', null, crest(), h('span.what', null, h('b', null, 'Passport'), h('span', null, 'Earn stamps for fast times, clean rounds and flags you know by heart.'), h('span.now', null, `${got.length} of ${all.length} stamps${fresh ? `, ${fresh} new` : ''}`))),
     h('span.peek', { 'aria-hidden': 'true' }, print(180, 560), h('span.seals', null, shown.map(s => { const el = stampPicture(s); el.style.setProperty('--r', String(s.w / s.h)); return el; }))));
 }
 
@@ -152,10 +152,10 @@ export function passportPage() {
     const got = Object.keys(progress.stamps).length;
     if (!s) return slip.replaceChildren(...(fresh.length
       ? [h('b', null, heading(fresh)), h('p', null, `${fresh.map(id => find(id).title).join(', ')}.`)]
-      : [h('b', null, `${got} of ${atlas.stamps.length} stamps`), h('p', null, got === atlas.stamps.length ? 'Your passport is full.' : 'Each outline is a stamp to collect. Tap one to see how.')]));
+      : [h('b', null, `${got} of ${atlas.stamps.length} stamps`), h('p', null, got === atlas.stamps.length ? "Passport full. You've earned every stamp." : 'Every outline is a stamp waiting to be earned. Tap one to see how.')]));
     const date = progress.stamps[s.id], best = date !== undefined && progress.best(s.id);
     slip.replaceChildren(h('b', null, s.title), h('p', null, [s.task, best && `Your best time is ${clock(total(best))}.`,
-      date === undefined ? soFar(s.id, progress.done) : date ? `Stamped on ${day(date, 'long')}.` : 'You did this before there was a stamp for it.'].filter(Boolean).join(' ')));
+      date === undefined ? soFar(s.id, progress.done) : date ? `Stamped on ${day(date, 'long')}.` : 'You earned this before the stamp existed.'].filter(Boolean).join(' ')));
   }
 
   /** Both pages as large as they go. A phone has room for one at a time, and the edge of the other past the fold. */

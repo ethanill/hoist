@@ -191,14 +191,14 @@ struct PassportView: View {
     /// What to do for a stamp, and how that is going.
     private func story(_ s: Stamp) -> String {
         let date = progress.stamps[s.id], best = date == nil ? nil : Difficulty.allCases.first { $0.stamp == s.id }.flatMap { progress.best($0) }
-        let state = date.map { d in Stamp.day(d).map { "Stamped on \($0)." } ?? "You did this before there was a stamp for it." }
+        let state = date.map { d in Stamp.day(d).map { "Stamped on \($0)." } ?? "You earned this before the stamp existed." }
         return [s.task, best.map { "Your best time is \($0.total.clock)." }, state ?? Stamp.soFar(s.id, progress.done)].compactMap { $0 }.joined(separator: " ")
     }
 
     private var slip: some View {
         let s = chosen.flatMap(Stamp.find), got = progress.stamps.count, wide = width == .regular, fresh = begun ? fresh : progress.freshStamps
         let title = s?.title ?? (!fresh.isEmpty ? Stamp.heading(fresh) : "\(got) of \(Stamp.all.count) stamps")
-        let text = s.map(story) ?? (!fresh.isEmpty ? fresh.compactMap { Stamp.find($0)?.title }.joined(separator: ", ") + "." : got == Stamp.all.count ? "Your passport is full." : "Each outline is a stamp to collect. Tap one to see how.")
+        let text = s.map(story) ?? (!fresh.isEmpty ? fresh.compactMap { Stamp.find($0)?.title }.joined(separator: ", ") + "." : got == Stamp.all.count ? "Passport full. You've earned every stamp." : "Every outline is a stamp waiting to be earned. Tap one to see how.")
         return VStack(alignment: wide ? .center : .leading, spacing: 3) {
             Text(title).font(.bodoni(25, relativeTo: .title2)).foregroundStyle(Theme.ink)
             Text(text).font(.subheadline).foregroundStyle(Theme.haze).fixedSize(horizontal: false, vertical: true)

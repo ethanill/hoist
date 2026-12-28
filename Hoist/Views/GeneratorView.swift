@@ -52,7 +52,8 @@ struct GeneratorView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Lock the parts you love, then shuffle the rest.").font(.subheadline).foregroundStyle(Theme.haze).padding(.bottom, 6)
                         ingredient(.layout, "Layout", recipe.layout)
                         Divider().overlay(Theme.line)
                         ingredient(.colours, "Colours", recipe.colours)
@@ -86,7 +87,7 @@ struct GeneratorView: View {
             ToolbarItem(placement: .principal) { PageTitle("Flag generator") }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { isSaved ? progress.remove(recipe) : progress.save(recipe) } label: {
-                    Label(isSaved ? "Remove from your flags" : "Save to your flags", systemImage: isSaved ? "bookmark.fill" : "bookmark")
+                    Label(isSaved ? "Remove from your inventions" : "Save to your inventions", systemImage: isSaved ? "bookmark.fill" : "bookmark")
                 }
                 ShareLink(item: SharedFlag(recipe: recipe), preview: SharePreview("Flag of \(Mixer.name(recipe))", image: icon)) {
                     Label("Share", systemImage: "square.and.arrow.up")
@@ -160,7 +161,7 @@ struct GeneratorView: View {
         let all = Mixer.meanings(recipe)
         if !all.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                Text("What its parts mean at home").font(.bodoni(28)).accessibilityAddTraits(.isHeader)
+                Text("The real stories behind it").font(.bodoni(28)).accessibilityAddTraits(.isHeader)
                 ForEach(all, id: \.self) { m in
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(m.title), from \(Atlas.shared[m.source].spokenName)").font(.headline)
@@ -173,7 +174,7 @@ struct GeneratorView: View {
 
     private var gallery: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Your flags").font(.bodoni(28)).accessibilityAddTraits(.isHeader)
+            Text("Your inventions").font(.bodoni(28)).accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 14, alignment: .top)], alignment: .leading, spacing: 16) {
                 ForEach(progress.designs) { d in
                     Button { recipe = d } label: {

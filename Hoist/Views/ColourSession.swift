@@ -113,13 +113,13 @@ private struct ColourBoard: View {
 
     private var message: String {
         if solved {
-            return peeked ? "That's right. Do it without peeking to add \(country.spokenName) to your collection."
-                : "Right from memory. \(country.spokenName) is in your collection."
+            return peeked ? "Right, but you peeked. Do it from memory to add \(country.spokenName) to your collection."
+                : "Spot on! \(country.spokenName) joins your collection."
         }
-        if !wrong.isEmpty { return wrong.count == 1 ? "One area is wrong. It is marked with a cross." : "\(wrong.count) areas are wrong. They are marked with crosses." }
+        if !wrong.isEmpty { return wrong.count == 1 ? "Not quite. One area is wrong, marked with a cross." : "Not quite. \(wrong.count) areas are wrong, marked with crosses." }
         if brush == nil { return "Pick a colour, then tap where it goes." }
         let left = sheet.regions.count - paint.count
-        return left == 0 ? "All coloured. Check your work." : left == 1 ? "1 area left" : "\(left) areas left"
+        return left == 0 ? "All filled in. Think you've got it?" : left == 1 ? "1 area left" : "\(left) areas left"
     }
 
     private var flag: some View {

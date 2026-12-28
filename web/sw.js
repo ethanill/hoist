@@ -2,7 +2,7 @@
 const CACHE = 'hoist-VERSION';
 const SHELL = ['./', 'style.css', 'manifest.webmanifest', 'icons/180.png', 'icons/192.png',
   ...['about', 'app', 'art', 'atlas', 'color', 'dom', 'flaggle', 'flags', 'games', 'generator', 'learn', 'mixer', 'moved', 'painter', 'passage', 'passport', 'progress', 'random', 'round', 'search', 'stage', 'stamps', 'colour'].map(f => `js/${f}.js`),
-  ...['flags', 'kit', 'extra', 'sources'].map(f => `data/${f}.json`)];
+  ...['flags', 'kit', 'extra', 'sources'].map(f => `data/${f}.json`), ...['easy', 'medium', 'hard'].map(f => `data/levels/${f}.png`)];
 
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));

@@ -15,14 +15,14 @@ struct LearnView: View {
             VStack(alignment: .leading, spacing: 36) {
                 todayFlag
                 VStack(alignment: .leading, spacing: 0) {
-                    row("Colour any flag", "\(progress.painted.count) of \(total) coloured from memory", "paintbrush.pointed") {
+                    row("Colour a surprise flag", "\(progress.painted.count) of \(total) in your collection", "paintbrush.pointed") {
                         let c = Atlas.shared.countries.filter { !progress.painted.contains($0.code) }.randomElement() ?? today
                         Passage.turn(.only(.blank)) { colouring = c }
                     }
                     Divider().overlay(Theme.line)
-                    row("Flashcards", "\(progress.knownCount) of \(total) known. Three right in a row counts as known, and cards you miss come back sooner.", "rectangle.on.rectangle.angled") { Passage.turn { activity = .cards } }
+                    row("Flashcards", "\(progress.knownCount) of \(total) known. Get a flag right three times running to bank it. Miss it and it'll be back.", "rectangle.on.rectangle.angled") { Passage.turn { activity = .cards } }
                     Divider().overlay(Theme.line)
-                    row("Look-alikes", "\(LookAlike.all.count) pairs that are easy to mix up, and how to tell them apart", "equal.circle") { Passage.turn { activity = .pairs } }
+                    row("Look-alikes", "Chad or Romania? \(LookAlike.all.count) pairs that fool people, and how to tell them apart.", "equal.circle") { Passage.turn { activity = .pairs } }
                 }
             }
             .padding(20)
@@ -51,7 +51,7 @@ struct LearnView: View {
         let done = progress.painted.contains(today.code)
         return Button { Passage.turn(.only(.blank)) { colouring = today } } label: {
             VStack(alignment: .leading, spacing: 14) {
-                Text(done ? "Today's flag, done: \(today.spokenName)" : "Can you colour \(today.spokenName) from memory?")
+                Text(done ? "\(today.spokenName), from memory. Nice work." : "Can you colour \(today.spokenName) from memory?")
                     .font(.bodoni(38, relativeTo: .largeTitle))
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.leading)
@@ -66,7 +66,7 @@ struct LearnView: View {
                 }
                 .frame(maxHeight: 260)
                 .frame(maxWidth: .infinity)
-                Text(done ? "A new flag arrives tomorrow." : "Today's flag. Tap to start.")
+                Text(done ? "Come back tomorrow for a new one." : "Today's flag. Give it a go.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.haze)
             }
@@ -180,7 +180,7 @@ struct LookAlikeQuiz: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 20) {
-                Text(i < deck.count && !asked.isEmpty ? "Which is \(Atlas.shared[asked].spokenName)?" : "")
+                Text(i < deck.count && !asked.isEmpty ? "Which one is \(Atlas.shared[asked].spokenName)?" : "")
                     .font(.bodoni(38, relativeTo: .largeTitle))
                     .multilineTextAlignment(.center)
                     .padding(.top, 16)
@@ -206,7 +206,7 @@ struct LookAlikeQuiz: View {
                     .allowsHitTesting(picked == nil) // .disabled would wash out the right answer
                     .accessibilityLabel(picked == nil ? FlagWords.describe(code) : Atlas.shared[code].spokenName)
                 }
-                Text(picked == nil ? " " : (picked == asked ? "Yes. " : "Not this time. ") + pair.tell)
+                Text(picked == nil ? " " : (picked == asked ? "Yes! " : "Caught out. ") + pair.tell)
                     .font(.body)
                     .multilineTextAlignment(.center)
                     .frame(minHeight: 72, alignment: .top)

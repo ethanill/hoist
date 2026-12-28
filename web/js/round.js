@@ -4,9 +4,9 @@ import { chance, shuffled } from './random.js';
 
 /** `limit` is how many mistakes end a round early, so that guessing at everything gets nowhere. */
 export const levels = [
-  { id: 'easy', count: 10, limit: 5, name: 'Easy', note: "From the more populous half of the world's countries" },
-  { id: 'medium', count: 25, limit: 10, name: 'Medium', note: 'Spread across the most populous three quarters' },
-  { id: 'hard', count: 25, limit: 10, name: 'Hard', note: 'From the 50 least populous countries' }];
+  { id: 'easy', count: 10, limit: 5, name: 'Easy', note: 'Picked at random from the 99 most populous countries' },
+  { id: 'medium', count: 25, limit: 10, name: 'Medium', note: 'Spread evenly across the 148 most populous countries' },
+  { id: 'hard', count: 25, limit: 10, name: 'Hard', note: 'Picked at random from the 50 least populous countries' }];
 
 /**
  * The flags a round is dealt from, most populous first. It takes the same number from each group, so the 25 small

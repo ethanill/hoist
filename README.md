@@ -57,7 +57,7 @@ To look at it on this Mac, run `python3 -m http.server 4173 -d build/web` and op
 | `Hoist/Rendering` | Draws flags as vectors, picks out parts, handles colouring. |
 | `Hoist/Painting` | The painted flags: the brush, the live view, and the painted page turn. |
 | `Hoist/Views` | The screens. |
-| `FlagData` | Generated. Artwork, thumbnails and text that ship in the app. |
+| `FlagData` | Generated. Artwork, thumbnails and text that ship in the app, and the embroidered patches for Flaggle's levels (`Tools/make_patches.swift`). |
 | `web` | The web version: pages, styles, scripts and tests. |
 | `moved` | The page at the site's old address. |
 | `Tools` | Scripts and source text that generate `FlagData`, and build the web version. |
