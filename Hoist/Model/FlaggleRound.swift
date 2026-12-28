@@ -33,11 +33,12 @@ extension Difficulty {
     }
 }
 
-/// The rules of one round of Flaggle, with no drawing in it.
+/// The rules of one round of Flaggle or Orienteering, with no drawing in it.
 struct FlaggleRound {
     struct Mixup: Hashable { let name: String, flag: String }
 
-    let difficulty: Difficulty
+    /// How many mistakes end it.
+    let limit: Int
     /// Codes in the order the flags are laid out.
     let flags: [String]
     /// Names still to be placed, from A to Z.
@@ -47,7 +48,7 @@ struct FlaggleRound {
 
     var mistakes: Int { mixups.count }
     var isOver: Bool { names.isEmpty }
-    var isLost: Bool { mistakes >= difficulty.limit }
+    var isLost: Bool { mistakes >= limit }
 
     init(_ difficulty: Difficulty, from all: [Country]) {
         var rng = SystemRandomNumberGenerator()
@@ -55,18 +56,27 @@ struct FlaggleRound {
     }
 
     init<R: RandomNumberGenerator>(_ difficulty: Difficulty, from all: [Country], using rng: inout R) {
-        self.difficulty = difficulty
+        self.init(difficulty.groups(of: all), count: difficulty.count, limit: difficulty.limit, using: &rng)
+    }
+
+    /// A round of Orienteering, on one of its maps. It plays by the rules of an easy round of Flaggle.
+    init(_ region: Region) {
+        var rng = SystemRandomNumberGenerator()
+        self.init([region.codes], count: Difficulty.easy.count, limit: Difficulty.easy.limit, using: &rng)
+    }
+
+    private init<R: RandomNumberGenerator>(_ groups: [[String]], count: Int, limit: Int, using rng: inout R) {
+        self.limit = limit
         var picked: [String] = []
-        let groups = difficulty.groups(of: all)
         for (i, group) in groups.enumerated() {
-            let enough = difficulty.count * (i + 1) / groups.count
+            let enough = count * (i + 1) / groups.count
             for code in group.shuffled(using: &rng) where picked.count < enough {
                 let clash = LookAlike.twins.contains { $0.contains(code) && !$0.isDisjoint(with: picked) }
                 if !clash { picked.append(code) }
             }
         }
         flags = picked.shuffled(using: &rng)
-        names = Self.aToZ(picked.map { code in all.first { $0.code == code }! })
+        names = Self.aToZ(picked.map { Atlas.shared[$0] })
     }
 
     /// In the order a reader would look for them: by the name as it is shown, accents aside.

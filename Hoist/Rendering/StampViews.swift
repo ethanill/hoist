@@ -108,7 +108,7 @@ struct StampPicture: View {
 
     var body: some View {
         let date = progress.stamps[stamp.id]
-        let best = Difficulty.allCases.first { $0.stamp == stamp.id }.flatMap { progress.best($0) }
+        let best = progress.best(stamp)
         let colour = (date == nil ? Theme.haze : Theme.ink(stamp.ink)).resolve(in: surroundings).cgColor
         VectorCanvas(size: CGSize(width: stamp.width, height: stamp.height)) {
             stamp.draw(in: $0, colour: colour, entry: date.map { .init(time: best?.total.clock, date: Stamp.day($0, .abbreviated)?.uppercased()) })

@@ -12,6 +12,7 @@ import { colourPage } from './colour.js';
 import { flaggleHome, gamePage } from './flaggle.js';
 import { able, curtain, globePage } from './globe.js';
 import { levels } from './round.js';
+import { orienteeringHome, routePage } from './orienteering.js';
 import { generatorPage } from './generator.js';
 import { aboutPage } from './about.js';
 import { passportPage, stampNews } from './passport.js';
@@ -19,7 +20,7 @@ import { onStamps, progress } from './progress.js';
 
 const app = document.getElementById('app');
 /** The main pages, each with the tab it belongs to. */
-const mains = { flags: ['flags', indexPage], globe: ['flags', globePage], games: ['games', gamesPage], learn: ['games', learnPage], flaggle: ['games', flaggleHome], generator: ['games', generatorPage], passport: ['games', passportPage], about: ['about', aboutPage] };
+const mains = { flags: ['flags', indexPage], globe: ['flags', globePage], games: ['games', gamesPage], learn: ['games', learnPage], flaggle: ['games', flaggleHome], orienteering: ['games', orienteeringHome], generator: ['games', generatorPage], passport: ['games', passportPage], about: ['about', aboutPage] };
 const known = code => atlas.byCode.has(code);
 
 /** A page is { el, title, tab?, shown?(painted), arriving?(), enter?(swap), exit?(gone), gone?(), leave?(), news?(stamps) }. One with a tab keeps the tab bar. */
@@ -31,6 +32,7 @@ function build(hash) {
   if (id === 'learn' && a === 'cards') return cardsPage();
   if (id === 'learn' && a === 'pairs') return pairsPage();
   if (id === 'flaggle' && levels.some(l => l.id === a)) return gamePage(a);
+  if (id === 'orienteering' && atlas.regions.some(r => r.id === a)) return routePage(a);
   const main = Object.hasOwn(mains, id) && (able || id !== 'globe') ? id : 'flags', [tab, make] = mains[main];
   // Main pages are made once, and stay as they were left.
   return roots[main] ??= Object.assign(make(), { tab });
@@ -202,7 +204,7 @@ async function start() {
     if (matchMedia('(display-mode: standalone)').matches) {
       navigator.storage?.persist?.();
       const { active } = await navigator.serviceWorker.ready;
-      active.postMessage({ keep: atlas.countries.flatMap(c => [thumb(c.code), `data/art/${c.code}.json`]).concat(['flags', 'flags-dark', 'border-a', 'border-b'].map(f => `data/globe/${f}.webp`)) });
+      active.postMessage({ keep: atlas.countries.flatMap(c => [thumb(c.code), `data/art/${c.code}.json`]).concat(['flags', 'flags-dark', 'border-a', 'border-b'].map(f => `data/globe/${f}.webp`), ['tiles', ...atlas.regions.map(r => r.id)].map(f => `data/maps/${f}.json`), 'data/maps/sea.webp') });
     }
   }
 }

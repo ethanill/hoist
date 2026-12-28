@@ -9,7 +9,8 @@ FROM=$(cd "$(dirname "$FROM")" && pwd)/$(basename "$FROM" .shp)
 cd "$(dirname "$0")/.."
 WORK=build/globe-tool
 mkdir -p "$WORK/map" FlagData/globe
-swiftc -O -o "$WORK/build_map" Tools/build_map.swift
+cp Tools/build_map.swift "$WORK/main.swift"
+swiftc -O -o "$WORK/build_map" "$WORK/main.swift" Tools/natural_earth.swift
 "$WORK/build_map" "$FROM" "$WORK/map"
 python3 - "$WORK/map" FlagData/globe <<'PY'
 import os, sys

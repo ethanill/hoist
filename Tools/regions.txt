@@ -1,0 +1,29 @@
+# The maps of Orienteering, one to a line, in the order they are listed.
+#
+#   id | name | west south east north | countries | flags placed by hand
+#
+# Whatever part of those countries lies inside the four lines of latitude and longitude is always in view, so a very large one can be let in at a
+# corner. A round deals ten of them. A flag goes to the middle of what can be seen of its country, unless its place is given: ki 1.4 173.0
+baltic | Around the Baltic | 4 52.6 34 71.5 | no se fi dk ee lv lt pl by ru |
+western-europe | Western Europe | -25 35.8 15.2 66.8 | is ie gb fr be nl lu de ch es pt ad mc |
+central-europe | Central Europe | 5.5 42.3 30 55 | de pl cz sk at hu si hr ch li ua ro |
+balkans | Balkans | 13 34.8 30 48.8 | si hr ba rs me xk al mk gr bg ro hu |
+mediterranean | Central Mediterranean | 4 33 20.9 48 | it va sm mt mc tn fr si hr ba me al | it 45.1 9.9
+black-sea | Around the Black Sea | 20 36 51 53 | bg ro md ua ru ge am az tr by |
+levant | The Levant | 26 24.5 46.5 41.5 | tr cy sy lb il ps jo iq eg sa | il 30.9 34.85
+arabia | Around Arabia | 36 12.5 58.8 34 | sa ye om ae qa bh kw iq ir jo |
+central-asia | Central Asia | 45 24 86 55 | kz uz tm kg tj af ir pk az cn |
+south-asia | South Asia | 61 -0.8 100 37.5 | pk in np bt bd lk mv af mm cn |
+southeast-asia | Southeast Asia | 92 -11 141 28 | mm th la kh vn my sg bn id ph tl | my 2.9 113.4 id -1.6 113.6
+east-asia | East Asia | 96 10 146 52 | cn mn kp kr jp tw ru vn la ph mm |
+pacific | Pacific | 120 -47.5 -172 9 | au nz pg sb vu fj nr ki tv mh fm pw ws to | ki 1.4 173.0
+north-africa | North Africa | -17.5 9 38 37.6 | ma dz tn ly eg mr ml ne td sd |
+west-africa | West Africa | -25.5 4 4.2 18 | cv sn gm gw gn sl lr ci gh tg bj bf ml |
+central-africa | Central Africa | 4 -12.5 33 19 | ng cm cf td gq ga cg cd st ao ss | ga -0.8 12.3
+east-africa | East Africa | 24 -11.8 51.5 16.5 | sd ss et er dj so ke ug rw bi tz |
+southern-africa | Southern Africa | 11 -35 41 -4 | ao zm mw mz zw bw na za ls sz |
+indian-ocean | Indian Ocean | 33 -26.5 82 11 | mg km sc mu mv lk mz tz ke so |
+north-america | North America | -108 13.7 -67 51 | ca us mx gt bz cu bs jm ht do |
+central-america | Central America | -95 4.5 -75.5 21.7 | mx gt bz sv hn ni cr pa co jm |
+eastern-caribbean | Eastern Caribbean | -65.5 6.9 -58.5 17.9 | kn ag dm lc vc bb gd tt ve gy |
+south-america | South America | -82 -56 -34 13 | co ve gy sr ec pe bo br py cl ar uy |

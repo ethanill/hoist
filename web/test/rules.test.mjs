@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { atlas, load, today } from '../js/atlas.js';
+import { atlas, load, today, tell } from '../js/atlas.js';
 import { name } from '../js/color.js';
 import { posed, raised, strokes } from '../js/figure.js';
 import { deal, dye, meanings, nameOf, realFlag, shuffle } from '../js/mixer.js';
 import { Seeded } from '../js/random.js';
-import { boardFrames, aToZ, clock, groups, levels, Round } from '../js/round.js';
+import { boardFrames, aToZ, clock, groups, levels, Round, route } from '../js/round.js';
+import { aimed, arranged, fitted, lines, outlines, placed } from '../js/chart.js';
 import { find } from '../js/search.js';
 import { due, soFar } from '../js/stamps.js';
 import { CLOSEST, closest, degrees, HOME, latitude, layout, longitude, north, pinch, point, small, south, THERE, WHOLE, World } from '../js/world.js';
@@ -126,6 +127,56 @@ test('the sheet at the end marks every flag once, in the order it was laid out',
   assert.ok(marks.slice(3).every(m => m.mark === 'missed' && !m.said.length));
 });
 
+test('look-alikes are told apart on the results page, whichever way round they were mixed up', () => {
+  for (const p of atlas.pairs) assert.deepEqual([tell(p.a, p.b), tell(p.b, p.a)], [p.tell, p.tell]);
+  assert.equal(tell('ke', 'jp'), undefined);
+});
+
+test('the maps have every country, in regions of ten or more, and a round is ten of one', () => {
+  assert.deepEqual([...new Set(atlas.regions.flatMap(g => g.codes))].sort(), [...atlas.byCode.keys()].sort());
+  for (const g of atlas.regions) {
+    const map = read(`../../build/web/data/maps/${g.id}.json`);
+    assert.ok(g.codes.length >= 10 && g.codes.every(c => map.lands[c]?.d && map.lands[c].size >= 0), g.id);
+    for (const [x, y] of g.codes.map(c => map.lands[c].at)) assert.ok(x >= 0 && x <= map.w && y >= 0 && y <= map.h, `a flag of ${g.id} is out of view`);
+    const r = new Round(route(g), new Seeded(7));
+    assert.deepEqual([r.flags.length, r.limit, r.flags.every(c => g.codes.includes(c))], [10, 5, true]);
+  }
+  assert.deepEqual(Object.keys(read('../../build/web/data/maps/tiles.json').maps).sort(), atlas.regions.map(g => g.id).sort());
+});
+
+test('the maps are laid out, and pointed at, as they are in the app', () => {
+  const near = (a, b, what) => assert.ok(a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 0.01), `${what}: ${a} is not ${b}`);
+  for (const c of app.charts) {
+    const map = read(`../../build/web/data/maps/${c.id}.json`), fit = fitted(map, c.W, c.H), spots = placed(map, c.codes, fit), { u } = fit;
+    near([fit.k, fit.x, fit.y, u], c.fit, c.id);
+    near(spots.map(s => s.r), c.rings, `rings of ${c.id}`);
+    const lands = Object.fromEntries(c.codes.map(k => [k, outlines(map.lands[k].d)])), wide = t => [...t].length * 7 * u, names = c.codes.map(k => lines(atlas.byCode.get(k).spokenName, wide, 88 * u));
+    assert.deepEqual(names, c.names);
+    assert.deepEqual(c.aims.map((_, n) => aimed(spots, lands, new Set(c.done), fit, (n % 16 + 0.5) / 16 * c.W, (Math.floor(n / 16) + 0.5) / 15 * c.H) ?? ''), c.aims, c.id);
+    const pins = spots.map((s, i) => ({ ...s, fw: 20 * u * Math.min(atlas.byCode.get(s.code).aspect, 1.55), fh: 20 * u, w: Math.max(...names[i].map(wide)), h: names[i].length * 15 * u }));
+    arranged(pins, c.W, c.H, u).forEach((w, i) => near([w.name[0], w.name[1], w.flag[0], w.flag[1], w.pole[3]], c.ways[i], `${c.codes[i]} in ${c.id}`));
+  }
+});
+
+test('any country can be pointed at, however small', () => {
+  for (const g of atlas.regions) for (const [W, H] of [[320, 300], [390, 560], [860, 680]]) {
+    const map = read(`../../build/web/data/maps/${g.id}.json`), fit = fitted(map, W, H), spots = placed(map, g.codes, fit), lands = Object.fromEntries(g.codes.map(c => [c, outlines(map.lands[c].d)]));
+    for (const s of spots) {
+      assert.equal(aimed(spots, lands, new Set(), fit, s.x, s.y), s.code, `${s.code} in ${g.id} at ${W}`);
+      assert.equal(aimed(spots, lands, new Set([s.code]), fit, s.x, s.y) === s.code, false, 'one with its flag is done');
+    }
+  }
+});
+
+test('a best time and a clean round are kept for each map, and earn its stamp', async () => {
+  globalThis.localStorage = { getItem: () => null, setItem(k, v) { this.last = JSON.parse(v); } };
+  const { progress: p } = await import('../js/progress.js?maps');
+  assert.deepEqual([p.recordRoute({ seconds: 40, mistakes: 1 }, 'levant'), p.recordRoute({ seconds: 60, mistakes: 0 }, 'levant'), p.recordRoute({ seconds: 45, mistakes: 0 }, 'levant')], [true, false, true]);
+  assert.deepEqual([p.route('levant').seconds, p.flawlessRoute('levant'), p.route('balkans'), p.flawlessRoute('balkans'), p.fresh], [45, true, null, false, ['levant', 'straight']]);
+  assert.deepEqual([p.stamped('levant').seconds, p.stamped('balkans'), p.stamped('straight')], [45, null, null], 'the stamp of a map shows the best time');
+  delete globalThis.localStorage;
+});
+
 test('stamps are earned for the same things as in the app', () => {
   assert.ok(app.stamps.length > 40);
   for (const { due: ids, soFar: far, ...done } of app.stamps) {
@@ -137,7 +188,8 @@ test('stamps are earned for the same things as in the app', () => {
 
 test('the games are called the same on the Games page, on their own pages and on the stamps', () => {
   const code = f => readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), games = code('games'), said = JSON.stringify(atlas.passport);
-  assert.deepEqual(atlas.passport.pages, ['Flaggle', 'The other games']);
+  assert.deepEqual(atlas.passport.pages, ['Flaggle', 'Orienteering: Europe', 'Orienteering: Asia', 'Orienteering: Africa', 'Orienteering: Americas and oceans', 'The other games']);
+  assert.deepEqual(atlas.stamps.filter(s => atlas.passport.pages[s.page].startsWith('Orienteering')).map(s => s.id).sort(), [...atlas.regions.map(g => g.id), 'straight', 'world'].sort(), 'a stamp for every map');
   for (const [name, hash, page] of [['Flaggle', '#/flaggle', 'flaggle'], ['True Colours', '#/learn', 'learn'], ['Name That Flag', '#/learn/cards', 'learn'], ['False Flag', '#/learn/pairs', 'learn'], ['New Nation', '#/generator', 'generator']]) {
     assert.ok(games.includes(`entry('${hash}', '${name}'`), name);
     assert.ok(code(page).includes(`title: '${name}'`), name);
@@ -184,7 +236,7 @@ test('stamps keep to their page and clear of each other and of its title', () =>
     const [m, o] = [along(a), along(b)];
     return Math.max(Math.min(...o) - Math.max(...m), Math.min(...m) - Math.max(...o));
   })));
-  for (const [way, k] of [['low', 1], ['tall', scale]]) for (const page of [0, 1]) {
+  for (const [way, k] of [['low', 1], ['tall', scale]]) for (const page of atlas.passport.pages.keys()) {
     const H = atlas.passport[way], all = atlas.stamps.filter(s => s.page === page).map(s => ({ id: s.id, at: placed(s, s[way], k * s.fit) }));
     for (const b of all) {
       for (const [x, y] of b.at) assert.ok(x > 3 && x < W - 3 && y > 28 && y < H - 3, `${b.id} is off the ${way} page at ${x.toFixed()}, ${y.toFixed()}`);
@@ -231,7 +283,7 @@ test('progress brought from the old address adds to what is here, and nothing el
   const empty = await start({}, 1);
   empty.receive(old);
   const { came, ...rest } = localStorage.last;
-  assert.deepEqual(rest, { ...old, flawless: ['easy'] });
+  assert.deepEqual(rest, { ...old, flawless: ['easy'], routes: {}, cleanRoutes: [] });
   empty.openPassport();
   assert.deepEqual([empty.stamps.hard, empty.stamps.prize, empty.stamps.easy], ['', '', '2026-12-20']);
 

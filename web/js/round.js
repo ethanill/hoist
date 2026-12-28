@@ -1,4 +1,4 @@
-// The rules of one round of Flaggle, with no drawing in it.
+// The rules of one round of Flaggle or Orienteering, with no drawing in it.
 import { atlas } from './atlas.js';
 import { chance, shuffled } from './random.js';
 
@@ -7,12 +7,15 @@ export const levels = [
   { id: 'easy', count: 10, limit: 5, name: 'Easy', pool: 'the 99 most populous countries', note: 'Picked at random from the 99 most populous countries' },
   { id: 'medium', count: 25, limit: 10, name: 'Medium', pool: 'the 148 most populous countries', note: 'Spread evenly across the 148 most populous countries' },
   { id: 'hard', count: 25, limit: 10, name: 'Hard', pool: 'the 50 least populous countries', note: 'Picked at random from the 50 least populous countries' }];
+/** A round of Orienteering, on one of its maps. It plays by the rules of an easy round of Flaggle. */
+export const route = region => ({ ...region, count: 10, limit: 5 });
 
 /**
  * The flags a round is dealt from, most populous first. It takes the same number from each group, so the 25 small
  * groups of the medium level spread a round over the whole range.
  */
-export function groups({ id, count }) {
+export function groups({ id, count, codes }) {
+  if (codes) return [codes]; // a map of Orienteering
   const ranked = [...atlas.countries].sort((a, b) => b.population - a.population || (a.code < b.code ? -1 : 1)).map(c => c.code), n = ranked.length;
   if (id === 'easy') return [ranked.slice(0, Math.ceil(n / 2))];
   if (id === 'hard') return [ranked.slice(-50)];

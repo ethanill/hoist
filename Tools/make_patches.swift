@@ -64,7 +64,7 @@ func poly(_ p: V2, _ v: [V2]) -> Double { // positive inside
     return inside ? d : -d
 }
 
-enum Motif { case hill, mountain, summit, stopwatch, brush, question, twins, seam }
+enum Motif { case hill, mountain, summit, stopwatch, brush, question, twins, seam, map }
 
 /// One patch, on cloth of the given colour.
 func patch(_ motif: Motif, dye: V3, scale: Double = 3) -> Scene {
@@ -175,6 +175,21 @@ func patch(_ motif: Motif, dye: V3, scale: Double = 3) -> Scene {
         for i in 0...24 { let t = Double(i) / 24, u = 1 - t, q = V2(67, 44) * (u * u * u) + V2(86, 40) * (3 * u * u * t) + V2(84, 62) * (3 * u * t * t) + V2(75.4, 55.7) * (t * t * t); thread.append(q + V2(0.45, -0.45)); back.insert(q - V2(0.45, -0.45), at: 0) }
         sew(thread + back, dye * 0.5, along: V2(0.5, 1), edge: 0.5, row: 99, lift: 0.3)
         sew(bar(V2(56, 78), V2(76, 55), 0.7, 2.4), cream, along: V2(0.66, -0.75), edge: 0.7, row: 99, lift: 0.5)
+    case .map: // folded in three, with a way across it to where the flag belongs
+        // The height of the folds: the two in the middle and the edges at the sides.
+        let xs = [17.0, 37.0, 57.0, 77.0], tops = [45.5, 51.5, 45.5, 51.5], tall = 25.0
+        for i in 0..<3 {
+            sew([V2(xs[i], tops[i]), V2(xs[i + 1], tops[i + 1]), V2(xs[i + 1], tops[i + 1] + tall), V2(xs[i], tops[i] + tall)], i == 1 ? pale : cream, along: V2(0.05, 1), edge: 1.2, row: 99, lift: 0.42)
+        }
+        /// A point on the paper, which goes up and down with the folds.
+        func on(_ x: Double, _ y: Double) -> V2 {
+            let i = min(max(Int((x - xs[0]) / 20), 0), 2)
+            return V2(x, tops[i] + (tops[i + 1] - tops[i]) * (x - xs[i]) / 20 + y)
+        }
+        sew([on(17.9, 1.2), on(29, 1.2), on(31, 4.5), on(27, 8), on(22, 8.6), on(17.9, 11.5)], pale, along: V2(0.3, 1), edge: 1, row: 99, lift: 0.12)
+        sew([on(76.1, 23.8), on(61.5, 23.8), on(60, 19), on(64.5, 14.5), on(70, 14), on(76.1, 8.5)], pale, along: V2(0.3, 1), edge: 1, row: 99, lift: 0.12)
+        for (a, b) in [(V2(21, 18.6), V2(25.4, 16.8)), (V2(29, 16), V2(33.4, 16.2)), (V2(38.6, 16.2), V2(43, 14.6))] { sew(bar(on(a.x, a.y), on(b.x, b.y), 2.4), deep, along: V2(0.1, 1), edge: 0.7, row: 99, lift: 0.2) }
+        flag(on(47.5, 12.5), pole: 42, 25, 16.5)
     }
     // The overlocked rim, sewn on last.
     s.add(shadow: 0.34, offset: V2(0.5, 0.9), blur: 1) { p in
@@ -245,7 +260,7 @@ let out = URL(filePath: CommandLine.arguments[1]), slate = 0x35506B
 // The games are under the names they have in the code. Flaggle is the headline, so its patch is shown larger.
 let all: [(String, Motif, Int, Double)] = [
     ("levels/easy", .hill, 0x2C5499, 3), ("levels/medium", .mountain, 0x23784F, 3), ("levels/hard", .summit, 0xB23A33, 3),
-    ("games/flaggle", .stopwatch, slate, 4), ("games/learn", .brush, slate, 3), ("games/cards", .question, slate, 3), ("games/pairs", .twins, slate, 3), ("games/generator", .seam, slate, 3)]
+    ("games/flaggle", .stopwatch, slate, 4), ("games/learn", .brush, slate, 3), ("games/cards", .question, slate, 3), ("games/pairs", .twins, slate, 3), ("games/generator", .seam, slate, 3), ("games/orienteering", .map, slate, 3)]
 for folder in ["levels", "games"] { try FileManager.default.createDirectory(at: out.appending(path: folder), withIntermediateDirectories: true) }
 for (name, motif, dye, scale) in all { try patch(motif, dye: hex(dye), scale: scale).png().write(to: out.appending(path: name + ".png")) }
 try ribbon("FLAWLESS").png().write(to: out.appending(path: "levels/flawless.png"))

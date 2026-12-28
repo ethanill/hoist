@@ -22,6 +22,16 @@ enum Theme {
         .blue: adaptive(0x274B8A, 0x92B2EA), .green: adaptive(0x1E6A49, 0x7FC8A3), .red: adaptive(0xA5342F, 0xEE978D),
         .violet: adaptive(0x5D3F88, 0xBFA3E4), .black: adaptive(0x2B313A, 0xC5CED8), .gold: adaptive(0xA67A10, 0xCFA548)]
 
+    // The maps of Orienteering: the sea and the strokes on it, land that is only there for company with its edge, a country in play, one that has
+    // its flag, and the one being pointed at.
+    static let sea = adaptive(0xE9EFF5, 0x121B24)
+    static let tide = adaptive(0x7D93AA, 0x6D879F)
+    static let land = adaptive(0xDBE2EA, 0x1D2832)
+    static let shore = adaptive(0xC3CDD8, 0x2D3A46)
+    static let home = adaptive(0x8B9CAE, 0x5B6F83)
+    static let won = adaptive(0xB9C5D1, 0x334353)
+    static let aim = adaptive(0x52677D, 0xA9BDD0)
+
     private static func adaptive(_ light: Int, _ dark: Int) -> Color {
         func ui(_ v: Int) -> UIColor {
             UIColor(red: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)

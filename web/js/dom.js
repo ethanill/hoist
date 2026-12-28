@@ -42,6 +42,12 @@ export function icon(name, className = '') {
   return el;
 }
 export const iconButton = (name, label, onclick, className = '') => h(`button.round${className}`, { 'aria-label': label, title: label, onclick }, icon(name));
+/** A dot for each chance. `left(n)` turns those that are gone into crosses. */
+export function pips(n) {
+  const el = h('span.pips', { 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i')));
+  el.left = n => [...el.children].forEach((p, i) => p.classList.toggle('used', i >= n));
+  return el;
+}
 /** The name of a game over its score, for the bar at the top. */
 export const named = (name, tally) => h('span.named', null, h('b.title', null, name), tally);
 

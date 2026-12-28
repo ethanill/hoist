@@ -75,7 +75,8 @@ struct FlaggleGame: View {
         Group {
             if let result {
                 NavigationStack(path: $reading) {
-                    FlaggleResult(round: round, score: result.score, isBest: result.best, stamps: stamps, passport: { passport = true }, open: { c in Passage.turn(.pageOwn) { reading.append(.flag(c)) } }, browse: browse, again: restart) { dismiss() }
+                    RoundResult(round: round, score: result.score, isBest: result.best, stamps: stamps, words: .init(done: "matched", said: "You said", fastest: "Your fastest \(difficulty.name.lowercased()) round yet."),
+                                passport: { passport = true }, open: { c in Passage.turn(.pageOwn) { reading.append(.flag(c)) } }, browse: browse, again: restart) { dismiss() }
                         // Set here and not inside, or the sizes the page works out for itself would not keep to it.
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .paperPage()
@@ -322,12 +323,36 @@ private struct FlagPiece: View {
     }
 }
 
-/// How many more mistakes the round will stand. There is a dot for each, and those that are gone turn into crosses.
-private struct Chances: View {
+/// A dot for each mistake that a round will stand. Those that are gone turn into crosses.
+struct Pips: View {
     let left: Int
     let of: Int
 
     @ScaledMetric(relativeTo: .subheadline) private var dot: CGFloat = 8
+
+    var body: some View {
+        HStack(spacing: dot / 2) {
+            ForEach(0..<of, id: \.self) { i in
+                ZStack {
+                    if i < left {
+                        Circle().fill(Theme.ink).transition(.opacity)
+                    } else {
+                        Image(systemName: "xmark").font(.system(size: dot * 1.1, weight: .black)).foregroundStyle(Theme.wrong)
+                            .transition(.scale(scale: 2.2).combined(with: .opacity))
+                    }
+                }
+                .frame(width: dot, height: dot)
+            }
+        }
+        .animation(.easeOut(duration: 0.35), value: left)
+        .accessibilityHidden(true)
+    }
+}
+
+/// How many more mistakes the round will stand.
+private struct Chances: View {
+    let left: Int
+    let of: Int
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 5) {
@@ -335,20 +360,7 @@ private struct Chances: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(left <= 2 ? Theme.wrong : Theme.ink)
                 .monospacedDigit()
-            HStack(spacing: dot / 2) {
-                ForEach(0..<of, id: \.self) { i in
-                    ZStack {
-                        if i < left {
-                            Circle().fill(Theme.ink).transition(.opacity)
-                        } else {
-                            Image(systemName: "xmark").font(.system(size: dot * 1.1, weight: .black)).foregroundStyle(Theme.wrong)
-                                .transition(.scale(scale: 2.2).combined(with: .opacity))
-                        }
-                    }
-                    .frame(width: dot, height: dot)
-                }
-            }
-            .accessibilityHidden(true)
+            Pips(left: left, of: of)
         }
         .fixedSize()
         .animation(.easeOut(duration: 0.35), value: left)
@@ -424,141 +436,5 @@ private struct Carried: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
-    }
-}
-
-/// The whole round as a marked sheet, in the order the flags were laid out.
-private struct FlaggleResult: View {
-    let round: FlaggleRound
-    /// Missing when too many mistakes ended the round.
-    let score: Score?
-    let isBest: Bool
-    let stamps: [String]
-    let passport: () -> Void
-    let open: (Country) -> Void
-    let browse: () -> Void
-    let again: () -> Void
-    let done: () -> Void
-
-    @Environment(\.horizontalSizeClass) private var width
-    @ScaledMetric(relativeTo: .footnote) private var text: CGFloat = 14
-    @ScaledMetric(relativeTo: .footnote) private var narrowest: CGFloat = 95
-
-    var body: some View {
-        let sheet = round.sheet, wide = width == .regular
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(score == nil ? "Out of chances" : isBest ? "New best time!" : "All \(round.flags.count) matched!").font(.bodoni(39)).accessibilityAddTraits(.isHeader)
-                how.font(.body).padding(.top, 8)
-                if sheet.contains(where: { $0.mark != sheet[0].mark }) {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) { key(sheet) }
-                        VStack(alignment: .leading, spacing: 6) { key(sheet) }
-                    }
-                    .padding(.top, 14)
-                }
-                if !stamps.isEmpty { Button(action: passport) { StampNotice(ids: stamps) }.buttonStyle(.plain).padding(.top, 18) }
-                // Side by side only where the words have room beside the button.
-                let onward = wide ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                onward {
-                    Text("Pick any flag to learn more about it and improve your skills.").font(.body).frame(maxWidth: .infinity, alignment: .leading)
-                    Button { Passage.turn(to: browse) } label: { Label("Browse all flags", systemImage: "flag").padding(.horizontal, 16) }
-                        .buttonStyle(QuietButton())
-                        .fixedSize(horizontal: wide, vertical: true)
-                }
-                .padding(.top, 18)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? narrowest * 1.4 : narrowest), spacing: wide ? 20 : 14, alignment: .top)], spacing: wide ? 26 : 20) {
-                    ForEach(sheet, id: \.flag) { m in
-                        Button { open(Atlas.shared[m.flag]) } label: { MarkedFlag(marked: m, text: wide ? text + 2 : text) }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("Opens its page")
-                    }
-                }
-                .padding(.top, 22)
-            }
-            .foregroundStyle(Theme.ink)
-            .padding(20)
-            .frame(maxWidth: 680)
-            .frame(maxWidth: .infinity)
-        }
-        .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 12) {
-                Button("Done", action: done).buttonStyle(QuietButton())
-                Button("Play again", action: again).buttonStyle(FilledButton())
-            }
-            .padding(16)
-            .frame(maxWidth: 680)
-            .frame(maxWidth: .infinity)
-            .background(Theme.paper)
-        }
-    }
-
-    private var how: Text {
-        guard let score else {
-            return Text("You matched \(round.matched.count) of \(round.flags.count) before your chances ran out. Go again?")
-        }
-        let slips = score.mistakes == 0 ? " without a single mistake. Flawless." :
-            ". That's \(score.seconds.clock) on the clock, plus \(score.mistakes * 10) seconds for \(score.mistakes == 1 ? "1 mistake" : "\(score.mistakes) mistakes")."
-        return Text(score.mistakes == 0 ? "" : "Your time: ") + Text(score.total.clock).bold() + Text(slips + (isBest ? " Your fastest \(round.difficulty.name.lowercased()) round yet." : ""))
-    }
-
-    /// What the marks mean, and how many there are of each.
-    private func key(_ sheet: [FlaggleRound.Marked]) -> some View {
-        ForEach([(FlaggleRound.Mark.right, "first try"), (.mixed, "mixed up"), (.missed, "not reached")], id: \.0) { mark, words in
-            let n = sheet.count { $0.mark == mark }
-            if n > 0 {
-                HStack(spacing: 5) {
-                    MarkBadge(mark: mark)
-                    Text("\(n) \(words)").font(.system(size: text)).fixedSize()
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-}
-
-private struct MarkedFlag: View {
-    let marked: FlaggleRound.Marked
-    let text: CGFloat
-
-    var body: some View {
-        let name = Atlas.shared[marked.flag].spokenName, said = marked.said.map { Atlas.shared[$0].spokenName }
-        VStack(alignment: .leading, spacing: 2) {
-            Color.clear.aspectRatio(3 / 2, contentMode: .fit)
-                .overlay(alignment: .bottomLeading) {
-                    FlagThumb(code: marked.flag).overlay(alignment: .bottomTrailing) { MarkBadge(mark: marked.mark).padding(2.5).background(Theme.paper, in: .circle).offset(x: 7, y: 7) }
-                }
-                .padding(.bottom, 7)
-            Text(name).fontWeight(.semibold).underline(color: Theme.haze)
-            if !said.isEmpty {
-                Text("You said")
-                ForEach(said, id: \.self) { Text($0).fontWeight(.semibold).foregroundStyle(Theme.wrong) }
-            }
-        }
-        .font(.system(size: text))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(name + [.right: ", right first try", .mixed: ", mixed up. You said \(said.formatted())", .missed: ", not reached"][marked.mark]!)
-    }
-}
-
-private struct MarkBadge: View {
-    let mark: FlaggleRound.Mark
-
-    var body: some View {
-        Group {
-            switch mark {
-            case .right: glyph("checkmark", Theme.right)
-            case .mixed: glyph("xmark", Theme.wrong)
-            case .missed: Circle().strokeBorder(Theme.haze, lineWidth: 2)
-            }
-        }
-        .frame(width: 19, height: 19)
-        .accessibilityHidden(true)
-    }
-
-    private func glyph(_ name: String, _ color: Color) -> some View {
-        Image(systemName: name).font(.system(size: 10, weight: .heavy)).foregroundStyle(Theme.paper).frame(width: 19, height: 19).background(color, in: .circle)
     }
 }

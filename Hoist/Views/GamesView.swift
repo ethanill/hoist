@@ -1,15 +1,15 @@
 import SwiftUI
 
 /// What the Games tab leads to: the games, and the passport with a stamp for everything achieved in them.
-/// On the page they are Flaggle, True Colours (`learn`), Name That Flag (`cards`), False Flag (`pairs`) and New Nation (`generator`).
+/// On the page they are Flaggle, Orienteering, True Colours (`learn`), Name That Flag (`cards`), False Flag (`pairs`) and New Nation (`generator`).
 enum Game: String, Hashable, Identifiable {
-    case flaggle, learn, cards, pairs, generator, passport
+    case flaggle, orienteering, learn, cards, pairs, generator, passport
     var id: Game { self }
     /// These two are played over the whole screen, without the tabs.
     var fillsScreen: Bool { self == .cards || self == .pairs }
 }
 
-/// The way in to the games. Each has a panel with its embroidered patch, and under them is a passport to fill. Flaggle comes first.
+/// The way in to the games. Each has a panel with its embroidered patch, and under them is a passport to fill. Flaggle and Orienteering lead, as equals.
 struct GamesView: View {
     @Binding var path: [Game]
     /// Goes to the Flags tab.
@@ -62,6 +62,7 @@ struct GamesView: View {
                 switch game {
                 case .learn: LearnView()
                 case .flaggle: FlaggleHome(browse: browse)
+                case .orienteering: OrienteeringHome(browse: browse)
                 case .generator: GeneratorView(recipe: $recipe, locked: $locked)
                 case .passport: PassportView { path.removeAll { $0 == .passport } }
                 case .cards, .pairs: EmptyView()
@@ -76,38 +77,42 @@ struct GamesView: View {
         }
     }
 
-    /// Flaggle across the top and the others in pairs. With more room, True Colours is beside it and the other three are below.
+    /// Flaggle and Orienteering across the top, alike in every size, and the others in pairs. With more room, those two are side by side and the other four are below.
     private func panels(width: CGFloat) -> some View {
         let wide = width >= 700, gap: CGFloat = width >= 480 ? 18 : 12
         // Large text needs the whole width.
         let single = textSize >= .xxLarge && !wide || textSize.isAccessibilitySize
-        let rows: [[Game]] = single ? [[.flaggle], [.learn], [.cards], [.pairs], [.generator]] : wide ? [[.flaggle, .learn], [.cards, .pairs, .generator]] : [[.flaggle], [.learn, .cards], [.pairs, .generator]]
-        let third = (width - 2 * gap) / 3
-        return VStack(spacing: gap) {
-            ForEach(rows, id: \.self) { row in
-                HStack(spacing: gap) {
-                    ForEach(row) { game in
-                        entry(game, width: row.count == 1 ? width : !wide ? (width - gap) / 2 : game == .flaggle ? 2 * third + gap : third, stacked: textSize.isAccessibilitySize || !single && game != .flaggle)
-                    }
+        let leads: [Game] = [.flaggle, .orienteering]
+        let rows: [[Game]] = single ? [[.learn], [.cards], [.pairs], [.generator]] : wide ? [[.learn, .cards, .pairs, .generator]] : [[.learn, .cards], [.pairs, .generator]]
+        func line(_ row: [Game]) -> some View {
+            HStack(spacing: gap) {
+                ForEach(row) { game in
+                    entry(game, width: (width - gap * CGFloat(row.count - 1)) / CGFloat(row.count), stacked: textSize.isAccessibilitySize || !single && !leads.contains(game))
                 }
-                .fixedSize(horizontal: false, vertical: true)
             }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        return VStack(spacing: gap) {
+            if wide { line(leads) } else { AsHighAsEachOther(gap: gap) { ForEach(leads) { entry($0, width: width, stacked: textSize.isAccessibilitySize) } } }
+            ForEach(rows, id: \.self) { line($0) }
         }
     }
 
     /// `stacked` is with the patch over the words, and not beside them.
     private func entry(_ game: Game, width: CGFloat, stacked: Bool) -> some View {
-        let (title, text, now) = words(game), lead = game == .flaggle
+        let (title, text, now) = words(game), lead = game == .flaggle || game == .orienteering
         let edge: CGFloat = width < 200 ? 14 : width < 360 && stacked ? 20 : lead && width > 440 ? 24 : 16
         let inside = width - 2 * edge, small = inside < 200
-        let patch: CGFloat = lead && !stacked ? (width > 440 ? 180 : 122) : small ? 92 : 108
+        let patch: CGFloat = lead && !stacked ? (width > 440 ? 156 : 112) : small ? 92 : 108
+        // "Orienteering" is the longer name of the two at the top, so the size of both is what lets it fit beside its patch.
+        let name: CGFloat = !lead ? min(32, inside * 0.155) : stacked ? 42 : min(width > 440 ? 48 : 42, (inside - 18 - patch * 0.894) / 5)
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 18))
         return Button { open(game) } label: {
             layout {
                 if stacked { picture(game, patch) }
                 VStack(alignment: .leading, spacing: 5) {
                     // The four smaller names are all set at one size, that of the longest one that fits.
-                    Text(title).font(.bodoni(lead ? (width > 440 ? 50 : 42) : min(32, inside * 0.155))).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(title).font(.bodoni(name)).lineLimit(1).minimumScaleFactor(0.6)
                     Text(text).fixedSize(horizontal: false, vertical: true)
                     if stacked { Spacer(minLength: 0) }
                     Text(now).foregroundStyle(Theme.haze).padding(.top, 3).fixedSize(horizontal: false, vertical: true)
@@ -138,7 +143,7 @@ struct GamesView: View {
     /// edge a page with the top prize once it is won, the latest stamps, and outlines of those to come.
     private func passport(width: CGFloat) -> some View {
         let got = progress.stamps, new = progress.freshStamps.count, room = min(width, 1120) - 40, large = textSize.isAccessibilitySize
-        let title = "Passport", text = "Earn stamps for fast times, clean rounds and flags you know by heart."
+        let title = "Passport", text = "Earn stamps for maps you finish, fast times and flags you know by heart."
         let now = "\(got.count) of \(Stamp.all.count) stamps" + (new > 0 ? ", \(new) new" : "")
         func when(_ s: Stamp) -> String { s.id == "prize" ? "9" : got[s.id]! }
         let latest = Stamp.all.filter { got[$0.id] != nil }.enumerated().sorted { (when($1.element), $0.offset) < (when($0.element), $1.offset) }.map(\.element)
@@ -213,6 +218,9 @@ struct GamesView: View {
         case .flaggle:
             let best = Difficulty.allCases.compactMap { d in progress.best(d).map { "\(d.name.lowercased()) \($0.total.clock)" } }
             return ("Flaggle", "Jumbled flags, a list of names and a ticking clock. Match them all.", best.isEmpty ? "Easy, medium or hard" : "Best: " + best.joined(separator: ", "))
+        case .orienteering:
+            let done = Region.all.count { progress.best($0) != nil }
+            return ("Orienteering", "Ten flags, one map. Plant each flag where it belongs.", done == 0 ? "\(Region.all.count) maps to explore" : "\(done) of \(Region.all.count) maps finished")
         case .generator:
             return ("New Nation", "Mash up real flags and invent your own country.", "Latest: \(Mixer.name(recipe))")
         case .cards:
@@ -234,7 +242,24 @@ struct GamesView: View {
     }
 
     /// From Tools/make_patches.swift.
-    private static let patches = Dictionary(uniqueKeysWithValues: [Game.flaggle, .learn, .cards, .pairs, .generator].map { g in
+    private static let patches = Dictionary(uniqueKeysWithValues: [Game.flaggle, .orienteering, .learn, .cards, .pairs, .generator].map { g in
         (g, Atlas.url("games/\(g.rawValue)", "png").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage())
     })
+}
+
+/// One view above another, all of them as high as the highest.
+private struct AsHighAsEachOther: Layout {
+    let gap: CGFloat
+
+    private func high(_ views: Subviews, _ width: CGFloat?) -> CGFloat { views.map { $0.sizeThatFits(.init(width: width, height: nil)).height }.max() ?? 0 }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let wide = subviews.map { $0.sizeThatFits(.init(width: proposal.width, height: nil)).width }.max() ?? 0
+        return CGSize(width: wide, height: high(subviews, proposal.width) * CGFloat(subviews.count) + gap * CGFloat(max(0, subviews.count - 1)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let h = high(subviews, proposal.width)
+        for (i, v) in subviews.enumerated() { v.place(at: CGPoint(x: bounds.minX, y: bounds.minY + CGFloat(i) * (h + gap)), proposal: .init(width: bounds.width, height: h)) }
+    }
 }

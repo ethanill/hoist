@@ -3,12 +3,12 @@
 import { atlas, country } from './atlas.js';
 import { cloth, describe } from './art.js';
 import { name as colourName } from './color.js';
-import { count, h, icon, iconButton, wait } from './dom.js';
+import { count, h, icon, iconButton, pips, wait } from './dom.js';
 import { go, leave } from './app.js';
-import { flagImage, hung } from './flags.js';
+import { flagImage } from './flags.js';
 import { anyFlag, clears, turn } from './passage.js';
-import { stampNews } from './passport.js';
 import { progress, total } from './progress.js';
+import { results } from './results.js';
 import { boardFrames, clock, levels, Round } from './round.js';
 import { Stage } from './stage.js';
 
@@ -42,7 +42,7 @@ export function gamePage(id) {
     let start = Math.max(performance.now(), clears), held = null, finished = false;
     news = [];
     const time = h('span.time', { role: 'timer', 'aria-label': 'Time' }, '0:00'), note = h('span.note', { role: 'status' });
-    const done = h('span.done-count'), left = h('b', { 'aria-live': 'polite' }), pips = h('span.pips', { 'aria-hidden': 'true' }, Array.from({ length: round.limit }, () => h('i')));
+    const done = h('span.done-count'), left = h('b', { 'aria-live': 'polite' }), dots = pips(round.limit);
     const wide = () => el.classList.contains('wide');
     const flags = h('div.lane.flags', { role: 'group', 'aria-label': 'Flags' }), names = h('div.lane.names', { role: 'group', 'aria-label': 'Names, A to Z' });
     const ticker = setInterval(() => { time.textContent = clock(Math.max(0, performance.now() - start) / 1000); }, 200);
@@ -53,7 +53,7 @@ export function gamePage(id) {
       done.replaceChildren(`${round.matched.size} of ${round.flags.length}`, h('span', null, ' matched'));
       left.textContent = `${chances ? count(chances, 'chance') : 'No chances'} left`;
       left.classList.toggle('near', chances <= 2);
-      [...pips.children].forEach((p, i) => p.classList.toggle('used', i >= chances));
+      dots.left(chances);
     }
     function hold(b) {
       held?.setAttribute('aria-pressed', 'false');
@@ -266,7 +266,7 @@ export function gamePage(id) {
     names.append(...round.names.map(c => piece(false, c)));
     const arrow = h('i', { style: `animation-delay: ${Math.round(Math.max(0, start - performance.now()) + 300)}ms` });
     const sides = h('div.sides', null, flags, h('span.cue', { 'aria-hidden': 'true' }, arrow), names);
-    el.replaceChildren(h('header.play', null, iconButton('close', 'Leave the game', out), h('span.clock', null, time, done), note, h('span.chances', null, left, pips)), sides);
+    el.replaceChildren(h('header.play', null, iconButton('close', 'Leave the game', out), h('span.clock', null, time, done), note, h('span.chances', null, left, dots)), sides);
     flags.addEventListener('scroll', cue, { passive: true });
     const sizes = new ResizeObserver(arrange);
     sizes.observe(sides);
@@ -274,25 +274,7 @@ export function gamePage(id) {
     score();
   }
 
-  /** The whole round as a marked sheet. `s` is missing when too many mistakes ended it. */
-  function result(round, s, best) {
-    const sheet = round.sheet, words = { right: 'Right first try', mixed: 'Mixed up', missed: 'Not reached' };
-    const mark = (kind, props) => h('span.mark', { 'data-mark': kind, ...props }, h('i', null, kind !== 'missed' && icon(kind === 'right' ? 'check' : 'cross')));
-    const key = [['right', 'first try'], ['mixed', 'mixed up'], ['missed', 'not reached']].map(([kind, text]) => [kind, sheet.filter(m => m.mark === kind).length, text]).filter(k => k[1]);
-    const how = s
-      ? [s.mistakes > 0 && 'Your time: ', h('b', null, clock(total(s))), s.mistakes ? `. That's ${clock(s.seconds)} on the clock, plus ${s.mistakes * 10} seconds for ${count(s.mistakes, 'mistake')}.` : ' without a single mistake. Flawless.', best && ` Your fastest ${level.name.toLowerCase()} round yet.`]
-      : `You matched ${round.matched.size} of ${round.flags.length} before your chances ran out. Go again?`;
-    el.replaceChildren(h('div.scroll', null, h('div.column.result', null,
-      h('h1', null, !s ? 'Out of chances' : best ? 'New best time!' : `All ${round.flags.length} matched!`), h('p', null, how),
-      key.length > 1 && h('p.key', null, key.map(([kind, n, text]) => h('span', null, mark(kind, { 'aria-hidden': 'true' }), `${n} ${text}`))),
-      news.length > 0 && stampNews(news),
-      h('div.onward', null, h('p', null, 'Pick any flag to learn more about it and improve your skills.'), h('a.soft', { href: '#/flags' }, icon('flag'), 'Browse all flags')),
-      h('div.marked', null, sheet.map(({ flag, said, mark: kind }) => h('a', { href: `#/flags/${flag}` },
-        h('span.corner', { style: { '--wide': String(Math.min(1, country(flag).aspect / 1.5)) } }, hung(flag), mark(kind, { role: 'img', 'aria-label': `${words[kind]}: ` })),
-        h('b', null, country(flag).spokenName),
-        said.length > 0 && h('span.said', null, 'You said', said.map(name => h('em', null, country(name).spokenName)))))))),
-    h('div.foot', null, h('button.soft', { onclick: out }, 'Done'), h('button.filled', { onclick: () => turn({ flag: anyFlag(), swap: play }) }, 'Play again')));
-  }
+  const result = (round, s, best) => el.replaceChildren(...results({ round, s, best, news, out, again: play, done: 'matched', said: 'You said', fastest: `Your fastest ${level.name.toLowerCase()} round yet.` }));
 
   let begun = false;
   return { el, news: ids => { news = ids; }, title: `Flaggle, ${level.name.toLowerCase()}`, leave: out, shown() { if (!begun) { begun = true; play(); } }, gone: () => stop() };

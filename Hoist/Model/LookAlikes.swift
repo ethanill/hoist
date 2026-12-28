@@ -53,4 +53,6 @@ struct LookAlike: Identifiable, Sendable {
     ]
 
     static func involving(_ code: String) -> [LookAlike] { all.filter { $0.a == code || $0.b == code } }
+    /// How to tell two flags apart, if they are a pair that people mix up.
+    static func tell(_ a: String, _ b: String) -> String? { involving(a).first { $0.a == b || $0.b == b }?.tell }
 }

@@ -7,8 +7,9 @@ const KEY = 'progress';
 // stamps: each stamp in the passport, with the day it was earned as 2026-12-26. Empty for one earned before days were kept.
 // fresh: stamps that have not been seen in the passport yet.
 // flawless: the levels that have been finished without a mistake, whether or not that was the best time.
+// routes: the best score on each map of Orienteering. cleanRoutes: the maps that have been finished without a mistake.
 // came: a fingerprint of the progress last brought from the old address, which may be handed over again and again.
-let saved = { painted: [], boxes: {}, best: {}, designs: [], stamps: null, fresh: [], flawless: [] };
+let saved = { painted: [], boxes: {}, best: {}, designs: [], stamps: null, fresh: [], flawless: [], routes: {}, cleanRoutes: [] };
 try { saved = { ...saved, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* no storage, or damaged */ }
 
 function keep() {
@@ -45,6 +46,20 @@ export const progress = {
     return isBest;
   },
 
+  // Orienteering, by the name of the map.
+  route: id => saved.routes[id] ?? null,
+  flawlessRoute: id => saved.cleanRoutes.includes(id),
+  /** True when this is a new best. */
+  recordRoute(score, id) {
+    const old = saved.routes[id], isBest = !old || total(score) < total(old);
+    if (score.mistakes === 0 && !this.flawlessRoute(id)) saved.cleanRoutes.push(id);
+    if (isBest) saved.routes[id] = score;
+    keep();
+    // The stamp of a map shows the best time, as that of a level does.
+    stampWhatIsDue({}, isBest && old ? [id] : []);
+    return isBest;
+  },
+
   get designs() { return saved.designs; },
   hasDesign: r => saved.designs.some(d => same(d, r)),
   toggleDesign(r) {
@@ -54,8 +69,10 @@ export const progress = {
   },
 
   // The passport
-  get done() { return { painted: saved.painted, known: this.known, designs: saved.designs.length, best: saved.best }; },
+  get done() { return { painted: saved.painted, known: this.known, designs: saved.designs.length, best: saved.best, routes: Object.keys(saved.routes), cleanRoutes: saved.cleanRoutes }; },
   get stamps() { return saved.stamps ?? {}; },
+  /** The time to go on a stamp, if it is one that shows a best time. */
+  stamped: id => saved.best[id] ?? saved.routes[id] ?? null,
   get fresh() { return saved.fresh; },
   sawPassport() { if (saved.fresh.length) { saved.fresh = []; keep(); } },
   /** Look-alikes told apart since the last miss. */

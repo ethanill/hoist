@@ -103,6 +103,8 @@ let feats: [Stamp.Done] = [.init(), .init(painted: ["fr"]), .init(painted: some(
     }
     + [.init(best: [.easy: Score(seconds: 59.9, mistakes: 0)]), .init(painted: some(12), known: 3, designs: 2, best: [.easy: Score(seconds: 36, mistakes: 3), .hard: Score(seconds: 200, mistakes: 0)], round: (.medium, Score(seconds: 80, mistakes: 9)), run: 4)]
 var day = DateComponents(); day.year = 2026; day.month = 12; day.hour = 12
+let maps = Region.all.map(\.id)
+let roads: [Stamp.Done] = [.init(routes: ["levant"]), .init(routes: ["levant", "pacific"], cleanRoutes: ["pacific"]), .init(routes: Set(maps.dropLast())), .init(routes: Set(maps), cleanRoutes: Set(maps))]
 write([
     "searches": asked.map { q -> [String: Any] in
         let r = FlagSearch.shared.find(q)
@@ -118,9 +120,9 @@ write([
         return ["code": code, "palette": s.palette(seed: 7).map(\.hex), "hits": hits, "own": s.regions.indices.map { s.region(at: s.anchor($0)) ?? -1 }]
     },
     "levels": Difficulty.allCases.map { ["name": $0.name, "count": $0.count, "limit": $0.limit, "note": $0.note, "pool": $0.pool, "groups": $0.groups(of: atlas.countries)] as [String: Any] },
-    "stamps": feats.map { d -> [String: Any] in
+    "stamps": (feats + roads).map { d -> [String: Any] in
         func score(_ s: Score) -> [String: Any] { ["seconds": s.seconds, "mistakes": s.mistakes] }
-        return ["painted": d.painted.sorted(), "known": d.known, "designs": d.designs, "run": d.run,
+        return ["painted": d.painted.sorted(), "known": d.known, "designs": d.designs, "run": d.run, "routes": d.routes.sorted(), "cleanRoutes": d.cleanRoutes.sorted(),
                 "best": Dictionary(uniqueKeysWithValues: d.best.map { ($0.key.stamp, score($0.value)) }),
                 "round": d.round.map { ["level": $0.level.stamp, "score": score($0.score)] as [String: Any] } ?? NSNull(),
                 "due": Stamp.due(d), "soFar": Stamp.all.map { Stamp.soFar($0.id, d) ?? NSNull() as Any }]
@@ -128,6 +130,17 @@ write([
     "aToZ": FlaggleRound.aToZ(atlas.countries),
     "figure": [(-0.3, 0.0), (0.34, 0.5), (1.5, 1.2), (2.72, 3.1), (4.05, 4.4), (4.95, 5.0), (5.2, 6.3), (9, 8.8)].map { x, t -> [String: Any] in
         ["x": x, "t": t, "raised": Figure.raised(x), "points": Figure.posed(x, t).map { $0.map { [$0.x, $0.y] } }]
+    },
+    // Every map at a few sizes, with some of the flags planted: where things go, and what is pointed at from points all over it.
+    "charts": Region.all.enumerated().map { i, g -> [String: Any] in
+        let map = Atlas.load("maps/\(g.id)", RegionMap.self), W = [320.0, 390, 860][i % 3], H = [300.0, 560, 680][i % 3], size = CGSize(width: W, height: H), fit = Chart.Fit(map.w, map.h, in: size)
+        let codes = Array(g.codes.prefix(10)), spots = Chart.placed(map, codes, fit), done = Set(codes.prefix(i % 4)), lands = map.lands.mapValues { Chart.outlines($0.d) }
+        func wide(_ t: String) -> Double { Double(t.count) * 7 * fit.u }
+        let names = codes.map { Chart.lines(atlas[$0].spokenName, most: 88 * fit.u, wide: wide) }
+        let pins = zip(spots, names).map { s, n in Chart.Pin(x: s.x, y: s.y, r: s.r, fw: 20 * fit.u * min(atlas[s.code].aspect, 1.55), fh: 20 * fit.u, w: n.map(wide).max()!, h: Double(n.count) * 15 * fit.u) }
+        return ["id": g.id, "W": W, "H": H, "codes": codes, "done": done.sorted(), "fit": [fit.k, fit.x, fit.y, fit.u], "rings": spots.map(\.r), "names": names,
+                "aims": (0..<240).map { n in Chart.aimed(spots, lands, done, fit, at: CGPoint(x: (Double(n % 16) + 0.5) / 16 * W, y: (Double(n / 16) + 0.5) / 15 * H)) ?? "" },
+                "ways": Chart.arranged(pins, in: size, u: fit.u).map { [$0.name.minX, $0.name.minY, $0.flag.minX, $0.flag.minY, $0.pole.height] }]
     },
     "days": (1...28).map { d -> String in day.day = d; return atlas.today(Calendar.current.date(from: day)!).code },
     "colours": Dictionary(uniqueKeysWithValues: Set(atlas.kit.values.flatMap(\.palette)).map { ($0.hex, $0.name) }),

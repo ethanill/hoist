@@ -5,13 +5,16 @@
   --signal: #ffc72b; /* signal flag Q: only for flags coloured from memory */
   /* The inks of the stamps, and the cover of the passport they are in. */
   --blue: #274b8a; --green: #1e6a49; --red: #a5342f; --violet: #5d3f88; --black: #2b313a; --gold: #a67a10; --leaf: #f1f5f8; --cover: #1b2c44; --gilt: #dbe3ec;
+  /* The maps of Orienteering: the sea and the strokes on it, land that is only there for company with its edge, a country in play, one that has its flag, and the one being pointed at. */
+  --sea: #e9eff5; --tide: #7d93aa; --land: #dbe2ea; --shore: #c3cdd8; --home: #8b9cae; --won: #b9c5d1; --aim: #52677d;
   --bodoni: "Bodoni 72", "Bodoni 72 Oldstyle", "Bodoni Moda", "Bodoni MT", Didot, "Playfair Display", Georgia, serif;
   --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px); --tabs: 0px; --tall: 210px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root { --paper: #0d1218; --cloud: #1b242d; --ink: #eef2f6; --haze: #9dabb8; --line: #34404b; --right: #6fd3a0; --wrong: #ff8a7e; --rim: rgb(255 255 255 / .5);
-    --blue: #92b2ea; --green: #7fc8a3; --red: #ee978d; --violet: #bfa3e4; --black: #c5ced8; --gold: #cfa548; --leaf: #1a232c; --cover: #32475f; }
+    --blue: #92b2ea; --green: #7fc8a3; --red: #ee978d; --violet: #bfa3e4; --black: #c5ced8; --gold: #cfa548; --leaf: #1a232c; --cover: #32475f;
+    --sea: #121b24; --tide: #6d879f; --land: #1d2832; --shore: #2d3a46; --home: #5b6f83; --won: #334353; --aim: #a9bdd0; }
 }
 * { box-sizing: border-box; margin: 0; }
 html { font: 17px/1.350 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; height: 100%; background: var(--paper); }
@@ -23,7 +26,7 @@ body { --row: min(3.650rem, 80px); --button: min(2.600rem, 52px); }
 body { --lift: max(12px, calc(var(--bottom) - 13px)); }
 body.tabbed { --tabs: calc(var(--row) + var(--lift) + 10px); }
 [hidden] { display: none !important; }
-h1, h2, .ask, .title, .country, .level b, .dim b { font-family: var(--bodoni); font-weight: 400; line-height: 1.08; text-wrap: balance; }
+h1, h2, .ask, .title, .country, .level b, .region b, .dim b { font-family: var(--bodoni); font-weight: 400; line-height: 1.08; text-wrap: balance; }
 h2 { font-size: min(1.650rem, 9vw); }
 button, input, select { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
 button { cursor: pointer; text-align: inherit; touch-action: manipulation; }
@@ -211,12 +214,20 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 /* The picture has room round it for its shadow, which the margins take back, so that the edge of the patch lines up with the title. */
 .entry .patch { --patch: 84px; flex: none; width: var(--patch); height: var(--patch); margin: calc(var(--patch) * -.042) calc(var(--patch) * -.053) calc(var(--patch) * -.064); }
 .fit { display: block; }
-/* Flaggle across the top, and the others in pairs. */
+/* Flaggle and Orienteering across the top, alike in every size, and the others in pairs. "Orienteering" is the longer name, so the size of both
+   titles is what lets it fit beside its patch. */
+.leads { display: grid; gap: inherit; grid-auto-rows: 1fr; }
+.lead { flex-flow: column-reverse; align-items: flex-start; justify-content: center; }
+.lead .what { flex: none; }
+@container (min-width: 16.500em) {
+  .lead { flex-flow: row; align-items: center; gap: 18px; }
+  .lead .what { flex: 1 1 0; }
+  .lead .what b { font-size: min(2.600rem, 14cqi - 10px); }
+  .lead .patch { --patch: min(122px, 32cqi); }
+}
 @container (min-width: 18.500em) {
   .panels { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .lead { grid-column: 1 / -1; flex-wrap: nowrap; gap: 18px; }
-  .lead .what b { font-size: 2.500rem; }
-  .lead .patch { --patch: 122px; }
+  .leads { grid-column: 1 / -1; }
   .entry:not(.lead) { flex-flow: column-reverse; align-items: stretch; justify-content: flex-end; gap: 12px; --side: 14px; padding: 14px var(--side); }
   .entry:not(.lead) .what { flex: 1 1 auto; font-size: .840rem; gap: 4px; }
   .entry:not(.lead) .what b { font-size: clamp(1rem, 5.900cqi, 2rem); }
@@ -225,24 +236,27 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 }
 @container (min-width: 30em) {
   .panels { gap: 18px; }
-  .panels > .entry { --side: 26px; padding: 22px var(--side); }
+  .panels .entry { --side: 26px; padding: 22px var(--side); }
   .lead .what { font-size: 1rem; }
   .lead .what > span { max-width: 24em; }
   .lead .what b { font-size: 3rem; }
-  .lead .patch { --patch: 160px; }
+  .lead .patch { --patch: 150px; }
   .entry:not(.lead) .what { font-size: .940rem; }
   .entry:not(.lead) .patch { --patch: 108px; }
 }
-/* With more room, Flaggle has True Colours beside it and the other three below. */
+/* With more room, those two are side by side and the other four are below. */
 @container (min-width: 43em) {
-  .panels { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .panels > .entry { grid-column: span 2; --side: 22px; padding: 20px var(--side); }
-  .panels > .lead { grid-column: span 4; padding-right: 36px; }
-  .lead .patch { --patch: 188px; }
-  .entry:not(.lead) .what b { font-size: 1.900rem; }
-  .entry:not(.lead) .patch { --patch: 116px; }
+  .panels { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .leads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panels .entry { --side: 18px; padding: 18px var(--side); }
+  .panels .lead { --side: 22px; }
+  .lead .what b { font-size: min(3rem, 6.900cqi - 14px); }
+  .lead .patch { --patch: min(170px, 17cqi); }
+  .entry:not(.lead) .what { font-size: .900rem; }
+  .entry:not(.lead) .what b { font-size: clamp(1.200rem, 2.900cqi, 1.900rem); }
+  .entry:not(.lead) .patch { --patch: 108px; }
 }
-@media (max-height: 820px) { .masthead { height: 104px; } @container (min-width: 43em) { .panels > .entry { --side: 20px; padding-block: 16px; } .lead .patch { --patch: 170px; } .entry:not(.lead) .patch { --patch: 100px; } } }
+@media (max-height: 820px) { .masthead { height: 104px; } @container (min-width: 43em) { .panels .entry { padding-block: 16px; } .lead .patch { --patch: min(156px, 17cqi); } .entry:not(.lead) .patch { --patch: 100px; } } }
 @media (max-height: 480px) and (min-width: 560px) {
   .masthead { height: 60px; }
   .masthead h1 { font-size: min(2.200rem, 48px); }
@@ -287,17 +301,24 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .cover > span:last-child { font: 400 calc(var(--c) * 34)/1 var(--bodoni); }
 .crest { width: calc(var(--c) * 170); }
 .crest svg { display: block; width: 100%; }
-.passport .scroll { display: flex; padding: 10px 12px; }
-.book { flex: none; margin: auto; }
-.spread { display: flex; }
+/* A page rises as it turns, and passes over what is above and below the book: --lift is the room for that. */
+.passport { --lift: 60px; }
+.passport .bar { position: relative; z-index: 2; }
+.passport .scroll { display: flex; position: relative; z-index: 1; margin-block: calc(-1 * var(--lift)); padding: calc(10px + var(--lift)) 12px; overflow: hidden; touch-action: pan-y; }
+.book { flex: none; margin: auto; position: relative; }
+.spread { display: flex; width: max-content; }
 .leaf { position: relative; background: var(--cover); padding: calc(var(--u) * 5); box-shadow: 0 3px 14px rgb(0 0 0 / .16); }
 .leaf:first-child { padding-right: 0; border-radius: calc(var(--u) * 12) 0 0 calc(var(--u) * 12); transform-origin: 100% 50%; }
 .leaf:last-child { padding-left: 0; border-radius: 0 calc(var(--u) * 12) calc(var(--u) * 12) 0; }
 .leaf .cover { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; transform-origin: 0 50%; border-radius: 0 calc(var(--u) * 12) calc(var(--u) * 12) 0; }
 .low .cover { --c: calc(var(--u) * .660); }
-.side { position: relative; width: calc(var(--u) * var(--w)); height: calc(var(--u) * var(--h)); background: var(--leaf); overflow: hidden; }
-.leaf:first-child .side { border-radius: calc(var(--u) * 8) 0 0 calc(var(--u) * 8); }
+/* The pages on one side of the fold lie on top of each other, and only those to be seen are shown. */
+.stack { position: relative; width: calc(var(--u) * var(--w)); height: calc(var(--u) * var(--h)); }
+.side { position: absolute; inset: 0; background: var(--leaf); overflow: hidden; transform-origin: 0 50%; }
+.leaf:first-child .side { border-radius: calc(var(--u) * 8) 0 0 calc(var(--u) * 8); transform-origin: 100% 50%; }
 .leaf:last-child .side { border-radius: 0 calc(var(--u) * 8) calc(var(--u) * 8) 0; }
+/* The loose edge of a page stands out from the one behind it. */
+.side.turning { z-index: 1; box-shadow: 0 0 calc(var(--u) * 16) rgb(0 0 0 / .3); }
 /* The pages dip towards the fold. */
 .side::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to left, rgb(0 0 0 / .17), rgb(0 0 0 / .04) 5%, transparent 13%); }
 .leaf:last-child .side::after { transform: scaleX(-1); }
@@ -310,17 +331,21 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .stamp.blue { color: var(--blue); } .stamp.green { color: var(--green); } .stamp.red { color: var(--red); } .stamp.violet { color: var(--violet); } .stamp.black { color: var(--black); } .stamp.gold { color: var(--gold); }
 .stamp.todo { color: var(--haze); opacity: .62; transition: opacity .160s; }
 [aria-pressed=true] > .stamp.todo { opacity: 1; }
-/* A phone shows one page at a time. The other is a swipe away, or a tap on the arrow at the fold. */
-.turn, .book > i { display: none; }
-.passport .one { padding: 10px 0; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
-.one::-webkit-scrollbar { display: none; }
-.one .book { position: relative; padding: 0 12px; }
-.one .book > i { display: block; position: absolute; top: 0; left: 0; width: 1px; height: 1px; scroll-snap-align: start; }
-.one .book > i:last-child { left: auto; right: 0; scroll-snap-align: end; }
-.one .turn { display: grid; place-items: center; position: absolute; z-index: 3; left: 50%; top: calc(var(--u) * 256); width: 44px; height: 44px; translate: -50% -50%; }
+/* An arrow on either side turns the page. */
+.turn { display: grid; place-items: center; position: absolute; z-index: 3; left: calc(100% + var(--out)); top: calc(var(--u) * 261); width: 44px; height: 44px; translate: -50% -50%; }
+.turn.back { left: calc(-1 * var(--out)); }
+.low .turn { top: 50%; }
+.turn[hidden] { display: none; }
 .turn::before { content: ""; grid-area: 1 / 1; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); }
 .turn::after { content: ""; grid-area: 1 / 1; width: 9px; height: 9px; margin-left: -4px; border: solid var(--paper); border-width: 2.500px 2.500px 0 0; rotate: 45deg; }
 .turn.back::after { margin: 0 0 0 4px; rotate: -135deg; }
+/* A phone shows one page at a time, and a swipe goes on to the next. What scrolls is empty: the book stays in view and turns by how far it has gone. */
+.passport .one { padding-inline: 0; align-items: center; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: auto; }
+.one::-webkit-scrollbar { display: none; }
+.one .book { position: sticky; z-index: 1; left: 0; width: 100%; margin: auto -100% auto 0; overflow: visible; }
+.one .turn.fold { left: calc(100% - var(--fold)); }
+.one .turn.back.fold { left: var(--fold); }
+.one > i { flex: none; width: 100%; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
 .slip { flex: none; min-height: 5.400rem; padding: 12px 24px 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; font-size: .880rem; }
 .slip b { font: 400 min(1.450rem, 40px)/1.100 var(--bodoni); }
 .slip p { color: var(--haze); max-width: 44rem; text-wrap: pretty; }
@@ -386,9 +411,9 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 @media (min-width: 640px) and (min-height: 480px), (orientation: landscape) { .choices { grid-template: 1fr / 1fr 1fr; } }
 
 /* Flaggle */
-.flaggle .column { display: flex; flex-direction: column; padding-top: 0; }
-.flaggle .header { width: calc(100% + 40px); height: 170px; margin: -14px -20px -2px; }
-.flaggle h1 { font-size: min(3.700rem, 18vw); margin-bottom: 8px; }
+:is(.flaggle, .orienteering) .column { display: flex; flex-direction: column; padding-top: 0; }
+:is(.flaggle, .orienteering) .header { width: calc(100% + 40px); height: 170px; margin: -14px -20px -2px; }
+:is(.flaggle, .orienteering) h1 { font-size: min(3.700rem, 18vw); margin-bottom: 8px; }
 .levels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 18px; }
 .level { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; background: var(--cloud); border-radius: 14px; padding: 12px 15px; font-size: .880rem; text-align: left; }
 /* The picture has room round it for its shadow, which the margins take back. */
@@ -401,7 +426,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .best { grid-area: best; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 359px) { .level { gap: 10px; } .patch { width: 80px; height: 80px; } .brief b { font-size: 1.650rem; } }
 /* So that all three are in view on most phones. */
-@media (max-width: 639px) { .flaggle .header { height: 124px; } }
+@media (max-width: 639px) { :is(.flaggle, .orienteering) .header { height: 124px; } }
 @media (min-width: 640px) {
   .levels { gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .level { flex-direction: column; align-items: flex-start; gap: 16px; padding: 20px 18px; }
@@ -484,26 +509,115 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 @keyframes shake { 20%, 60% { transform: translateX(7px); } 40%, 80% { transform: translateX(-7px); } }
 .game .scroll { padding-top: var(--top); }
 .result h1 { font-size: min(2.300rem, 11vw); margin-bottom: 8px; }
-.key { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 14px; font-size: .840rem; }
-.key > span { display: flex; align-items: center; gap: 5px; }
-.onward { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; }
+.kind { display: flex; align-items: center; gap: 8px; margin-top: 26px; font-size: 1.560rem; }
+.onward { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 24px; }
 .onward .soft { width: auto; flex: none; min-height: 44px; padding: 8px 16px; }
 @media (max-width: 599px) { .onward { flex-direction: column; align-items: stretch; gap: 12px; } }
-.marked { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(95px, 5.600rem), 1fr)); gap: 20px 14px; align-items: start; margin-top: 22px; }
-.marked b, .said { display: block; font-size: .840rem; line-height: 1.250; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
-.marked b { font-weight: 600; margin-top: 9px; text-decoration: underline; text-decoration-color: var(--haze); text-underline-offset: 3px; }
-.said { margin-top: 2px; }
-.said em { display: block; font-style: normal; font-weight: 600; color: var(--wrong); }
-.corner { display: block; position: relative; }
+.marked { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(95px, 5.600rem), 1fr)); gap: 20px 14px; align-items: start; margin-top: 14px; }
+.onward + section > .marked:only-child { margin-top: 22px; }
+.marked b { display: block; font-size: .840rem; line-height: 1.250; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+:is(.marked, .review) b { font-weight: 600; text-decoration: underline; text-decoration-color: var(--haze); text-underline-offset: 3px; }
+.marked b { margin-top: 7px; }
+/* The mistakes, one to a row on a phone: the flag, whose it is, what it was taken for and how to tell them apart. */
+.review { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.500rem), 1fr)); gap: 20px 24px; margin-top: 14px; }
+.review a { display: grid; grid-template-columns: 116px 1fr; gap: 14px; align-items: start; }
+.review .hung { aspect-ratio: auto; }
+.review .hung .flag { position: static; display: block; max-height: 78px; }
+.review b { display: block; font-size: 1.060rem; line-height: 1.250; }
+.said { display: grid; justify-items: start; gap: 3px; margin-top: 4px; font-size: .940rem; line-height: 1.250; }
+.said em { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 7px; font-style: normal; font-weight: 600; color: var(--wrong); }
+.said .flag { width: auto; height: auto; max-width: 26px; max-height: 17px; justify-self: center; }
+.apart { display: block; margin-top: 5px; font-size: .840rem; line-height: 1.350; color: var(--haze); }
 .mark { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--paper); flex: none; }
-.corner .mark { position: absolute; bottom: -7px; left: calc(100% * var(--wide) - 17px); }
-.key .mark { width: 19px; height: 19px; }
+.kind .mark { width: 22px; height: 22px; }
+.pin .mark { width: 15px; height: 15px; translate: -50% -50%; }
+.pin .mark i { width: 12px; height: 12px; }
+.pin .mark .icon { width: 9px; height: 9px; }
 .mark i { display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; color: var(--paper); }
 .mark .icon { width: 13px; height: 13px; }
 .mark svg { stroke-width: 3.400; }
 [data-mark=right] i { background: var(--right); }
 [data-mark=mixed] i { background: var(--wrong); }
 [data-mark=missed] i { border: 2px solid var(--haze); }
+
+/* Orienteering */
+.orienteering .column { max-width: 1000px; }
+.orienteering h1 { font-size: min(3.700rem, 15.500vw); }
+.orienteering p { max-width: 38em; }
+.surprise { margin-top: 18px; max-width: 420px; }
+.regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(150px, 8.500rem), 1fr)); gap: 20px 14px; margin-top: 24px; }
+.region { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 1px 8px; align-content: start; text-align: left; font-size: .840rem; }
+.region b { font-size: 1.250rem; line-height: 1.150; margin-top: 7px; grid-column: 1 / -1; }
+.region .best { grid-area: auto; margin: 0; color: var(--haze); }
+.little { grid-column: 1 / -1; position: relative; display: block; aspect-ratio: 260 / 180; border-radius: 12px; overflow: hidden; background: var(--sea); transition: transform .200s; }
+.little .land { display: block; width: 100%; height: 100%; }
+.little .land path, .little circle { fill: var(--home); stroke: var(--sea); stroke-width: 1.600px; }
+.little .land .rest { fill: var(--land); }
+/* The ribbon has the room of a whole patch round it. */
+.little img { position: absolute; left: 50%; bottom: -13px; width: 128px; translate: -50%; }
+/* The outline goes under, or it would cover the smallest islands. */
+.land path { fill: var(--home); fill-rule: evenodd; stroke: var(--paper); stroke-width: 2px; paint-order: stroke; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+
+.route .play { display: grid; grid-template-columns: minmax(4.400rem, 1fr) auto minmax(4.400rem, 1fr); gap: 4px; padding: calc(var(--top) + 6px) 16px 8px 6px; }
+.route .time { justify-self: end; }
+.where { text-align: center; }
+.where h1 { font-size: min(1.500rem, 30px); }
+.score { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 3px; font-size: min(.840rem, 17px); color: var(--haze); font-variant-numeric: tabular-nums; }
+.tally { white-space: nowrap; }
+@media (max-width: 359px) { .tally span { position: absolute; clip-path: inset(50%); } }
+.field { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ground { flex: 1; min-height: 0; position: relative; }
+.chart { position: absolute; inset: 0; overflow: hidden; background: var(--sea); font: min(.920rem, 19px)/1.020 var(--bodoni); --u: 1; }
+.chart.ready { cursor: crosshair; }
+.chart .sea, .chart .land { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sea { background: var(--tide); opacity: .3; -webkit-mask: url(data/maps/sea.webp) 0 0 / 512px; mask: url(data/maps/sea.webp) 0 0 / 512px; }
+.chart .rest path { fill: var(--land); stroke: var(--shore); stroke-width: .800px; }
+.chart .land .done { fill: var(--won); }
+.chart .land .over { fill: var(--aim); }
+/* A country that goes on past the edge of the map. */
+.ends rect { fill: none; stroke: var(--ink); stroke-width: 1.400px; stroke-dasharray: 5 4; }
+.ends .beyond { fill: var(--sea); stroke: none; opacity: .8; }
+.rings circle { fill: color-mix(in srgb, var(--paper) 55%, transparent); stroke: var(--ink); stroke-width: 1.300px; stroke-dasharray: 3 3; }
+.rings .over { stroke-dasharray: none; stroke-width: 2px; }
+.chart .rings .done { display: none; }
+/* A planted flag, from the foot of its pole. The script places its parts. */
+.pin { position: absolute; width: 0; height: 0; transform-origin: 0 0; animation: planted .380s cubic-bezier(.2, .9, .3, 1); }
+.pin > * { position: absolute; }
+.pin > i { background: var(--ink); border-radius: 1px; }
+.pin > i::after { content: ""; position: absolute; left: 50%; bottom: calc(var(--u) * -2px); width: calc(var(--u) * 8px); height: calc(var(--u) * 4px); translate: -50%; border-radius: 50%; background: var(--ink); opacity: .4; }
+.pin .flag { box-shadow: 0 0 1px var(--rim), 0 2px 4px rgb(0 0 0 / .22); }
+.pin b { font-weight: 400; font-size: calc(var(--u) * 1em); text-align: center; text-shadow: 0 0 2px var(--sea), 0 0 3px var(--sea), 0 0 4px var(--sea), 0 0 6px var(--sea); animation: named .300s .180s both; }
+.pin b span { display: block; white-space: nowrap; }
+@keyframes planted { from { transform: scale(2.500); } }
+@keyframes named { from { opacity: 0; } }
+/* What went wrong, over the map so that nothing has to move for it. */
+.told { position: absolute; top: 10px; left: 50%; translate: -50%; width: max-content; max-width: calc(100% - 24px); padding: 7px 14px; border-radius: 99px; background: var(--paper); color: var(--wrong); font-size: min(.880rem, 18px); font-weight: 600; text-align: center; text-wrap: balance; box-shadow: 0 1px 2px rgb(20 40 70 / .2), 0 6px 18px rgb(20 40 70 / .18); opacity: 0; transition: opacity .200s; pointer-events: none; }
+.told.shown { opacity: 1; }
+.lands { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tray { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 11px 10px; padding: 14px 14px calc(14px + var(--bottom)); background: var(--cloud); }
+.tray .spot { margin: 0; touch-action: none; border-radius: 5px; }
+.tray .spot:disabled { cursor: default; box-shadow: inset 0 0 0 1px var(--line); }
+.tray .spot:disabled .flag { visibility: hidden; }
+/* The flag in hand. The foot of its pole is what points. */
+.held { position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; }
+.held i { position: absolute; left: -1.500px; bottom: 0; width: 3px; height: 104px; border-radius: 2px; background: var(--ink); }
+.held .flag { position: absolute; left: 1.500px; bottom: 104px; translate: 0 100%; width: auto; height: auto; max-width: 92px; max-height: 60px; box-shadow: 0 0 1px var(--rim), 0 10px 18px rgb(0 0 0 / .3); }
+.finished { position: relative; width: 100%; aspect-ratio: var(--shape); max-height: min(560px, 72vh); margin-top: 26px; border-radius: 14px; overflow: hidden; }
+.finished .pin, .finished .pin b { animation: none; }
+/* With room to the side, the flags go there. */
+@media (min-width: 640px) and (orientation: landscape), (min-width: 900px) {
+  .field { flex-direction: row; }
+  .tray { width: min(30%, 340px); grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: min(2.200vh, 18px) 18px; padding: 18px 22px calc(18px + var(--bottom)); }
+  .tray .spot { aspect-ratio: auto; height: 100%; }
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  .route .play { padding: calc(var(--top) + 8px) 22px 10px 12px; }
+  .where h1 { font-size: 1.900rem; }
+  .route .time { font-size: 26px; }
+  .score { font-size: 1rem; gap: 14px; }
+  .score .pips { --pip: 10px; gap: 6px; }
+}
+@media (max-height: 480px) { .route .play { min-height: 0; padding-block: calc(var(--top) + 2px) 4px; } .where { display: flex; align-items: baseline; gap: 14px; } .tray { padding-block: 8px; } }
 
 /* New Nation */
 .showing { padding: 8px 28px 6px; flex: none; text-align: center; }
@@ -591,7 +705,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(max(118px, 5rem), 1fr)); gap: 22px 18px; }
   .name { font-size: .850rem; }
   .marked { grid-template-columns: repeat(auto-fill, minmax(max(130px, 7rem), 1fr)); gap: 26px 20px; }
-  .marked b, .said { font-size: .940rem; }
+  .marked b { font-size: .940rem; }
   .letter { grid-template-columns: 44px 1fr; margin-bottom: 34px; }
   .letter > h2 { font-size: min(2.700rem, 48px); }
   .scrub { right: 8px; }
@@ -617,6 +731,6 @@ dd { font-weight: 500; flex: 1 1 6rem; }
   .foot { padding-top: 6px; padding-bottom: calc(6px + var(--bottom)); }
   .filled, .soft { min-height: 44px; padding-block: 8px; }
 }
-@media (hover: hover) { :is(.entry, .booklet):hover .what b, .level:hover b { text-decoration: underline; text-decoration-thickness: 1.500px; text-underline-offset: 5px; } .colophon a:hover, .marked a:hover b { text-decoration-color: currentcolor; } .cell:hover .name, .alike:hover b { text-decoration: underline; text-underline-offset: 2px; } .part:not(:disabled):hover { background: color-mix(in srgb, var(--cloud) 60%, transparent); } }
+@media (hover: hover) { :is(.entry, .booklet):hover .what b, :is(.level, .region):hover b { text-decoration: underline; text-decoration-thickness: 1.500px; text-underline-offset: 5px; } .colophon a:hover, .marked a:hover b { text-decoration-color: currentcolor; } .cell:hover .name, .alike:hover b { text-decoration: underline; text-underline-offset: 2px; } .part:not(:disabled):hover { background: color-mix(in srgb, var(--cloud) 60%, transparent); } }
 @media (max-height: 480px) and (min-width: 560px) { .sides { max-width: 900px; grid-template-columns: min(34%, 268px) minmax(0, 1fr); } .cue { height: 64px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }

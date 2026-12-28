@@ -33,6 +33,9 @@ final class Progress {
         var fresh: [String]?
         /// The levels of Flaggle that have been finished without a mistake, whether or not that was the best time.
         var flawless: Set<Int>?
+        /// The best score on each map of Orienteering, and the maps that have been finished without a mistake.
+        var routes: [String: Score]?
+        var cleanRoutes: Set<String>?
     }
 
     private static let key = "progress"
@@ -84,6 +87,23 @@ final class Progress {
         return isBest
     }
 
+    // Orienteering
+    func best(_ r: Region) -> Score? { saved.routes?[r.id] }
+    func flawless(_ r: Region) -> Bool { saved.cleanRoutes?.contains(r.id) == true }
+    /// Returns true when this is a new best.
+    @discardableResult
+    func record(_ score: Score, _ r: Region) -> Bool {
+        let isBest = best(r).map { score.total < $0.total } ?? true
+        var s = saved
+        if score.mistakes == 0 { s.cleanRoutes = (s.cleanRoutes ?? []).union([r.id]) }
+        let again = isBest && best(r) != nil
+        if isBest { s.routes = (s.routes ?? [:]).merging([r.id: score]) { $1 } }
+        saved = s
+        // The stamp of a map shows the best time, as that of a level does.
+        stampWhatIsDue(again: again ? [r.id] : [])
+        return isBest
+    }
+
     // Generator
     var designs: [Recipe] { saved.designs }
     func save(_ r: Recipe) { if !saved.designs.contains(r) { saved.designs.insert(r, at: 0); stampWhatIsDue() } }
@@ -92,8 +112,10 @@ final class Progress {
     // The passport
     var done: Stamp.Done {
         Stamp.Done(painted: saved.painted, known: knownCount, designs: saved.designs.count,
-                   best: Dictionary(uniqueKeysWithValues: Difficulty.allCases.compactMap { d in best(d).map { (d, $0) } }))
+                   best: Dictionary(uniqueKeysWithValues: Difficulty.allCases.compactMap { d in best(d).map { (d, $0) } }), routes: Set((saved.routes ?? [:]).keys), cleanRoutes: saved.cleanRoutes ?? [])
     }
+    /// The time to go on a stamp, if it is one that shows a best time.
+    func best(_ s: Stamp) -> Score? { Difficulty.allCases.first { $0.stamp == s.id }.flatMap { best($0) } ?? saved.routes?[s.id] }
     /// The day each stamp was earned. See `Saved.stamps`.
     var stamps: [String: String] { saved.stamps ?? [:] }
     var freshStamps: [String] { saved.fresh ?? [] }

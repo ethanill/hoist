@@ -157,7 +157,7 @@ struct FlagArt: Decodable, Sendable {
 }
 
 extension CGPath {
-    /// Parses the converter's restricted syntax: absolute M, L, C and Z.
+    /// Parses the converter's restricted syntax: absolute M, L, C and Z. An L may have any number of points.
     static func flag(_ d: String) -> CGPath {
         let path = CGMutablePath()
         var n: [Double] = []
@@ -167,7 +167,7 @@ extension CGPath {
         func flush() {
             switch cmd {
             case UInt8(ascii: "M") where n.count >= 2: path.move(to: CGPoint(x: n[0], y: n[1]))
-            case UInt8(ascii: "L") where n.count >= 2: path.addLine(to: CGPoint(x: n[0], y: n[1]))
+            case UInt8(ascii: "L"): for i in stride(from: 1, to: n.count, by: 2) { path.addLine(to: CGPoint(x: n[i - 1], y: n[i])) }
             case UInt8(ascii: "C") where n.count >= 6:
                 path.addCurve(to: CGPoint(x: n[4], y: n[5]), control1: CGPoint(x: n[0], y: n[1]),
                               control2: CGPoint(x: n[2], y: n[3]))
