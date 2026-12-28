@@ -350,9 +350,12 @@ final class StampTests: XCTestCase {
         XCTAssertEqual([p.news, p.freshStamps], [["clean"], ["clean"]], "a round counts even when it is not the best")
         p.sawNews()
         p.record(Score(seconds: 59, mistakes: 1), .easy)
-        XCTAssertEqual([p.news, p.freshStamps], [[], ["clean", "easy"]])
+        XCTAssertEqual([p.news, p.freshStamps], [["easy"], ["clean", "easy"]], "a better time shows the stamp again")
+        p.sawNews()
+        p.record(Score(seconds: 59, mistakes: 1), .easy)
+        XCTAssertEqual(p.news, [], "as fast is not faster")
         p.record(Score(seconds: 59, mistakes: 0), .easy)
-        XCTAssertEqual(p.news, ["minute"])
+        XCTAssertEqual(p.news, ["easy", "minute"])
         XCTAssertEqual(Set(Progress(store: kept).stamps.keys), ["easy", "close", "clean", "minute"])
     }
 
@@ -367,7 +370,7 @@ final class StampTests: XCTestCase {
         let day = p.stamps["prize"]
         p.sawNews()
         p.record(Score(seconds: 100, mistakes: 1), .hard)
-        XCTAssertEqual([p.news, [p.stamps["prize"]!]], [[], [day!]], "it is won once")
+        XCTAssertEqual([p.news, [p.stamps["prize"]!]], [["hard"], [day!]], "it is won once, and only the time is stamped again")
         // Someone who finished Hard before there was a top prize has it waiting for them.
         let kept = store(#"{"painted":[],"boxes":{},"best":{"3":{"seconds":300,"mistakes":2}},"designs":[],"stamps":{"hard":"2026-12-20"},"fresh":["hard"]}"#)
         for _ in 0..<2 {
@@ -652,7 +655,7 @@ final class GlobeTests: XCTestCase {
         XCTAssertEqual(places.filter { $0.far == nil }.count, 49)
         XCTAssertNotNil(places.first { $0.code == "ki" }?.far, "the opening ends with the flag it began with")
         for p in places {
-            for v in [p.near, p.far ?? p.near] { XCTAssertEqual(simd_length(SIMD3(v)), 1, accuracy: 1e-3, p.code) }
+            for v in [p.home, p.near, p.far ?? p.near] { XCTAssertEqual(simd_length(SIMD3(v)), 1, accuracy: 1e-3, p.code) }
             XCTAssertEqual([p.inks.count, p.night.count], [4, 4], p.code)
         }
     }
@@ -679,9 +682,12 @@ final class GlobeTests: XCTestCase {
         }
     }
 
+    /// Loaded once, as it takes far longer than drawing with it.
+    private var art: World.Art?
     /// Draws the whole world without a screen, then touches it.
     private func draw(_ w: World, _ held: World.Held, _ size: CGSize) throws {
-        let art = try XCTUnwrap(w.art(dark: false)), c = try XCTUnwrap(World.canvas(w.painter.device, Int(size.width * 2), Int(size.height * 2))), b = try XCTUnwrap(w.painter.queue.makeCommandBuffer())
+        if art == nil { art = w.art(dark: false) }
+        let art = try XCTUnwrap(art), c = try XCTUnwrap(World.canvas(w.painter.device, Int(size.width * 2), Int(size.height * 2))), b = try XCTUnwrap(w.painter.queue.makeCommandBuffer())
         w.draw(w.held(held, time: 1, size: size, scale: 2, dark: false, dock: .zero), art, paint: nil, in: World.pass(c), b)
         b.commit()
         b.waitUntilCompleted()
@@ -690,9 +696,10 @@ final class GlobeTests: XCTestCase {
 
     func testTouchingAFlagFindsItsCountry() async throws {
         let w = try await world(), size = CGSize(width: 393, height: 852)
-        for code in ["br", "jp", "ke", "fr", "nz", "ca", "sm", "ki"] {
-            let i = try XCTUnwrap(GlobePlace.all.firstIndex { $0.code == code }), at = w.men[i].near
-            var h = World.Held(latitude: at.latitude, longitude: at.longitude, zoom: 1)
+        // As close as you can be, every one of them can be picked, however small its country.
+        for (i, place) in GlobePlace.all.enumerated() {
+            let code = place.code, at = w.men[i].home
+            var h = World.Held(latitude: at.latitude, longitude: at.longitude, zoom: World.Held.closest)
             h.keep()
             try draw(w, h, size)
             let hit = try XCTUnwrap(w.hits.first { $0.man == i }, code), a = w.place(hit.hoist, in: size), b = w.place(hit.fly, in: size)
@@ -701,6 +708,45 @@ final class GlobeTests: XCTestCase {
         try draw(w, World.Held(), size)
         XCTAssertTrue(w.hits.allSatisfy { !w.men[$0.man].shy }, "the ones that have stepped aside cannot be touched")
         XCTAssertNil(w.find(CGPoint(x: 5, y: 840), in: size, slack: 24))
+    }
+
+    /// What a picture of the map says about a place, from 0 to 255. Half way is on the line.
+    private func chart(_ name: String) throws -> (Double, Double) -> Int {
+        let url = try XCTUnwrap(Atlas.url("globe/" + name, "webp")), source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil)), image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let w = image.width, h = image.height
+        var grey = [UInt8](repeating: 0, count: w * h)
+        try XCTUnwrap(CGContext(data: &grey, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)).draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return { latitude, longitude in Int(grey[Int((90 - latitude) / 180 * Double(h)) * w + Int((longitude + 180) / 360 * Double(w))]) }
+    }
+
+    func testTheMapHasItsCoastsAndBordersInTheRightPlaces() throws {
+        let land = try chart("land"), one = try chart("border-a"), two = try chart("border-b")
+        for (name, lat, lon) in [("Kansas", 38.5, -98), ("Paris", 48.8, 2.3), ("Alice Springs", -23.7, 133.9), ("the Congo", -2, 23), ("Tibet", 32, 88), ("the South Pole", -88, 0)] as [(String, Double, Double)] { XCTAssertGreaterThan(land(lat, lon), 160, name) }
+        for (name, lat, lon) in [("the Atlantic", 30, -45), ("Hudson Bay", 60, -85), ("the North Sea", 56, 3), ("the Tasman Sea", -38, 160), ("the Bay of Bengal", 14, 88)] as [(String, Double, Double)] { XCTAssertLessThan(land(lat, lon), 96, name) }
+        // Which side of its borders a place is on. No two neighbours are the same.
+        func side(_ lat: Double, _ lon: Double) -> [Bool] { [one(lat, lon) > 127, two(lat, lon) > 127] }
+        for (name, a, b) in [("Canada and the USA", (49.3, -105), (48.7, -105)), ("France and Spain", (43.2, 0.0), (42.2, 0.0)), ("Egypt and Libya", (27, 25.4), (27, 24.6)), ("India and Pakistan", (27, 71.5), (28.5, 70)),
+                             ("Morocco and Western Sahara", (28.0, -11), (27.3, -11)), ("Ukraine and Russia", (50.0, 34), (51.6, 35))] as [(String, (Double, Double), (Double, Double))] {
+            XCTAssertNotEqual(side(a.0, a.1), side(b.0, b.1), name)
+        }
+        XCTAssertEqual(side(45.2, 34.2), side(49.3, 31.6), "Crimea is drawn with Ukraine")
+        // Everyone whose country is large enough stands on it, well away from its borders.
+        for p in GlobePlace.all where ["ca", "us", "br", "ar", "au", "ru", "cn", "in", "kz", "dz", "ly", "eg", "sd", "za", "mn", "sa"].contains(p.code) {
+            let at = SIMD3(p.home), (y, x) = (at.latitude, at.longitude)
+            XCTAssertGreaterThan(land(y, x), 200, p.code)
+            for c in [one, two] { XCTAssertGreaterThan(abs(c(y, x) - 128), 100, p.code) }
+        }
+    }
+
+    func testFiguresKeepTheirSizeWhileTheirCountriesGrow() async throws {
+        let w = try await world(), size = CGSize(width: 393, height: 852), i = try XCTUnwrap(GlobePlace.all.firstIndex { $0.code == "au" }), at = w.men[i].home
+        func tall(_ zoom: Double) throws -> CGFloat {
+            try draw(w, World.Held(latitude: at.latitude, longitude: at.longitude, zoom: zoom), size)
+            let h = try XCTUnwrap(w.hits.first { $0.man == i })
+            return w.place(h.foot, in: size).y - w.place(h.hoist, in: size).y
+        }
+        XCTAssertEqual(try tall(World.Held.closest) / tall(1), 1, accuracy: 0.15)
+        XCTAssertLessThan(World.degrees(World.Held.closest, size), World.degrees(1, size) * 0.4)
     }
 
     func testTheWholeGlobeIsClearOfTheTabBarOnAnIPad() async throws {
@@ -718,7 +764,12 @@ final class GlobeTests: XCTestCase {
     func testTheGlobeStaysWhereThereAreFlags() {
         var h = World.Held(latitude: 500, longitude: 725, zoom: 9)
         h.keep()
-        XCTAssertEqual([h.zoom, h.latitude, h.longitude], [1, World.Held.north(1), 5])
+        XCTAssertEqual([h.zoom, h.latitude, h.longitude], [World.Held.closest(66, 5), 66, 5])
+        // You can get closest where countries are small. In a large one there would be nothing else to see.
+        func near(_ code: String) throws -> Double { let p = try XCTUnwrap(GlobePlace.all.first { $0.code == code }), at = SIMD3(p.home); return World.Held.closest(at.latitude, at.longitude) }
+        for code in ["si", "me", "lu", "sm", "ag", "gm"] { XCTAssertEqual(try near(code), World.Held.closest, accuracy: 1e-9, code) }
+        for code in ["ca", "ru", "au", "br"] { XCTAssertTrue((1..<1.15).contains(try near(code)), code) }
+        XCTAssertEqual(World.Held.closest(35, -40), 1, "nor is there anything to see in the middle of the Atlantic")
         let hand = GlobeHand()
         hand.touch(true)
         hand.drag(-100, 0)
@@ -750,7 +801,7 @@ final class GlobeTests: XCTestCase {
         let hand = GlobeHand(), man = try XCTUnwrap(GlobePlace.all.firstIndex { $0.code == "br" })
         hand.choose(man, still: true)
         hand.step(1.0 / 60, still: true)
-        XCTAssertEqual(hand.held.longitude, SIMD3(GlobePlace.all[man].near).longitude + 1, accuracy: 0.01)
+        XCTAssertEqual(hand.held.longitude, SIMD3(GlobePlace.all[man].home).longitude, accuracy: 0.01, "the flag comes to the middle")
         XCTAssertEqual([hand.held.focus, hand.held.zoom], [1, 0.66])
         hand.choose(nil, still: true)
         hand.step(1.0 / 60, still: true)

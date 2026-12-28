@@ -39,14 +39,26 @@ const reach = (across, H) => 1.32 / Math.sin(Math.atan(Math.tan(VIEW / 2) * acro
 const nearest = (W, H) => W < H ? 2.2 : 2.05;
 function distance(zoom, W, H) {
   const span = Math.min(W * 0.98, H * 0.84), far = reach(span, H);
-  return { d: far * (nearest(W, H) / far) ** zoom, span };
+  return { d: 1 + (far * (nearest(W, H) / far) ** Math.min(zoom, 1) - 1) * small(zoom), span };
+}
+/** 1 is as close as the figures grow. Past that they keep their size on the page while the countries go on growing. */
+export const CLOSEST = 1.4;
+/** Past a zoom of 1, how much nearer the ground you are than there, and so how much smaller the figures have to be on the ball. */
+export const small = zoom => zoom > 1 ? NEAREST ** ((zoom - 1) / (CLOSEST - 1)) : 1;
+const NEAREST = 0.3;
+/** How close you can be here: near enough to tell small countries apart, but never so near that only one flag is in reach and the rest is bare. */
+export function closest(places, lat, lon) {
+  const here = point(lat, lon);
+  let first = Infinity, second = Infinity;
+  for (const { home } of places) { const d = long(less(home, here)); if (d < first) [first, second] = [d, first]; else if (d < second) second = d; }
+  return 1 + (CLOSEST - 1) * Math.log(clamp(second / 0.3, NEAREST, 1)) / Math.log(NEAREST);
 }
 /** How far the world turns, in degrees, to follow a finger that moves one pixel of the page. */
 export const degrees = (zoom, W, H) => (distance(zoom, W, H).d - 1) * 2 * Math.tan(VIEW / 2) / H * 180 / Math.PI;
 /** How far a pinch to k times the size zooms. */
 export const pinch = (k, W, H) => Math.log(k) / Math.log(distance(0, W, H).d / 2.2) * 1.15;
 // There are no flags at the poles.
-export const south = zoom => -30 - 14 * zoom, north = zoom => 42 + 24 * zoom;
+export const south = zoom => -30 - 14 * Math.min(zoom, 1), north = zoom => 42 + 24 * Math.min(zoom, 1);
 
 // The paint
 
@@ -74,11 +86,11 @@ const programs = {
   ground: [common + `
 out vec2 at;
 void main() { at = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0); gl_Position = vec4(at, 0.0, 1.0); }`, common + `
-uniform sampler2D uChart;
+uniform sampler2D uChart, uOne, uTwo; // the coast, and the borders between them
 uniform vec3 uEye, uRight, uOver, uAhead, uPaper, uInk, uPale, uDeep, uSea;
 uniform vec4 uLens;   // how wide and how tall the view is at distance 1, how far it is shifted up, how small it is drawn
 uniform vec2 uDock;   // where the middle of the view is drawn
-uniform float uWash, uGrow, uThick, uPixel;
+uniform float uWash, uGrow, uThick, uPixel, uRatio, uBorders;
 in vec2 at; out vec4 paint;
 void main() {
   vec2 q = (at - uDock) / uLens.w;
@@ -91,21 +103,29 @@ void main() {
   vec3 n = off < 1.0 ? p - w * sqrt(1.0 - off * off) : p / off;
   float px = length(uEye - n) * uPixel, across = at.x * 0.5 + 0.5;
 
-  // Land is a pale wash that pools at its edges, dragged on with a dry brush. The sea is mostly left as paper.
-  float lat = asin(clamp(n.y, -1.0, 1.0)), lon = atan(n.x, n.z);
+  // Land is an even wash that pools along its coasts, with an inked shore. The sea is paper, with a few dry strokes on it.
+  float lat = asin(clamp(n.y, -1.0, 1.0)), lon = atan(n.x, n.z), high = length(uEye) - 1.0;
   vec2 g = vec2(lon * cos(lat * 0.6), lat);
-  float c1 = cloud(g * 5.0 + 3.0), c2 = cloud(g * 17.0), drag = noise(vec2(g.x * 7.0 + c1 * 2.0, g.y * 95.0 + c2 * 3.0));
-  float soft = clamp(px * 9.0, 0.02, 0.10);
-  vec3 m3 = normalize(n + (vec3(c1, c2, c1) - 0.5) * 0.07);
-  float h = textureLod(uChart, vec2(atan(m3.x, m3.z) / TAU + 0.5, 0.5 - asin(clamp(m3.y, -1.0, 1.0)) / 3.14159265), 0.0).r + (c2 - 0.5) * 0.26;
-  float m = smoothstep(0.46 - soft, 0.46 + soft, h), rim = m * (1.0 - smoothstep(0.50, 0.62, h));
+  float c1 = cloud(g * 5.0 + 3.0), c2 = cloud(g * 17.0), c3 = cloud(g * 60.0 + 11.0);
+  // From far off the coast is as loose as the brush. Close to, it is where it should be.
+  float loose = 0.030 * smoothstep(1.0, 8.0, high) + 0.0008;
+  vec3 m3 = normalize(n + (vec3(c2, c3, c1) - 0.5) * loose);
+  vec2 spot = vec2(atan(m3.x, m3.z) / TAU + 0.5, 0.5 - asin(clamp(m3.y, -1.0, 1.0)) / 3.14159265);
+  float shore = (textureLod(uChart, spot, 0.0).r * 255.0 - 128.0) / 127.0 * 0.020944, soft = px * (0.7 + 1.6 * c3);
+  float m = smoothstep(-soft, soft, shore), thin = px * uRatio;
   float hairs = smoothstep(0.30, 0.52, noise(vec2(g.x * 9.0 + c1 * 3.0, g.y * 260.0 + c2 * 6.0)));
   float side = smoothstep(-0.25, 0.95, dot(n, normalize(uRight * 0.62 - uOver * 0.72 + normalize(uEye) * 0.12)));
-  float wash = m * (0.10 + 0.36 * smoothstep(0.42, 0.56, c1)) * mix(0.25, 1.0, smoothstep(0.38, 0.50, drag)) * mix(0.55, 1.0, hairs) + rim * 0.26;
-  float wave = noise(vec2(g.x * 2.6 + c1, g.y * 60.0 + c1 * 4.0)), edge = 0.74 - 0.30 * side;
-  float sea = (1.0 - m) * smoothstep(edge - soft * 0.6, edge + soft * 0.6, wave) * mix(0.15, 1.0, hairs) * (0.10 + 0.30 * side);
-  vec3 c = mix(uPaper, mix(uPale, uDeep, side), sat(wash * uWash));
+  float pool = exp(-max(shore, 0.0) / (0.0035 + thin * 5.0)), wash = m * (0.27 + 0.10 * (c1 - 0.5) + 0.07 * (c3 - 0.5) + 0.05 * side + 0.13 * pool);
+  float wave = noise(vec2(g.x * 2.6 + c1, g.y * 60.0 + c1 * 4.0)), edge = 0.80 - 0.30 * side;
+  float sea = (1.0 - m) * smoothstep(edge - 0.05, edge + 0.05, wave) * mix(0.15, 1.0, hairs) * (0.06 + 0.22 * side) * smoothstep(0.0, 0.02, -shore);
+  vec3 c = mix(uPaper, mix(uPale, uDeep, 0.35 + 0.4 * side), sat(wash * uWash));
   c = mix(c, uSea, sea * uWash);
+  float line = 1.0 - smoothstep(0.35, 1.1, abs(shore) / thin);
+  c = mix(c, uDeep, line * uWash * (0.30 + 0.35 * c3) * smoothstep(9.0, 3.0, high));
+  // Borders come up as you get close, in a line too faint to be taken for a coast.
+  vec2 sides = abs(vec2(textureLod(uOne, spot, 0.0).r, textureLod(uTwo, spot, 0.0).r) * 255.0 - 128.0) / 127.0 * 0.0061087;
+  float brink = min(sides.x, sides.y), near = smoothstep(4.6, 2.0, high) * uBorders;
+  c = mix(c, uDeep, (1.0 - smoothstep(0.30, 0.95, brink / thin)) * m * near * uWash * (0.34 + 0.22 * c3));
 
   // The rule: one loaded stroke along the edge of the world. Its grain keeps its size on the page however far off you are.
   float along = atan(dot(n, uRight), dot(n, uOver)), size = log2(max(px * 260.0, 1e-6)), s0 = exp2(floor(size)), k = size - floor(size);
@@ -212,8 +232,10 @@ export class World {
     if (!gl) throw Error('no WebGL 2');
     this.places = places;
     this.hero = places.findIndex(p => p.code === 'ki');
-    const home = places[this.hero].near;
-    this.men = places.map((p, i) => ({ i, code: p.code, near: p.near, far: p.far ?? p.near, shy: !p.far, beat: (i * 2.399) % TAU, distance: Math.acos(clamp(dot(p.near, home), -1, 1)) }));
+    const from = places[this.hero].near;
+    // `room` is how large it can be, standing in its own country, without covering the neighbours.
+    this.men = places.map((p, i) => ({ i, code: p.code, home: p.home, near: p.near, far: p.far ?? p.near, shy: !p.far, beat: (i * 2.399) % TAU, distance: Math.acos(clamp(dot(p.near, from), -1, 1)),
+      room: places.reduce((m, o) => o === p ? m : Math.min(m, long(less(o.home, p.home))), 1) * 5.2 }));
     this.hits = [];
     this.programs = {};
     for (const [name, sources] of Object.entries(programs)) {
@@ -271,8 +293,9 @@ export class World {
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, colour);
     if (colour) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, image);
-    if (name !== 'land') gl.generateMipmap(gl.TEXTURE_2D);
-    this.filter(name !== 'land', name === 'land');
+    const map = name === 'land' || name.startsWith('border');
+    if (!map) gl.generateMipmap(gl.TEXTURE_2D);
+    this.filter(!map, map);
     return this.art[name] = t;
   }
   inks(dark) {
@@ -319,7 +342,7 @@ export class World {
     if (long(eye) < 1.03) eye = times(unit(eye), 1.03);
     const leave = smooth(LEAVES, LEAVES + 0.85, t), half = page.word * 0.535, y = page.base.y + page.word * 0.06;
     this.draw({ time: wind, W, H, dark, eye, at, up: unit(mix(n, [0, 1, 0], turn)), lift: (1 - 2 * (page.y + page.across / 2) / H) * smooth(0.35, 1, s2),
-      leave, dock, span: page.across / W, star: hero, live: 1 - smooth(1.0, 1.9, d), big: 1, lean: smooth(0.25, 0.95, s2), upright: 0, stature: 1 + 0.46 * smooth(0.2, 1, s2),
+      leave, dock, span: page.across / W, star: hero, live: 1 - smooth(1.0, 1.9, d), big: 1, home: 0, sink: 0, focus: 0, lean: smooth(0.25, 0.95, s2), upright: 0, stature: 1 + 0.46 * smooth(0.2, 1, s2),
       loose: smooth(0.45, 0.95, s2) * (1 - 0.85 * leave), sparse: smooth(0.30, 0.78, s2), wash: smooth(0.12, 0.55, s2), grow: smooth(0, 0.55, t), thick: 1 - 0.12 * smooth(0.3, 1, s2), rope: smooth(0.85, 1.1, t),
       act: m => {
         const one = m.i === hero, x = (t - FIRST - (one ? 0 : Math.min(m.distance * 0.07, 0.16))) / BEAT, up = raised(x), drawn = one ? 1 : smooth(0, 1, (t - 1.7 - m.distance * 0.42) / 0.45);
@@ -333,8 +356,9 @@ export class World {
       `since` for how long its figure has been hauling, `focus` how far the others have faded, and `leave` how far it has gone back to the corner of the index. */
   held({ lat, lon, zoom, star = null, since = 9, focus = 0, leave = 0 }, { time, W, H, dock, dark }) {
     const { d, span } = distance(zoom, W, H), near = smooth(0.15, 0.8, zoom);
-    this.draw({ time, W, H, dark, eye: times(point(lat, lon), d), at: [0, 0, 0], up: [0, 1, 0], lift: 0.05 * (1 - zoom), leave, dock, span: span / W, star, live: star === null ? 0 : 1, big: 1 + 0.72 * focus,
-      lean: 1, stature: 1.46 - 0.86 * smooth(0, 0.9, zoom), upright: (0.58 + 0.20 * smooth(0, 0.4, zoom)) * (1 - leave), loose: (1 - near) * (0.35 - 0.20 * leave), sparse: 1 - smooth(0.42, 0.80, zoom),
+    this.draw({ time, W, H, dark, eye: times(point(lat, lon), d), at: [0, 0, 0], up: [0, 1, 0], lift: 0.05 * Math.max(1 - zoom, 0), leave, dock, span: span / W, star, live: star === null ? 0 : 1, big: 1 + 0.72 * focus,
+      home: smooth(0.62, 0.92, zoom), sink: smooth(0.35, 0.75, zoom) * (1 - leave), focus,
+      lean: 1, stature: (1.46 - 0.86 * smooth(0, 0.9, zoom)) * small(zoom) * (1 - 0.2 * smooth(0.7, 1, zoom)), upright: (0.58 + 0.20 * smooth(0, 0.4, zoom)) * (1 - leave), loose: (1 - near) * (0.35 - 0.20 * leave), sparse: 1 - smooth(0.42, 0.80, zoom),
       wash: 1, grow: 1, thick: 0.88, rope: 1, ink: () => 1,
       act: m => {
         if (m.i !== star) return { x: 9, up: 1, drawn: 1, pole: 1, wet: 1, strength: 1 - 0.62 * focus };
@@ -383,15 +407,16 @@ export class World {
     for (const m of this.men) {
       const one = m.i === star, shown = m.shy && !one ? 1 - v.sparse : 1;
       if (shown <= 0.01) continue;
-      const p = unit(mix(m.near, m.far, v.sparse)), gap = less(eye, p), away = long(gap), to = times(gap, 1 / away), beyond = dot(p, eye) < 1, facing = dot(p, E);
+      // The one that was picked goes all the way home, as the others have faded to let it.
+      const p = unit(mix(mix(m.near, m.home, Math.max(v.home, one ? v.focus : 0)), m.far, v.sparse * (one ? 1 - v.focus : 1))), gap = less(eye, p), away = long(gap), to = times(gap, 1 / away), beyond = dot(p, eye) < 1, facing = dot(p, E);
       if (!(one && live > 0) && d > 0.5 && facing < (d > 1.5 ? -0.10 : 0.2)) continue;
       const a = v.act(m);
       if (a.drawn <= 0) continue;
-      const face = dot(p, to), size = one ? v.stature * v.big : v.stature, here = one && paint ? live : 0;
+      const face = dot(p, to), size = one ? v.stature * v.big : v.stature + (Math.min(m.room, v.stature) - v.stature) * v.home, here = one && paint ? live : 0;
       const pin = unit(step(p, to, 0.06 - face * 0.82, over, 0.62 * Math.max(face, 0) ** 2));
       let up = mix(p, pin, v.lean);
       if (v.upright > 0) up = mix(unit(up), unit(mad(over, p, 0.25)), v.upright);
-      const U = unit(up), F = unit(cross(U, to)), P = 0.19 * size, base = times(p, 0.9985), h = 0.098 * size, fly = 0.074 * size, w = 0.0052 * size;
+      const U = unit(up), F = unit(cross(U, to)), P = 0.19 * size, h = 0.098 * size, base = mad(times(p, 0.9985), U, -h * v.sink), fly = 0.074 * size, w = 0.0052 * size;
       const strong = (one ? 1 : smooth(0.12, 0.30, away)) * (beyond && d > 1 ? 0.30 + 0.55 * smooth(-0.12, 0.22, facing) : 1) * a.strength * shown, sheets = [];
       const put = (kind, o, x, y, wind, cell, drawn, strength) => sheets.push([...o, kind, ...x, m.beat, ...y, wind, ...cell, drawn, strength, m.i, 0]);
       put(3, step(base, U, P, F, -w / 2), times(F, w), times(U, -P), 0, all, a.pole, strong);
@@ -412,7 +437,7 @@ export class World {
       if (here > 0) put(1, o, x, y, 0, all, a.wet, strong * here);
       if (here < 1) put(0, o, x, y, 0.045, [m.i % ACROSS / ACROSS, Math.floor(m.i / ACROSS) / DOWN, 1 / ACROSS, 1 / DOWN], a.wet, strong * (1 - here));
       rows.push({ away: away - (one ? 0.6 * here : 0), beyond: beyond && !one, star: one && here > 0, sheets });
-      if (!beyond && shown > 0.4) this.hits.push({ man: m.i, foot: mad(base, F, -0.2 * h), hoist: mad(base, U, top), fly: step(base, F, FLAG.w * u, U, top - fly), body: step(base, F, -0.35 * h, U, 0.5 * h), facing });
+      if (!beyond && shown > 0.4) this.hits.push({ man: m.i, foot: mad(base, F, -0.2 * h), hoist: mad(base, U, top), fly: step(base, F, FLAG.w * u, U, top - fly), body: step(base, F, -0.35 * h, U, 0.5 * h), facing, fits: size / v.stature });
     }
     rows.sort((a, b) => b.away - a.away);
 
@@ -430,7 +455,7 @@ export class World {
     };
     // Those over the horizon are half hidden by the paper of the world.
     paintSheets(rows.filter(r => r.beyond).flatMap(r => r.sheets));
-    this.use('ground', { uChart: this.art.land, uEye: eye, uRight: right, uOver: over, uAhead: ahead, uPaper: paper, uInk: ink, uPale: pale, uDeep: deep, uSea: sea, uLens: [aspect / k, 1 / k, lift, scale], uDock: [cx, cy],
+    this.use('ground', { uChart: this.art.land, uOne: this.art['border-a'] ?? this.art.land, uTwo: this.art['border-b'] ?? this.art.land, uBorders: this.art['border-a'] && this.art['border-b'] ? 1 : 0, uRatio: scale_, uEye: eye, uRight: right, uOver: over, uAhead: ahead, uPaper: paper, uInk: ink, uPale: pale, uDeep: deep, uSea: sea, uLens: [aspect / k, 1 / k, lift, scale], uDock: [cx, cy],
       uWash: v.wash, uGrow: v.grow, uThick: scale_ * Math.max((W < H ? 6.4 : 9) * v.thick * scale ** 0.8, 1.7), uPixel: 2 / k / high / scale });
     gl.bindVertexArray(this.bare);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -499,8 +524,9 @@ export async function world() {
   })();
   try { return await making; } catch (e) { console.warn('No globe:', e.message); making = null; return null; }
 }
-/** Loads the painted flags, for a light page or a dark one. They are most of the weight, so they come on their own. */
+/** Loads the painted flags, for a light page or a dark one. They are most of the weight, so they come on their own, with the borders, which are only seen close to. */
 export function dress(w, dark) {
-  const name = dark ? 'flags-dark' : 'flags', wait = w.dressing ??= {};
-  return wait[name] ??= picture(name).then(i => { if (!w.lost) w.texture(name, i); return true; }).catch(() => { delete wait[name]; return false; });
+  const wait = w.dressing ??= {}, fetched = name => wait[name] ??= picture(name).then(i => { if (!w.lost) w.texture(name, i); return true; }).catch(() => { delete wait[name]; return false; });
+  // The globe can do without its borders, but not without its flags.
+  return Promise.all([dark ? 'flags-dark' : 'flags', 'border-a', 'border-b'].map(fetched)).then(all => all[0]);
 }

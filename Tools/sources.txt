@@ -16,6 +16,7 @@
 * The World Factbook, CIA | The flag entry for every country here except Palestine, which has none. Read in a public archive because the Factbook itself has closed. | https://github.com/factbook/factbook.json
 * Flags of the World | Pages by flag researchers, with laws and decrees quoted. Used where the first two disagreed. | https://www.crwflags.com/fotw/flags/
 * World Population Prospects 2024, United Nations | How many people live in each country, estimated for July 2023 and read in Wikipedia’s copy of the table. This sets the levels in Flaggle. | https://population.un.org/wpp/
+* Natural Earth | The coasts and borders on the globe, from its public-domain map. It draws who holds the land. Crimea, Northern Cyprus, Somaliland and Western Sahara were changed here to follow the United Nations. | https://www.naturalearthdata.com/
 * Constitute | National constitutions in English. Used where a constitution describes the flag. | https://www.constituteproject.org/
 
 @ad | Flag of Andorra

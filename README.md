@@ -8,7 +8,7 @@ An iOS app about the flags of the world, for adults and flag fans. SwiftUI, iOS 
 - **Learn**: colour flags from memory, flashcards that bring back the ones you miss, and a quiz on pairs that are easy to mix up.
 - **Flaggle**: flags in a scrolling column, and beside it every name at once, from A to Z. On the web, a wide window has room for every flag at once, with the names below. Drag each name to its flag, or tap one and then the other. The levels go by population: easy has 10 flags from the more populous half of all countries, medium has 25 spread across the most populous three quarters, and hard has 25 from the 50 least populous. The score is your time plus ten seconds for each mistake. Every flag on the results page opens its own page. A counter shows how many more mistakes you can make. The last one ends the round without a score: 5 on easy, 10 on the others.
 - **Generator**: shuffles the layouts, colours and emblems of real flags into new ones. Lock the parts you like, save designs, share them as pictures.
-- **Passport**: opens like a book to two pages of stamps to collect, 13 in all. A phone shows one page at a time: swipe, or tap the arrow at the fold. The Flaggle page has your best time and its date for each level, plus stamps for no mistakes, an easy round under a minute, and finishing with one chance left. The largest is the top prize, a gold rosette for finishing Flaggle on Hard at all. The other page is for Learn and the Generator. A stamp not earned yet is a dashed outline, and tapping any stamp says how it is earned. Anything done before there was a stamp for it is stamped without a date.
+- **Passport**: opens like a book to two pages of stamps to collect, 13 in all. A phone shows one page at a time: swipe, or tap the arrow at the fold. The Flaggle page has your best time and its date for each level, stamped again whenever you beat it and shown with the results of that round, plus stamps for no mistakes, an easy round under a minute, and finishing with one chance left. The largest is the top prize, a gold rosette for finishing Flaggle on Hard at all. The other page is for Learn and the Generator. A stamp not earned yet is a dashed outline, and tapping any stamp says how it is earned. Anything done before there was a stamp for it is stamped without a date.
 - **About**: how the text was checked, and the sources read for each flag.
 
 "Hoist" is the edge of a flag nearest the pole.
@@ -34,7 +34,11 @@ One figure raises the flag of Kiribati, one of the first countries to see each n
 - With VoiceOver, swipe up or down to go from flag to flag. In a browser, the arrow keys turn the globe, plus and minus zoom, and Enter picks the flag in the middle.
 - A browser without WebGL 2 goes straight to the index and does without the globe.
 
-`Tools/globe/places.txt` says where each figure stands and the inks it is painted in, and `Tools/globe/land.txt` is the map, drawn by hand. After changing either, a flag or the figure, run `Tools/build_globe.sh` to paint `FlagData/globe` again. `Hoist/Painting/World*.swift` and `web/js/world.js` are twins, so change them together.
+- The land is an even wash with an inked coast and the sea is mostly bare paper. Faint borders come up as you zoom in. Each figure moves to the middle of its country, and in crowded places it is only as large as there is room for. The smallest countries are drawn larger than life so that they can be seen.
+
+The coasts, the borders and the middle of each country come from Natural Earth's public-domain 1:50m map. It draws who holds the land. `Tools/build_map.swift` changes Crimea, Northern Cyprus, Somaliland and Western Sahara to follow the United Nations, as the list of countries does. Western Sahara has a border and no flag, as it is not one of the 197. To make the map again, unpack `ne_50m_admin_0_countries.zip` from naturalearthdata.com and run `Tools/build_map.sh` with the path to it, then `Tools/build_globe.sh`.
+
+`Tools/globe/places.txt` says where each figure stands and the inks it is painted in. After changing it, a flag or the figure, run `Tools/build_globe.sh` to paint `FlagData/globe` again. `Hoist/Painting/World*.swift` and `web/js/world.js` are twins, so change them together.
 
 ## Run it
 

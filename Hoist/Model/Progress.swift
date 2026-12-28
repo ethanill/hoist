@@ -73,9 +73,8 @@ final class Progress {
         if isBest { saved.best[d.rawValue] = score }
         var now = done
         now.round = (d, score)
-        stampWhatIsDue(now)
-        // The stamp of a level shows the best time, so a better one is stamped again.
-        if isBest, old != nil { put([d.stamp]) }
+        // The stamp of a level shows the best time, so a better one is stamped again, for the reader to see.
+        stampWhatIsDue(now, again: isBest && old != nil ? [d.stamp] : [])
         return isBest
     }
 
@@ -92,7 +91,7 @@ final class Progress {
     /// The day each stamp was earned. See `Saved.stamps`.
     var stamps: [String: String] { saved.stamps ?? [:] }
     var freshStamps: [String] { saved.fresh ?? [] }
-    /// Stamps earned a moment ago, to tell the reader about.
+    /// Stamps earned a moment ago, or stamped again with a better time, to tell the reader about.
     private(set) var news: [String] = []
 
     func sawPassport() { if !freshStamps.isEmpty { saved.fresh = [] }; news = [] }
@@ -100,8 +99,9 @@ final class Progress {
     /// Look-alikes told apart since the last miss.
     func ran(_ run: Int) { var now = done; now.run = run; stampWhatIsDue(now) }
 
-    private func stampWhatIsDue(_ now: Stamp.Done? = nil) {
-        let new = Stamp.due(now ?? done).filter { stamps[$0] == nil }
+    /// `again` are stamps the reader has already, which are stamped anew.
+    private func stampWhatIsDue(_ now: Stamp.Done? = nil, again: [String] = []) {
+        let new = again + Stamp.due(now ?? done).filter { stamps[$0] == nil }
         guard !new.isEmpty else { return }
         put(new)
         news += new

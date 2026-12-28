@@ -43,6 +43,11 @@
    "about": "How many people live in each country, estimated for July 2023 and read in Wikipedia’s copy of the table. This sets the levels in Flaggle."
   },
   {
+   "title": "Natural Earth",
+   "url": "https://www.naturalearthdata.com/",
+   "about": "The coasts and borders on the globe, from its public-domain map. It draws who holds the land. Crimea, Northern Cyprus, Somaliland and Western Sahara were changed here to follow the United Nations."
+  },
+  {
    "title": "Constitute",
    "url": "https://www.constituteproject.org/",
    "about": "National constitutions in English. Used where a constitution describes the flag."

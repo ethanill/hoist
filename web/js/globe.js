@@ -5,7 +5,7 @@ import { clamp, smooth } from './figure.js';
 import { leave } from './app.js';
 import { EDGE, edge } from './passage.js';
 import { still } from './stage.js';
-import { BRIEF, degrees, dress, HOME, latitude, layout, LEAVES, LENGTH, LETTERS, longitude, north, PAUSE, pinch, south, world, wrap } from './world.js';
+import { BRIEF, closest, degrees, dress, HOME, latitude, layout, LEAVES, LENGTH, LETTERS, longitude, north, PAUSE, pinch, small, south, world, wrap } from './world.js';
 
 const night = matchMedia('(prefers-color-scheme: dark)'), touch = matchMedia('(pointer: coarse)');
 /** Browsers without it do without the globe. */
@@ -179,7 +179,8 @@ export function globePage() {
     x.clearRect(0, 0, W, H);
     Object.assign(x, { textAlign: 'center', lineJoin: 'round', lineWidth: 3.5, strokeStyle: paperColour, fillStyle: inkColour, font: '500 11.5px -apple-system, system-ui, sans-serif' });
     for (const o of w.hits) {
-      const seen = near * smooth(0.72, 0.84, o.facing);
+      // Where a figure has had to be small to fit, there is no room for a name either.
+      const seen = near * smooth(0.72, 0.84, o.facing) * smooth(0.6, 0.8, o.fits);
       if (seen <= 0 || o.man === now.star) continue;
       const [px, py] = w.place(o.foot, W, H), lines = [''];
       for (const word of country(w.men[o.man].code).spokenName.split(' ')) { const n = lines.length - 1; if (lines[n] && (lines[n] + ' ' + word).length > 15) lines.push(word); else lines[n] += (lines[n] ? ' ' : '') + word; }
@@ -190,7 +191,8 @@ export function globePage() {
 
   // Turning
 
-  const keep = () => { now.zoom = clamp(now.zoom); now.lat = clamp(now.lat, south(now.zoom), north(now.zoom)); now.lon = wrap(now.lon); };
+  const keep = () => { now.zoom = Math.max(now.zoom, 0); now.lat = clamp(now.lat, south(now.zoom), north(now.zoom)); now.lon = wrap(now.lon); now.zoom = Math.min(now.zoom, limit(now.lat, now.lon)); };
+  const limit = (lat, lon) => w ? closest(w.men, lat, lon) : 1;
   /** True while there is something still to move. */
   function turn(dt, quiet) {
     now.since += dt;
@@ -212,7 +214,7 @@ export function globePage() {
     return moving;
   }
   const touched = () => { goal = null; if (idle) { idle = false; hint.classList.remove('on'); } wake(); };
-  const aim = (lat, lon, zoom) => { zoom = clamp(zoom); goal = { lat: clamp(lat, south(zoom), north(zoom)), lon, zoom }; vx = vy = 0; wake(); };
+  const aim = (lat, lon, zoom) => { zoom = Math.max(zoom, 0); lat = clamp(lat, south(zoom), north(zoom)); goal = { lat, lon, zoom: Math.min(zoom, limit(lat, lon)) }; vx = vy = 0; wake(); };
 
   async function choose(i) {
     chosen = i;
@@ -223,7 +225,7 @@ export function globePage() {
     if (chosen !== i || !w) return;
     if (image) w.meet(i, image);
     Object.assign(now, { star: i, since: still() ? 9 : -0.15 });
-    aim(latitude(m.near) + 1.5, longitude(m.near) + 1, Math.max(now.zoom, 0.66));
+    aim(latitude(m.home), longitude(m.home), Math.max(now.zoom, 0.66));
     name.textContent = c.spokenName;
     capital.textContent = c.capital;
     see.href = `#/flags/${c.code}`;
@@ -255,11 +257,11 @@ export function globePage() {
     const dx = e.clientX - f.x, dy = e.clientY - f.y, at = performance.now();
     if (moved < 6 && Math.hypot(dx, dy) < 6) return;
     moved += Math.hypot(dx, dy);
-    const k = degrees(now.zoom, size.W, size.H) / fingers.size, ax = -dx * k / Math.max(Math.cos(now.lat * Math.PI / 180), 0.35), ay = dy * k, dt = Math.max((at - f.at) / 1000, 0.008), m = Math.min(dt * 14, 1);
+    const k = degrees(now.zoom, size.W, size.H) / fingers.size, ax = -dx * k / Math.max(Math.cos(now.lat * Math.PI / 180), 0.35), ay = dy * k, dt = Math.max((at - f.at) / 1000, 0.008), m = Math.min(dt * 14, 1), close = Math.min(now.zoom, 1), less = small(now.zoom);
     now.lon += ax;
     now.lat += ay;
-    vx = cap(vx + (ax / dt - vx) * m, 150 - 110 * now.zoom);
-    vy = cap(vy + (ay / dt - vy) * m, 45 - 25 * now.zoom);
+    vx = cap(vx + (ax / dt - vx) * m, (150 - 110 * close) * less);
+    vy = cap(vy + (ay / dt - vy) * m, (45 - 25 * close) * less);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, at });
     if (fingers.size === 2) { now.zoom = zoomed + pinch(span() / apart, size.W, size.H); vx = vy = 0; }
     keep();
@@ -288,7 +290,7 @@ export function globePage() {
     const d = { ArrowLeft: [-1, 0, 0], ArrowRight: [1, 0, 0], ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], '+': [0, 0, 1], '=': [0, 0, 1], '-': [0, 0, -1], _: [0, 0, -1] }[e.key];
     if (!d) return;
     e.preventDefault();
-    const from = goal ?? now, by = 14 * (1 - 0.8 * now.zoom);
+    const from = goal ?? now, by = 14 * (1 - 0.8 * Math.min(now.zoom, 1)) * small(now.zoom);
     touched();
     if (chosen !== null) choose(null);
     aim(from.lat + d[1] * by, from.lon + d[0] * by, from.zoom + d[2] * 0.18);

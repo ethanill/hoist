@@ -191,7 +191,7 @@ async function start() {
     if (matchMedia('(display-mode: standalone)').matches) {
       navigator.storage?.persist?.();
       const { active } = await navigator.serviceWorker.ready;
-      active.postMessage({ keep: atlas.countries.flatMap(c => [thumb(c.code), `data/art/${c.code}.json`]).concat('data/globe/flags.webp', 'data/globe/flags-dark.webp') });
+      active.postMessage({ keep: atlas.countries.flatMap(c => [thumb(c.code), `data/art/${c.code}.json`]).concat(['flags', 'flags-dark', 'border-a', 'border-b'].map(f => `data/globe/${f}.webp`)) });
     }
   }
 }

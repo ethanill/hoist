@@ -45,6 +45,9 @@ func thumb(_ code: String) -> CGImage {
     CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithURL(URL(fileURLWithPath: "FlagData/thumbs/\(code).png") as CFURL, nil)!, 0, nil)!
 }
 
+/// The map comes from build_map.sh, and everything else was painted here.
+func picture(_ name: String) -> URL? { ["land", "border-a", "border-b"].contains(name) ? URL(fileURLWithPath: "FlagData/globe/\(name).webp") : out.appendingPathComponent(name + ".png") }
+
 // MARK: Where everyone stands
 
 /// Eases neighbours apart, without letting any stray far from home.
@@ -81,6 +84,7 @@ let rows = lines("Tools/globe/places.txt").map { l in
 func places() -> [GlobePlace] {
     let ki = rows.firstIndex { $0.code == "ki" }!
     let near = spread(rows.map(\.home), spring: 0.02, rounds: 220) { $0 == ki || $1 == ki ? 0.42 : 0.134 }
+    let home = spread(rows.map(\.home), spring: 0.05, rounds: 220) { _, _ in 0.027 }
     // From far off a quarter step aside, always from wherever it is most crowded, and the rest move into the room they leave.
     var left = Set(rows.indices)
     for _ in 0..<Int((Double(rows.count) * 0.25).rounded()) {
@@ -92,7 +96,7 @@ func places() -> [GlobePlace] {
     func short(_ v: Vector) -> [Double] { [v.x, v.y, v.z].map { ($0 * 1e5).rounded() / 1e5 } }
     return rows.indices.map { i in
         let k = inks(rows[i].inks, rows[i].code)
-        return GlobePlace(code: rows[i].code, near: short(near[i]), far: stay.firstIndex(of: i).map { short(apart[$0]) }, inks: k.day, night: k.night)
+        return GlobePlace(code: rows[i].code, home: short(home[i]), near: short(near[i]), far: stay.firstIndex(of: i).map { short(apart[$0]) }, inks: k.day, night: k.night)
     }
 }
 
@@ -142,37 +146,12 @@ func pole(_ world: World) -> CGImage {
         e.endEncoding()
     }, grey: true)
 }
-func land(_ all: [GlobePlace]) -> CGImage {
-    let W = 1024.0, H = 512.0, far = W * 4
-    let c = CGContext(data: nil, width: Int(W), height: Int(H), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)!
-    c.setFillColor(gray: 0, alpha: 1)
-    c.fill(CGRect(x: 0, y: 0, width: W, height: H))
-    c.setLineJoin(.round)
-    c.setLineWidth(1.25)
-    // Only the shadows fall on the picture, which gives every coast a soft edge.
-    func soft(_ grey: Double) { c.setFillColor(gray: grey, alpha: 1); c.setStrokeColor(gray: grey, alpha: 1); c.setShadow(offset: CGSize(width: far, height: 0), blur: 3.6, color: CGColor(gray: grey, alpha: 1)) }
-    for l in lines("Tools/globe/land.txt") {
-        let wet = l.hasPrefix("~"), p = l.drop { $0 == "~" }.split(separator: " ").map { q in let n = q.split(separator: ",").map { Double($0)! }; return CGPoint(x: (n[0] + 180) / 360 * W - far, y: (n[1] + 90) / 180 * H) }
-        soft(wet ? 0 : 1)
-        c.addLines(between: p)
-        c.closePath()
-        c.drawPath(using: .fillStroke)
-    }
-    // Even the smallest country gets an island to stand on.
-    soft(1)
-    for p in all {
-        let v = Vector(p.near), x = (v.longitude + 180) / 360 * W, y = (v.latitude + 90) / 180 * H, r = 6.5, wide = r / max(cos(v.latitude * .pi / 180), 0.3)
-        c.fillEllipse(in: CGRect(x: x - wide - far, y: y - r, width: wide * 2, height: r * 2))
-    }
-    return c.makeImage()!
-}
-
 if args.count == 2 {
     let all = places(), json = JSONEncoder()
     json.outputFormatting = [.withoutEscapingSlashes]
     let body = all.map { p in
         let nums = { (a: [Double]) in "[" + a.map { String(format: "%g", $0) }.joined(separator: ",") + "]" }, words = { (a: [String]) in "[" + a.map { "\"\($0)\"" }.joined(separator: ",") + "]" }
-        return "{\"code\":\"\(p.code)\",\"near\":\(nums(p.near)),\"far\":\(p.far.map(nums) ?? "null"),\"inks\":\(words(p.inks)),\"night\":\(words(p.night))}"
+        return "{\"code\":\"\(p.code)\",\"home\":\(nums(p.home)),\"near\":\(nums(p.near)),\"far\":\(p.far.map(nums) ?? "null"),\"inks\":\(words(p.inks)),\"night\":\(words(p.night))}"
     }
     try! ("[" + body.joined(separator: ",\n") + "]\n").write(to: out.appendingPathComponent("places.json"), atomically: true, encoding: .utf8)
     let world = World(painter, places: all)!
@@ -180,10 +159,9 @@ if args.count == 2 {
     write(flags(dark: true), out.appendingPathComponent("flags-dark.png"))
     write(figures(world), out.appendingPathComponent("figures.png"))
     write(pole(world), out.appendingPathComponent("pole.png"))
-    write(land(all), out.appendingPathComponent("land.png"))
     // The little globe on the index, cut from a whole page, just as the opening leaves it.
     for dark in [false, true] {
-        let art = world.art(dark: dark, places: all) { out.appendingPathComponent($0 + ".png") }!, s = 44.0, page = CGSize(width: 393, height: 852)
+        let art = world.art(dark: dark, places: all, read: picture)!, s = 44.0, page = CGSize(width: 393, height: 852)
         let t = paint(Int(page.width) * 4, Int(page.height) * 4) { pass, b in
             var h = World.Held()
             h.leave = 1
@@ -195,7 +173,7 @@ if args.count == 2 {
     // Frames side by side, on the page they are for.
     let all = try! JSONDecoder().decode([GlobePlace].self, from: Data(contentsOf: out.appendingPathComponent("places.json"))), world = World(painter, places: all)!
     let dark = args.contains("dark"), shots = args[6...].filter { $0 != "dark" }, size = CGSize(width: Double(args[4])!, height: Double(args[5])!), k = 2.0, gap = 8.0
-    let art = world.art(dark: dark, places: all) { out.appendingPathComponent($0 + ".png") }!, w = Int(size.width * k), h = Int(size.height * k)
+    let art = world.art(dark: dark, places: all, read: picture)!, w = Int(size.width * k), h = Int(size.height * k)
     let sheet = CGContext(data: nil, width: (w + Int(gap)) * shots.count, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     let dock = size.width < size.height ? CGRect(x: size.width - 56, y: 5, width: 43, height: 43) : CGRect(x: size.width - 57, y: 66, width: 44, height: 44)
     for (i, s) in shots.enumerated() {

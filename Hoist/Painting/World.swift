@@ -10,9 +10,10 @@ final class World: @unchecked Sendable {
     typealias Vector = SIMD3<Double>
 
     /// The baked pictures for a light page or a dark one.
-    struct Art: @unchecked Sendable { let flags, figures, land, pole: MTLTexture; let inks: MTLBuffer }
+    struct Art: @unchecked Sendable { let flags, figures, land, pole: MTLTexture; let borders: [MTLTexture]; let inks: MTLBuffer }
 
-    struct Man { let index: Int; let near, far: Vector; let shy: Bool; let beat, distance: Double }
+    /// `room` is how large it can be, standing in its own country, without covering the neighbours.
+    struct Man { let index: Int; let home, near, far: Vector; let shy: Bool; let beat, distance, room: Double }
 
     /// What one country's figure is doing: how many pulls it has made, how far up its flag is, and how much of it all is painted.
     struct Act { var x = 9.0, up = 1.0, drawn = 1.0, pole = 1.0, wet = 1.0, strength = 1.0 }
@@ -27,6 +28,8 @@ final class World: @unchecked Sendable {
         var star: Int?, live = 0.0, big = 1.0
         /// How far poles lean outwards like pins, how far they stand up straight instead, and how big everything on the ball is.
         var lean = 1.0, upright = 0.0, stature = 1.0
+        /// How far everyone has gone from where they have room to the middle of their country, and how far each is drawn down over that point.
+        var home = 0.0, sink = 0.0, focus = 0.0
         var loose = 0.0, sparse = 0.0, wash = 1.0, grow = 1.0, thick = 1.0, rope = 1.0
         var act: (Man) -> Act = { _ in Act() }
         /// How much of a stroke that comes `from` so far into the drawing is there.
@@ -36,7 +39,7 @@ final class World: @unchecked Sendable {
     }
 
     /// Something that can be touched.
-    struct Hit { let man: Int; let foot, hoist, fly, body: Vector; let facing: Double }
+    struct Hit { let man: Int; let foot, hoist, fly, body: Vector; let facing, fits: Double }
 
     let painter: Painter
     let men: [Man]
@@ -70,12 +73,13 @@ final class World: @unchecked Sendable {
 
     init?(_ painter: Painter, ink: MTLLibrary? = nil, places: [GlobePlace] = GlobePlace.all) {
         self.painter = painter
-        let near = places.map { Vector($0.near) }
+        let near = places.map { Vector($0.near) }, home = places.map { Vector($0.home) }
         guard let hero = places.firstIndex(where: { $0.code == "ki" }), let library = try? ink ?? painter.device.makeLibrary(source: WorldInk.source, options: nil) else { return nil }
         self.hero = hero
         men = places.indices.map { i in
-            Man(index: i, near: near[i], far: places[i].far.map { Vector($0) } ?? near[i], shy: places[i].far == nil,
-                beat: (Double(i) * 2.399).truncatingRemainder(dividingBy: 2 * .pi), distance: acos(Figure.clamp(simd_dot(near[i], near[hero]), -1, 1)))
+            Man(index: i, home: home[i], near: near[i], far: places[i].far.map { Vector($0) } ?? near[i], shy: places[i].far == nil,
+                beat: (Double(i) * 2.399).truncatingRemainder(dividingBy: 2 * .pi), distance: acos(Figure.clamp(simd_dot(near[i], near[hero]), -1, 1)),
+                room: home.indices.reduce(1) { $1 == i ? $0 : min($0, simd_distance(home[i], home[$1])) } * 5.2)
         }
         func pipeline(_ name: String) -> MTLRenderPipelineState? {
             let d = MTLRenderPipelineDescriptor()
@@ -123,6 +127,8 @@ final class World: @unchecked Sendable {
         return p
     }
 
+    /// The pictures of the coast and the borders. See `Tools/build_map.swift`.
+    private static let map = ["land", "border-a", "border-b"]
     /// Reads the baked pictures. Slow enough to be kept off the main thread.
     func art(dark: Bool, places: [GlobePlace] = GlobePlace.all, read: (String) -> URL? = { Atlas.url("globe/" + $0, "webp") }) -> Art? {
         func texture(_ name: String, colour: Bool) -> MTLTexture? {
@@ -131,7 +137,7 @@ final class World: @unchecked Sendable {
             guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * per, space: colour ? CGColorSpace(name: CGColorSpace.sRGB)! : CGColorSpaceCreateDeviceGray(),
                                     bitmapInfo: (colour ? CGImageAlphaInfo.premultipliedLast : .none).rawValue), let bytes = c.data else { return nil }
             c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: colour ? .rgba8Unorm : .r8Unorm, width: w, height: h, mipmapped: name != "land")
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: colour ? .rgba8Unorm : .r8Unorm, width: w, height: h, mipmapped: !Self.map.contains(name))
             d.usage = [.shaderRead, .renderTarget]
             guard let t = painter.device.makeTexture(descriptor: d) else { return nil }
             t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: w * per)
@@ -143,9 +149,10 @@ final class World: @unchecked Sendable {
             return t
         }
         let inks = places.flatMap { (dark ? $0.night : $0.inks).map(Self.colour) }
-        guard let flags = texture(dark ? "flags-dark" : "flags", colour: true), let figures = texture("figures", colour: false), let land = texture("land", colour: false),
+        let borders = Self.map.dropFirst().compactMap { texture($0, colour: false) }
+        guard borders.count == 2, let flags = texture(dark ? "flags-dark" : "flags", colour: true), let figures = texture("figures", colour: false), let land = texture("land", colour: false),
               let pole = texture("pole", colour: false), let buffer = painter.device.makeBuffer(bytes: inks, length: inks.count * 16, options: .storageModeShared) else { return nil }
-        return Art(flags: flags, figures: figures, land: land, pole: pole, inks: buffer)
+        return Art(flags: flags, figures: figures, land: land, pole: pole, borders: borders, inks: buffer)
     }
 
     static func colour(_ hex: String) -> SIMD4<Float> {
@@ -220,7 +227,7 @@ final class World: @unchecked Sendable {
         var scene = Scene(vp: vp, eye: Self.f(v.eye), right: Self.f(right), over: Self.f(over), ahead: Self.f(ahead),
                           lens: [Float(aspect / k), Float(1 / k), Float(lift), Float(scale)], dock: [Float(cx), Float(cy), Float(W * v.scale), Float(H * v.scale)],
                           paper: c[0], ink: c[1], pale: c[2], deep: c[3], sea: c[4], a: [Float(v.time), Float(v.loose), Float(v.wash), Float(v.grow)],
-                          b: [Float(thick), Float(2 / k / (H * v.scale) / scale), 0, v.dark ? 1 : 0])
+                          b: [Float(thick), Float(2 / k / (H * v.scale) / scale), Float(v.scale), v.dark ? 1 : 0])
 
         // The one flag seen close is painted afresh for every frame.
         if v.live > 0, let paint, let e = buffer.makeRenderCommandEncoder(descriptor: Self.pass(lead)) {
@@ -238,16 +245,18 @@ final class World: @unchecked Sendable {
         for m in men {
             let one = m.index == v.star, shown = m.shy && !one ? 1 - v.sparse : 1
             if shown <= 0.01 { continue }
-            let p = simd_normalize(simd_mix(m.near, m.far, Vector(repeating: v.sparse))), gap = v.eye - p, distance = simd_length(gap), to = gap / distance
+            // The one that was picked goes all the way home, as the others have faded to let it.
+            let stand = simd_mix(simd_mix(m.near, m.home, Vector(repeating: max(v.home, one ? v.focus : 0))), m.far, Vector(repeating: v.sparse * (one ? 1 - v.focus : 1)))
+            let p = simd_normalize(stand), gap = v.eye - p, distance = simd_length(gap), to = gap / distance
             let beyond = simd_dot(p, v.eye) < 1, facing = simd_dot(p, E)
             if !(one && v.live > 0), d > 0.5, facing < (d > 1.5 ? -0.10 : 0.2) { continue }
             let a = v.act(m)
             if a.drawn <= 0 { continue }
-            let face = simd_dot(p, to), size = one ? v.stature * v.big : v.stature, live = one ? v.live : 0
+            let face = simd_dot(p, to), fits = min(m.room, v.stature), size = one ? v.stature * v.big : v.stature + (fits - v.stature) * v.home, live = one ? v.live : 0
             let pin = simd_normalize(Self.step(p, to, 0.06 - face * 0.82, over, 0.62 * pow(max(face, 0), 2)))
             var up = simd_mix(p, pin, Vector(repeating: v.lean))
             if v.upright > 0 { up = simd_mix(simd_normalize(up), simd_normalize(over + p * 0.25), Vector(repeating: v.upright)) }
-            let U = simd_normalize(up), F = simd_normalize(simd_cross(U, to)), P = 0.19 * size, base: Vector = p * 0.9985, h = 0.098 * size, fly = 0.074 * size, w = 0.0052 * size
+            let U = simd_normalize(up), F = simd_normalize(simd_cross(U, to)), P = 0.19 * size, base: Vector = p * 0.9985 - U * (0.098 * size * v.sink), h = 0.098 * size, fly = 0.074 * size, w = 0.0052 * size
             let pale = (one ? 1 : Figure.smooth(0.12, 0.30, distance)) * (beyond && d > 1 ? 0.30 + 0.55 * Figure.smooth(-0.12, 0.22, facing) : 1) * a.strength * shown
             var sheets: [Sheet] = []
             func put(_ kind: Double, _ o: Vector, _ x: Vector, _ y: Vector, wind: Double = 0, cell: SIMD4<Float> = [0, 0, 1, 1], drawn: Double, _ strength: Double) {
@@ -276,7 +285,7 @@ final class World: @unchecked Sendable {
             rows.append((distance - (one ? 0.6 * live : 0), beyond && !one, one && live > 0, sheets))
             if !beyond, shown > 0.4 {
                 hits.append(Hit(man: m.index, foot: Self.step(base, F, -0.2 * h, U, 0), hoist: Self.step(base, F, 0, U, top), fly: Self.step(base, F, Double(room.width) * unit, U, top - fly),
-                                body: Self.step(base, F, -0.35 * h, U, 0.5 * h), facing: facing))
+                                body: Self.step(base, F, -0.35 * h, U, 0.5 * h), facing: facing, fits: size / v.stature))
             }
         }
         rows.sort { $0.away > $1.away }
@@ -298,6 +307,7 @@ final class World: @unchecked Sendable {
         e.setVertexBytes(&scene, length: MemoryLayout<Scene>.stride, index: 0)
         e.setFragmentBytes(&scene, length: MemoryLayout<Scene>.stride, index: 0)
         e.setFragmentTexture(art.land, index: 0)
+        for (i, t) in art.borders.enumerated() { e.setFragmentTexture(t, index: i + 1) }
         e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         paintSheets(rows.filter { !$0.beyond && !$0.star }.flatMap(\.sheets))
         for r in rows where r.star { // the pole, the figure, then its flag

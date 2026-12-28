@@ -10,7 +10,7 @@ import { Seeded } from '../js/random.js';
 import { boardFrames, aToZ, clock, groups, levels, Round } from '../js/round.js';
 import { find } from '../js/search.js';
 import { due, soFar } from '../js/stamps.js';
-import { degrees, HOME, latitude, layout, longitude, north, pinch, point, south } from '../js/world.js';
+import { CLOSEST, closest, degrees, HOME, latitude, layout, longitude, north, pinch, point, small, south } from '../js/world.js';
 
 const read = p => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const app = read('answers.json');
@@ -187,6 +187,14 @@ test('a stamp that is new to the passport is there for those who had already ear
   progress.record({ seconds: 40, mistakes: 1 }, 'easy');
   assert.deepEqual(heard, [['easy', 'minute']]);
   assert.match(progress.stamps.easy, /^\d{4}-\d\d-\d\d$/, 'one earned now has its day');
+  // Beating a best time shows the stamp of that level again, along with anything else the round earned.
+  progress.sawPassport();
+  progress.record({ seconds: 50, mistakes: 0 }, 'easy');
+  assert.deepEqual([heard.at(-1), progress.best('easy').seconds], [['clean'], 40], 'as fast is not faster');
+  progress.record({ seconds: 30, mistakes: 0 }, 'easy');
+  assert.deepEqual([heard.at(-1), progress.fresh, progress.best('easy').seconds], [['easy'], ['clean', 'easy'], 30]);
+  progress.record({ seconds: 99, mistakes: 0 }, 'easy');
+  assert.equal(heard.length, 3, 'a slower round shows nothing');
   delete globalThis.localStorage;
 });
 
@@ -241,11 +249,12 @@ test('every country has a place on the globe, and a quarter step aside from far 
   assert.equal(places.filter(p => !p.far).length, 49);
   assert.ok(places.find(p => p.code === 'ki').far, 'the opening ends with the flag it began with');
   for (const p of places) {
-    for (const v of [p.near, p.far ?? p.near]) assert.ok(Math.abs(long(v) - 1) < 1e-3, p.code);
+    for (const v of [p.home, p.near, p.far ?? p.near]) assert.ok(Math.abs(long(v) - 1) < 1e-3, p.code);
     assert.ok([p.inks, p.night].every(k => k.length === 4 && k.every(h => /^#[0-9a-f]{6}$/.test(h))), p.code);
   }
   // Nobody stands on anyone else.
   const apart = list => Math.min(...list.flatMap((a, i) => list.slice(i + 1).map(b => long(a.map((v, k) => v - b[k])))));
+  assert.ok(apart(places.map(p => p.home)) > 0.02);
   assert.ok(apart(places.map(p => p.near)) > 0.08);
   assert.ok(apart(places.flatMap(p => p.far ? [p.far] : [])) > 0.12);
 });
@@ -263,7 +272,26 @@ test('the globe turns under a finger, and stays where there are flags', () => {
   assert.ok(Math.abs(latitude(p) - HOME.lat) < 1e-9 && Math.abs(longitude(p) - HOME.lon) < 1e-9);
   assert.ok(degrees(0, 390, 760) > degrees(0.5, 390, 760) && degrees(0.5, 390, 760) > degrees(1, 390, 760), 'slower when closer');
   assert.ok(pinch(2, 390, 760) > 0 && pinch(0.5, 390, 760) < 0 && Math.abs(pinch(1, 390, 760)) < 1e-9);
-  for (const z of [0, 0.5, 1]) assert.ok(south(z) < HOME.lat && north(z) > HOME.lat && south(z) > -60 && north(z) < 75);
+  // Past 1 you go on getting closer, without a jump, and the figures shrink on the ball by just as much.
+  const same = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+  for (const [W, H] of [[390, 760], [1280, 740]]) for (const z of [1, 1.2, CLOSEST]) same(degrees(z, W, H), degrees(1, W, H) * small(z));
+  same(small(1), 1);
+  assert.ok(small(CLOSEST) < 0.4);
+  for (const z of [0, 0.5, 1, CLOSEST]) assert.ok(south(z) < HOME.lat && north(z) > HOME.lat && south(z) > -60 && north(z) < 80);
+});
+
+test('you can get closest where countries are small', () => {
+  const places = read('../../build/web/data/globe/places.json'), near = code => { const p = places.find(p => p.code === code).home; return closest(places, latitude(p), longitude(p)); };
+  for (const code of ['si', 'me', 'lu', 'sm', 'ag', 'gm']) assert.equal(near(code), CLOSEST, code);
+  for (const code of ['ca', 'ru', 'au', 'br']) assert.ok(near(code) >= 1 && near(code) < 1.15, `${code}: ${near(code)}`);
+  assert.equal(closest(places, 35, -40), 1, 'nor is there anything to see in the middle of the Atlantic');
+});
+
+test('the coast comes with the page, and the borders with the flags', () => {
+  const app = readFileSync(new URL('../../build/web/js/app.js', import.meta.url), 'utf8'), sw = readFileSync(new URL('../../build/web/sw.js', import.meta.url), 'utf8');
+  assert.ok(sw.includes("'land'"));
+  for (const f of ['border-a', 'border-b']) assert.ok(app.includes(`'${f}'`), f);
+  for (const f of ['land', 'border-a', 'border-b']) assert.equal(readFileSync(new URL(`../../build/web/data/globe/${f}.webp`, import.meta.url)).toString('latin1', 8, 12), 'WEBP', f);
 });
 
 test('the About page has its words, and sources for every flag', () => {

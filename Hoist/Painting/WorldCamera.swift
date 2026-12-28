@@ -67,21 +67,36 @@ extension World {
         /// From the reader's hands, 0, to the corner of the index, 1.
         var leave = 0.0
 
+        /// 1 is as close as the figures grow. Past that they keep their size on the page while the countries go on growing.
+        static let closest = 1.4
+        private static let homes = GlobePlace.all.map { Vector($0.home) }
+        /// How close you can be here: near enough to tell small countries apart, but never so near that only one flag is in reach and the rest is bare.
+        static func closest(_ latitude: Double, _ longitude: Double) -> Double {
+            let here = Vector(latitude: latitude, longitude: longitude)
+            var first = Double.infinity, second = Double.infinity
+            for h in homes { let d = simd_distance(h, here); if d < first { (first, second) = (d, first) } else if d < second { second = d } }
+            return 1 + (closest - 1) * log(Figure.clamp(second / 0.3, World.nearest, 1)) / log(World.nearest)
+        }
         // There are no flags at the poles.
-        static func south(_ zoom: Double) -> Double { -30 - 14 * zoom }
-        static func north(_ zoom: Double) -> Double { 42 + 24 * zoom }
+        static func south(_ zoom: Double) -> Double { -30 - 14 * min(zoom, 1) }
+        static func north(_ zoom: Double) -> Double { 42 + 24 * min(zoom, 1) }
         mutating func keep() {
-            zoom = Figure.clamp(zoom)
+            zoom = Figure.clamp(zoom, 0, Self.closest)
             latitude = Figure.clamp(latitude, Self.south(zoom), Self.north(zoom))
             longitude = Held.wrap(longitude)
+            zoom = min(zoom, Self.closest(latitude, longitude))
         }
         static func wrap(_ a: Double) -> Double { let r = (a + 180).truncatingRemainder(dividingBy: 360); return (r < 0 ? r + 360 : r) - 180 }
     }
 
     private static func distance(_ zoom: Double, _ size: CGSize) -> (Double, span: Double) {
         let span = min(size.width * 0.98, size.height * 0.84), far = reach(span, size)
-        return (far * pow((size.width < size.height ? 2.2 : 2.05) / far, zoom), span)
+        let near = far * pow((size.width < size.height ? 2.2 : 2.05) / far, min(zoom, 1))
+        return (1 + (near - 1) * small(zoom), span)
     }
+    /// Past a zoom of 1, how much nearer the ground you are than there, and so how much smaller the figures have to be on the ball.
+    static func small(_ zoom: Double) -> Double { zoom > 1 ? pow(nearest, (zoom - 1) / (Held.closest - 1)) : 1 }
+    fileprivate static let nearest = 0.3
     /// How far the world turns, in degrees, to follow a finger that moves one point.
     static func degrees(_ zoom: Double, _ size: CGSize) -> Double { (distance(zoom, size).0 - 1) * 2 * tan(view / 2) / size.height * 180 / .pi }
     /// How far a pinch to `k` times the size zooms.
@@ -93,10 +108,11 @@ extension World {
         let (d, span) = Self.distance(h.zoom, size), near = smooth(0.15, 0.8, h.zoom), z = h.zoom
         v.eye = Vector(latitude: h.latitude, longitude: h.longitude) * d
         // An iPad on its side has its tab bar at the top, so the globe sits a little lower there.
-        v.lift = (size.width < size.height ? 0.05 : -0.03) * (1 - z)
+        v.lift = (size.width < size.height ? 0.05 : -0.03) * max(1 - z, 0)
         (v.leave, v.dock, v.span) = (h.leave, dock, span / size.width)
         (v.star, v.live, v.big) = (h.star, h.star == nil ? 0 : 1, 1 + 0.72 * h.focus)
-        (v.stature, v.upright) = (1.46 - 0.86 * smooth(0, 0.9, z), (0.58 + 0.20 * smooth(0, 0.4, z)) * (1 - h.leave))
+        (v.home, v.sink, v.focus) = (smooth(0.62, 0.92, z), smooth(0.35, 0.75, z) * (1 - h.leave), h.focus)
+        (v.stature, v.upright) = ((1.46 - 0.86 * smooth(0, 0.9, z)) * Self.small(z) * (1 - 0.2 * smooth(0.7, 1, z)), (0.58 + 0.20 * smooth(0, 0.4, z)) * (1 - h.leave))
         (v.loose, v.sparse, v.thick) = ((1 - near) * (0.35 - 0.20 * h.leave), 1 - smooth(0.42, 0.80, z), 0.88)
         v.act = { m in
             guard m.index == h.star else { return Act(strength: 1 - 0.62 * h.focus) }

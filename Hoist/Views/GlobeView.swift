@@ -61,7 +61,7 @@ final class GlobeHand {
     }
     /// Lets go, moving this many points a second.
     func flick(_ x: Double, _ y: Double) {
-        let d = degrees(x, y), sideways = 150 - 110 * held.zoom, up = 45 - 25 * held.zoom
+        let d = degrees(x, y), close = min(held.zoom, 1), small = World.small(held.zoom), sideways = (150 - 110 * close) * small, up = (45 - 25 * close) * small
         speed = (Figure.clamp(d.0, -sideways, sideways), Figure.clamp(d.1, -up, up))
     }
     func zoom(_ to: Double) {
@@ -73,9 +73,9 @@ final class GlobeHand {
         idle = false
         chosen = man
         guard let man, let world = Globe.shared.world else { return }
-        let p = world.men[man].near, z = max(held.zoom, 0.66)
+        let p = world.men[man].home, z = min(max(held.zoom, 0.66), World.Held.closest(p.latitude, p.longitude))
         (held.star, held.since) = (man, still ? 9 : -0.15)
-        goal = (Figure.clamp(p.latitude + 1.5, World.Held.south(z), World.Held.north(z)), p.longitude + 1, z)
+        goal = (Figure.clamp(p.latitude, World.Held.south(z), World.Held.north(z)), p.longitude, z)
         speed = (0, 0)
     }
 
@@ -327,7 +327,8 @@ private final class Captions: UIView {
         var seen = Set<Int>()
         if near > 0 {
             for h in world.hits where h.man != star {
-                let k = near * Figure.smooth(0.72, 0.84, h.facing)
+                // Where a figure has had to be small to fit, there is no room for a name either.
+                let k = near * Figure.smooth(0.72, 0.84, h.facing) * Figure.smooth(0.6, 0.8, h.fits)
                 if k <= 0 { continue }
                 let l = layers[h.man] ?? {
                     let l = CALayer(), i = image(h.man)

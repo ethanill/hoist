@@ -21,7 +21,7 @@ const orb = () => h('a.round.orb', { href: '#/globe', title: 'Globe', 'aria-labe
 
 export function indexPage() {
   const list = h('div.list'), scrub = h('div.scrub', { 'aria-hidden': 'true' }), scroll = h('div.scroll', null, list);
-  const title = h('h1.title', null, 'Flags of the world');
+  const title = h('h1.title', null, 'Flag Index');
   const box = h('input', { type: 'search', placeholder: 'Country, capital or symbol', 'aria-label': 'Search by country, capital or symbol', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', oninput: render });
   const clear = h('button.clear', { 'aria-label': 'Clear text', onclick() { box.value = ''; render(); box.focus(); } }, icon('close'));
   const where = h('select', { 'aria-label': 'Continent', onchange: render }, h('option', { value: '' }, 'All continents'), continents.map(c => h('option', { value: c }, c)));
@@ -39,7 +39,7 @@ export function indexPage() {
     const sought = box.value.trim(), only = where.value, here = c => !only || c.continent === only;
     const found = sought ? find(sought) : { named: atlas.countries, showing: [], insteadOf: null };
     const named = found.named.filter(here), showing = found.showing.filter(x => here(x.country)), letters = [...new Set(named.map(c => c.letter))];
-    title.textContent = only || 'Flags of the world';
+    title.textContent = only || 'Flag Index';
     clear.hidden = !box.value;
     where.parentElement.classList.toggle('on', !!only);
     list.classList.toggle('searching', !!sought);

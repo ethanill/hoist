@@ -36,9 +36,8 @@ export const progress = {
   record(score, level) {
     const old = saved.best[level], isBest = !old || total(score) < total(old);
     if (isBest) { saved.best[level] = score; keep(); }
-    stampWhatIsDue({ round: { level, score } });
-    // The stamp of a level shows the best time, so a better one is stamped again.
-    if (isBest && old) put([level]);
+    // The stamp of a level shows the best time, so a better one is stamped again, for the reader to see.
+    stampWhatIsDue({ round: { level, score } }, isBest && old ? [level] : []);
     return isBest;
   },
 
@@ -106,9 +105,10 @@ function put(ids, day = new Date()) {
   for (const id of ids) { saved.stamps[id] = text; if (!saved.fresh.includes(id)) saved.fresh.push(id); }
   keep();
 }
-function stampWhatIsDue(more) {
+/** `again` are stamps the reader has already, which are stamped anew. */
+function stampWhatIsDue(more, again = []) {
   if (!saved.stamps) progress.openPassport();
-  const ids = due({ ...progress.done, ...more }).filter(id => !(id in saved.stamps));
+  const ids = [...again, ...due({ ...progress.done, ...more }).filter(id => !(id in saved.stamps))];
   if (!ids.length) return;
   put(ids);
   tell(ids);

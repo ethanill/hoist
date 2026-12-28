@@ -74,12 +74,12 @@ struct IndexView: View {
                 }
             }
             .paperPage()
-            .navigationTitle(continent ?? "Flags of the world")
+            .navigationTitle(continent ?? "Flag Index")
             .navigationBarTitleDisplayMode(.inline)
             // Always shown: if it collapsed, the A to Z strip would move under the finger.
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Country, capital or symbol")
             .toolbar {
-                ToolbarItem(placement: .principal) { PageTitle(continent ?? "Flags of the world") }
+                ToolbarItem(placement: .principal) { PageTitle(continent ?? "Flag Index") }
                 ToolbarItem(placement: .topBarLeading) { Menu {
                     Picker("Continent", selection: $continent) {
                         Text("All continents").tag(String?.none)
