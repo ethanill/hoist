@@ -4,11 +4,13 @@ An iOS app about the flags of the world, for adults and flag fans. SwiftUI, iOS 
 
 - **Flags**: 197 flags from A to Z, with a continent filter. Search by country, capital or what is on the flag: bird, green star, red white blue. Each has its date of adoption, official proportions, history and the meaning of its parts. Tap a part to pick it out on the flag. Tap the flag to zoom in.
 - **Globe**: a figure for each country hauls its flag up a pole, all round a painted world. It opens the app, then settles into the corner of the index, where a tap brings it back to spin, zoom and pick a flag from.
-- **Games**: the way in to the three games below and the passport. Each game has a panel that shows it in miniature, with today's flag, your best times and the last flag you made. The passport lies under them as what it is, a navy cover with a page past its edge that shows the top prize once you have won it, and the latest stamps.
-- **Learn**: colour flags from memory, flashcards that bring back the ones you miss, and a quiz on pairs that are easy to mix up.
+- **Games**: the way in to the five games below and the passport. Flaggle is the headline, across the top. Each game has a panel that shows it in miniature, with your best times, today's flag and the last flag you made. The passport lies under them as what it is, a navy cover with a page past its edge that shows the top prize once you have won it, and the latest stamps.
 - **Flaggle**: flags in a scrolling column, and beside it every name at once, from A to Z. On the web, a wide window has room for every flag at once, with the names below. Drag each name to its flag, or tap one and then the other. The levels go by population: easy has 10 flags from the more populous half of all countries, medium has 25 spread across the most populous three quarters, and hard has 25 from the 50 least populous. The score is your time plus ten seconds for each mistake. Every flag on the results page opens its own page. A counter shows how many more mistakes you can make. The last one ends the round without a score: 5 on easy, 10 on the others.
-- **Generator**: shuffles the layouts, colours and emblems of real flags into new ones. Lock the parts you like, save designs, share them as pictures.
-- **Passport**: opens like a book to two pages of stamps to collect, 13 in all. A phone shows one page at a time: swipe, or tap the arrow at the fold. The Flaggle page has your best time and its date for each level, stamped again whenever you beat it and shown with the results of that round, plus stamps for no mistakes, an easy round under a minute, and finishing with one chance left. The largest is the top prize, a gold rosette for finishing Flaggle on Hard at all. The other page is for Learn and the Generator. A stamp not earned yet is a dashed outline, and tapping any stamp says how it is earned. Anything done before there was a stamp for it is stamped without a date.
+- **True Colours**: colour flags from memory. There is a flag for every day, and a surprise one whenever you like.
+- **Name That Flag**: a pack of cards. Say whose flag it is, turn the card, and the ones you miss come back.
+- **False Flag**: pairs that are easy to mix up. Pick the right one of the two, and see how to tell them apart.
+- **New Nation**: shuffles the layouts, colours and emblems of real flags into new ones. Lock the parts you like, save designs, share them as pictures.
+- **Passport**: opens like a book to two pages of stamps to collect, 13 in all. A phone shows one page at a time: swipe, or tap the arrow at the fold. The Flaggle page has your best time and its date for each level, stamped again whenever you beat it and shown with the results of that round, plus stamps for no mistakes, an easy round under a minute, and finishing with one chance left. The largest is the top prize, a gold rosette for finishing Flaggle on Hard at all. The second page is for the other games. A stamp not earned yet is a dashed outline, and tapping any stamp says how it is earned. Anything done before there was a stamp for it is stamped without a date.
 - **About**: how the text was checked, and the sources read for each flag.
 
 "Hoist" is the edge of a flag nearest the pole.
@@ -46,7 +48,7 @@ Open `Hoist.xcodeproj` in Xcode 16 or later and run the `Hoist` scheme. To run o
 
 Tests: `xcodebuild test -project Hoist.xcodeproj -scheme Hoist -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`
 
-Launch arguments open a screen directly, which helps when checking layouts: `-tab flags -open ke`, `-open globe`, `-opening full` (or `brief`, `none`), `-tab flags -search bird`, `-tab about`, `-tab games`, `-tab passport`, `-tab learn -colour ke`, `-tab learn -activity cards` (or `pairs`), `-tab flaggle -play 3` (1 is easy, 3 is hard), `-tab generator`.
+Launch arguments open a screen directly, which helps when checking layouts: `-tab flags -open ke`, `-open globe`, `-opening full` (or `brief`, `none`), `-tab flags -search bird`, `-tab about`, `-tab games`, `-tab passport`, `-tab learn -colour ke`, `-tab cards`, `-tab pairs`, `-tab flaggle -play 3` (1 is easy, 3 is hard), `-tab generator`. Code and web addresses keep the names the games started with: `learn` is True Colours, `cards` is Name That Flag, `pairs` is False Flag and `generator` is New Nation. That way old links still work.
 
 ## The web version
 

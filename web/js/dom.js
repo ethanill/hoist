@@ -28,8 +28,8 @@ const shapes = {
   lock: '<rect x="5.500" y="11" width="13" height="9" rx="2" fill="currentColor"/><path d="M8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>', open: '<rect x="5.500" y="11" width="13" height="9" rx="2"/><path d="M8.500 11V7.500a3.500 3.500 0 0 1 6.800-1.200"/>',
   save: '<path d="M7 4h10v16l-5-4-5 4z"/>', saved: '<path d="M7 4h10v16l-5-4-5 4z" fill="currentColor"/>',
   share: '<path d="M12 15V3.500M8.300 7 12 3.300 15.700 7"/><path d="M8 10.500H5.500V20.500h13V10.500H16"/>',
-  search: '<circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/>', cards: '<rect x="7" y="7.500" width="14" height="10" rx="2"/><path d="M4 14.500V6.500a2 2 0 0 1 2-2h11.500"/>',
-  same: '<circle cx="12" cy="12" r="9"/><path d="M8 10h8M8 14h8"/>', ruler: '<rect x="2.500" y="8" width="19" height="8" rx="1"/><path d="M6.500 8v3.500M10 8v2.500M13.500 8v3.500M17 8v2.500"/>',
+  search: '<circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/>',
+  ruler: '<rect x="2.500" y="8" width="19" height="8" rx="1"/><path d="M6.500 8v3.500M10 8v2.500M13.500 8v3.500M17 8v2.500"/>',
   turn: '<path d="M19.500 9A8 8 0 0 0 5 8M4.500 4v4.300h4.300M4.500 15A8 8 0 0 0 19 16M19.500 20v-4.300h-4.300"/>',
 };
 export function icon(name, className = '') {
@@ -38,6 +38,8 @@ export function icon(name, className = '') {
   return el;
 }
 export const iconButton = (name, label, onclick, className = '') => h(`button.round${className}`, { 'aria-label': label, title: label, onclick }, icon(name));
+/** The name of a game over its score, for the bar at the top. */
+export const named = (name, tally) => h('span.named', null, h('b.title', null, name), tally);
 
 /** A canvas drawn in a space of the given size, redrawn sharply whenever it is laid out at another size. */
 export function vector(w, h_, draw, props) {

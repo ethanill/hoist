@@ -27,7 +27,8 @@ struct RootView: View {
     init() {
         let start = UserDefaults.standard.string(forKey: "tab") ?? "", game = Game(rawValue: start)
         _tab = State(initialValue: game != nil ? .games : Tab(rawValue: start) ?? .flags)
-        _game = State(initialValue: game.map { [$0] } ?? [])
+        // A game that fills the screen is opened by the Games page itself.
+        _game = State(initialValue: game.flatMap { $0.fillsScreen ? nil : [$0] } ?? [])
         _opening = State(initialValue: Opening.due && start.isEmpty && UserDefaults.standard.string(forKey: "open") == nil)
     }
 

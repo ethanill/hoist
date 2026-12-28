@@ -1,9 +1,9 @@
-// The flag of the day, flashcards, and pairs that are easy to mix up.
+// True Colours: the flag of the day, and any other to colour. Name That Flag: cards to turn. False Flag: pairs that are easy to mix up.
 import { atlas, country, today } from './atlas.js';
 import { cloth, describe, drawing, PaintSheet } from './art.js';
 import { name } from './color.js';
 import { uncoloured } from './colour.js';
-import { h, icon, iconButton, vector } from './dom.js';
+import { h, icon, iconButton, named, vector } from './dom.js';
 import { go, leave } from './app.js';
 import { flagCanvas } from './flags.js';
 import { progress } from './progress.js';
@@ -12,7 +12,7 @@ import { Stage } from './stage.js';
 
 export function learnPage() {
   const body = h('div.column'), stage = new Stage({ className: 'header' });
-  const el = h('main.page.learn', { tabindex: '-1' }, h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('h1.title', null, 'Learn'), h('span')), h('div.scroll', null, body));
+  const el = h('main.page.learn', { tabindex: '-1' }, h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('h1.title', null, 'True Colours'), h('span')), h('div.scroll', null, body));
   const row = (title, detail, i, onclick) => h('button.row', { onclick }, icon(i), h('span', null, h('b', null, title), h('span', null, detail)));
 
   function render() {
@@ -26,18 +26,16 @@ export function learnPage() {
         h('span.ask', null, done ? `${c.spokenName}, from memory. Nice work.` : `Can you colour ${c.spokenName} from memory?`), flag,
         h('span.quiet', null, done ? 'Come back tomorrow for a new one.' : "Today's flag. Give it a go.")),
       h('div.rows', null,
-        row('Colour a surprise flag', `${progress.paintedCount} of ${total} in your collection`, 'brush', () => go(`#/learn/colour/${uncoloured()}`, { flag: cloth.blank })),
-        row('Flashcards', `${progress.known} of ${total} known. Get a flag right three times running to bank it. Miss it and it'll be back.`, 'cards', () => go('#/learn/cards')),
-        row('Look-alikes', `Chad or Romania? ${atlas.pairs.length} pairs that fool people, and how to tell them apart.`, 'same', () => go('#/learn/pairs'))));
+        row('Colour a surprise flag', `${progress.paintedCount} of ${total} in your collection`, 'brush', () => go(`#/learn/colour/${uncoloured()}`, { flag: cloth.blank }))));
     if (done) { stage.show(cloth.country(c.code)); stage.wake(); }
   }
-  return { el, title: 'Learn', shown: render, leave: () => leave('#/games') };
+  return { el, title: 'True Colours', shown: render, leave: () => leave('#/games') };
 }
 
 /** See the flag, name it to yourself, turn the card, say whether you knew it. */
 export function cardsPage() {
   const body = h('div.card'), tally = h('span.quiet'), recent = [today().code];
-  const el = h('main.page.cards', { tabindex: '-1' }, h('header.bar', null, h('button.text', { onclick: () => leave('#/learn') }, 'Done'), tally, h('span')), body);
+  const el = h('main.page.cards', { tabindex: '-1' }, h('header.bar', null, h('button.text', { onclick: () => leave('#/games') }, 'Done'), named('Name That Flag', tally), h('span')), body);
 
   /** Cards that were missed are far more likely, and nothing repeats within ten cards. */
   function deal() {
@@ -57,13 +55,13 @@ export function cardsPage() {
     body.replaceChildren(h('div.room', null, h('div.fit', { style: { '--aspect': String(c.aspect) } }, flag)), words, foot);
   }
   deal();
-  return { el, title: 'Flashcards', leave: () => leave('#/learn') };
+  return { el, title: 'Name That Flag', leave: () => leave('#/games') };
 }
 
 /** Two flags that look alike, one name. The answer always comes with the way to tell them apart. */
 export function pairsPage() {
   const body = h('div.quiz'), tally = h('span.quiet'), deck = shuffled(atlas.pairs);
-  const el = h('main.page.pairs', { tabindex: '-1' }, h('header.bar', null, h('button.text', { onclick: () => leave('#/learn') }, 'Done'), tally, h('span')), body);
+  const el = h('main.page.pairs', { tabindex: '-1' }, h('header.bar', null, h('button.text', { onclick: () => leave('#/games') }, 'Done'), named('False Flag', tally), h('span')), body);
   let i = 0, right = 0, run = 0;
   const count = () => { tally.textContent = `${right} right, pair ${i + 1} of ${deck.length}`; };
 
@@ -92,5 +90,5 @@ export function pairsPage() {
     body.replaceChildren(h('h1', null, `Which one is ${country(asked).spokenName}?`), h('div.choices', null, choices.map(c => c.b)), tell, h('div.foot', null, next));
   }
   ask();
-  return { el, title: 'Look-alikes', leave: () => leave('#/learn') };
+  return { el, title: 'False Flag', leave: () => leave('#/games') };
 }

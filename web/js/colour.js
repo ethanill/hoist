@@ -2,7 +2,7 @@
 import { atlas, country } from './atlas.js';
 import { cloth, drawing, PaintSheet } from './art.js';
 import { names } from './color.js';
-import { h, vector, wait } from './dom.js';
+import { h, named, vector, wait } from './dom.js';
 import { leave, rename } from './app.js';
 import { flagCanvas } from './flags.js';
 import { turn } from './passage.js';
@@ -18,7 +18,7 @@ export function uncoloured(besides) {
 
 export function colourPage(code) {
   const body = h('div.board'), tally = h('span.quiet');
-  const el = h('main.page.colour', { tabindex: '-1' }, h('header.bar', null, h('button.text', { onclick: () => leave('#/learn') }, 'Done'), tally, h('span')), body);
+  const el = h('main.page.colour', { tabindex: '-1' }, h('header.bar', null, h('button.text', { onclick: () => leave('#/learn') }, 'Done'), named('True Colours', tally), h('span')), body);
   const page = { el, title: `Colour ${country(code).spokenName}`, leave: () => leave('#/learn') };
 
   async function deal() {

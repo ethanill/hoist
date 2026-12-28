@@ -404,6 +404,14 @@ final class StampTests: XCTestCase {
         XCTAssertNotNil(p.stamps["maker"])
     }
 
+    /// The games were renamed. The stamps must say what the games are called now, and old addresses and launch arguments must still find them.
+    func testGamesAreCalledTheSameEverywhere() {
+        for (id, name) in ["cards": "Name That Flag", "pairs": "False Flag", "maker": "New Nation"] { XCTAssertTrue(Stamp.find(id)!.task.contains(name), id) }
+        XCTAssertEqual(Stamp.pages, ["Flaggle", "The other games"])
+        XCTAssertEqual(["flaggle", "learn", "cards", "pairs", "generator", "passport"].compactMap(Game.init).count, 6)
+        XCTAssertEqual(["learn", "cards", "pairs"].compactMap(Game.init).map(\.fillsScreen), [false, true, true])
+    }
+
     func testEveryStampCanBeDrawn() {
         XCTAssertEqual(Set(Stamp.all.map(\.id)).count, 13)
         XCTAssertEqual([0, 1].map { p in Stamp.all.count { $0.page == p } }, [7, 6])

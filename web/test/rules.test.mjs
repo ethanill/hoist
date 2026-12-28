@@ -135,6 +135,18 @@ test('stamps are earned for the same things as in the app', () => {
   assert.deepEqual(new Set(app.stamps.flatMap(s => s.due)), new Set(atlas.stamps.map(s => s.id)), 'every stamp can be earned');
 });
 
+test('the games are called the same on the Games page, on their own pages and on the stamps', () => {
+  const code = f => readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), games = code('games'), said = JSON.stringify(atlas.passport);
+  assert.deepEqual(atlas.passport.pages, ['Flaggle', 'The other games']);
+  for (const [name, hash, page] of [['Flaggle', '#/flaggle', 'flaggle'], ['True Colours', '#/learn', 'learn'], ['Name That Flag', '#/learn/cards', 'learn'], ['False Flag', '#/learn/pairs', 'learn'], ['New Nation', '#/generator', 'generator']]) {
+    assert.ok(games.includes(`entry('${hash}', '${name}'`), name);
+    assert.ok(code(page).includes(`title: '${name}'`), name);
+  }
+  const tasks = JSON.stringify(atlas.stamps ?? atlas.passport.stamps ?? said);
+  for (const name of ['Name That Flag', 'False Flag', 'New Nation']) assert.ok(tasks.includes(name), name);
+  assert.ok(!/flashcard|generator|look-alike/i.test(tasks), 'an old name is left on a stamp');
+});
+
 test('stamps keep to their page and clear of each other and of its title', () => {
   const { width: W, scale } = atlas.passport;
   // The outline of a stamp: the tightest ring round everything drawn in it.

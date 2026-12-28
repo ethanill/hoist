@@ -1,4 +1,4 @@
-// The flag generator: the stripes of one flag, the colours of another, the emblem of a third.
+// New Nation: the stripes of one flag, the colours of another, the emblem of a third.
 import { atlas, country } from './atlas.js';
 import { cloth, compose, picture } from './art.js';
 import { h, icon, iconButton, vector } from './dom.js';
@@ -18,7 +18,7 @@ export function generatorPage() {
   const save = iconButton('save', 'Save to your inventions', () => { progress.toggleDesign(recipe); render(); });
   const shuffler = h('button.filled', { onclick() { set(shuffle(recipe, locked), true); } }, icon('shuffle'), 'Shuffle');
   const el = h('main.page.generator', { tabindex: '-1' },
-    h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('h1.title', null, 'Flag generator'), h('span.pair', null, save, iconButton('share', 'Share', share))),
+    h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('h1.title', null, 'New Nation'), h('span.pair', null, save, iconButton('share', 'Share', share))),
     h('div.showing', null, h('div.frame', null, flag, stage.el), title), h('div.scroll', null, made), h('div.foot', null, shuffler));
   let timer = 0;
 
@@ -77,5 +77,5 @@ export function generatorPage() {
   }
 
   set(design());
-  return { el, title: 'Flag generator', leave: () => leave('#/games'), shown: () => stage.wake() };
+  return { el, title: 'New Nation', leave: () => leave('#/games'), shown: () => stage.wake() };
 }

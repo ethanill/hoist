@@ -1,11 +1,9 @@
 import SwiftUI
 
+/// True Colours: the flag of the day, and any other to colour from memory.
 struct LearnView: View {
-    enum Activity: String, Identifiable { case cards, pairs; var id: String { rawValue } }
-
     @Environment(Progress.self) private var progress
     @State private var colouring: Country? = UserDefaults.standard.string(forKey: "colour").flatMap(Atlas.shared.find)
-    @State private var activity = Activity(rawValue: UserDefaults.standard.string(forKey: "activity") ?? "")
     @State private var today = Atlas.shared.today()
 
     private var total: Int { Atlas.shared.countries.count }
@@ -14,15 +12,9 @@ struct LearnView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 36) {
                 todayFlag
-                VStack(alignment: .leading, spacing: 0) {
-                    row("Colour a surprise flag", "\(progress.painted.count) of \(total) in your collection", "paintbrush.pointed") {
-                        let c = Atlas.shared.countries.filter { !progress.painted.contains($0.code) }.randomElement() ?? today
-                        Passage.turn(.only(.blank)) { colouring = c }
-                    }
-                    Divider().overlay(Theme.line)
-                    row("Flashcards", "\(progress.knownCount) of \(total) known. Get a flag right three times running to bank it. Miss it and it'll be back.", "rectangle.on.rectangle.angled") { Passage.turn { activity = .cards } }
-                    Divider().overlay(Theme.line)
-                    row("Look-alikes", "Chad or Romania? \(LookAlike.all.count) pairs that fool people, and how to tell them apart.", "equal.circle") { Passage.turn { activity = .pairs } }
+                row("Colour a surprise flag", "\(progress.painted.count) of \(total) in your collection", "paintbrush.pointed") {
+                    let c = Atlas.shared.countries.filter { !progress.painted.contains($0.code) }.randomElement() ?? today
+                    Passage.turn(.only(.blank)) { colouring = c }
                 }
             }
             .padding(20)
@@ -30,19 +22,10 @@ struct LearnView: View {
             .frame(maxWidth: .infinity)
         }
         .paperPage()
-        .navigationTitle("Learn")
-        .toolbar { ToolbarItem(placement: .principal) { PageTitle("Learn") } }
+        .navigationTitle("True Colours")
+        .toolbar { ToolbarItem(placement: .principal) { PageTitle("True Colours") } }
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $colouring) { ColourSession(first: $0).tellsOfStamps() }
-        .fullScreenCover(item: $activity) { a in
-            Group {
-                switch a {
-                case .cards: Flashcards()
-                case .pairs: LookAlikeQuiz()
-                }
-            }
-            .tellsOfStamps()
-        }
     }
 
     /// The day's flag, blank. Tapping anywhere on it starts colouring.
@@ -92,7 +75,7 @@ struct LearnView: View {
     }
 }
 
-/// See the flag, name it to yourself, turn the card, say whether you knew it.
+/// Name That Flag: see the flag, name it to yourself, turn the card, say whether you knew it.
 struct Flashcards: View {
     @Environment(Progress.self) private var progress
     @Environment(\.dismiss) private var dismiss
@@ -140,7 +123,7 @@ struct Flashcards: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 ToolbarItem(placement: .principal) {
-                    Text("\(progress.learningCount) learning, \(progress.knownCount) known").font(.subheadline).foregroundStyle(Theme.haze)
+                    GameTitle("Name That Flag", "\(progress.learningCount) learning, \(progress.knownCount) known")
                 }
             }
             .onAppear { deal() }
@@ -162,7 +145,7 @@ struct Flashcards: View {
     }
 }
 
-/// Two flags that look alike, one name. The answer always comes with the way to tell them apart.
+/// False Flag: two flags that look alike, one name. The answer always comes with the way to tell them apart.
 struct LookAlikeQuiz: View {
     @Environment(Progress.self) private var progress
     @Environment(\.dismiss) private var dismiss
@@ -224,7 +207,7 @@ struct LookAlikeQuiz: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 ToolbarItem(placement: .principal) {
-                    Text("\(right) right, pair \(i + 1) of \(deck.count)").font(.subheadline).foregroundStyle(Theme.haze)
+                    GameTitle("False Flag", "\(right) right, pair \(i + 1) of \(deck.count)")
                 }
             }
             .sensoryFeedback(trigger: picked) { _, new in new == nil ? nil : new == asked ? .success : .error }

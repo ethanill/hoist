@@ -5,13 +5,14 @@
   --signal: #ffc72b; /* signal flag Q: only for flags coloured from memory */
   /* The inks of the stamps, and the cover of the passport they are in. */
   --blue: #274b8a; --green: #1e6a49; --red: #a5342f; --violet: #5d3f88; --black: #2b313a; --gold: #a67a10; --leaf: #f1f5f8; --cover: #1b2c44; --gilt: #dbe3ec;
+  --card: #fdfdfe; /* what a flag is printed on when it is a thing in your hand */
   --bodoni: "Bodoni 72", "Bodoni 72 Oldstyle", "Bodoni Moda", "Bodoni MT", Didot, "Playfair Display", Georgia, serif;
   --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px); --tabs: 0px; --tall: 210px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root { --paper: #0d1218; --cloud: #1b242d; --ink: #eef2f6; --haze: #9dabb8; --line: #34404b; --right: #6fd3a0; --wrong: #ff8a7e; --rim: rgb(255 255 255 / .5);
-    --blue: #92b2ea; --green: #7fc8a3; --red: #ee978d; --violet: #bfa3e4; --black: #c5ced8; --gold: #cfa548; --leaf: #1a232c; --cover: #32475f; }
+    --blue: #92b2ea; --green: #7fc8a3; --red: #ee978d; --violet: #bfa3e4; --black: #c5ced8; --gold: #cfa548; --leaf: #1a232c; --cover: #32475f; --card: #dfe6ed; }
 }
 * { box-sizing: border-box; margin: 0; }
 html { font: 17px/1.350 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; height: 100%; background: var(--paper); }
@@ -46,6 +47,10 @@ main:focus, main:focus-visible { outline: 0; }
 .bar > :first-child { justify-self: start; }
 .title { font-size: min(1.450rem, 6.400vw); text-align: center; white-space: nowrap; }
 .bar .quiet { font-size: min(.880rem, 19px); text-align: center; }
+/* What game this is, over how it is going. */
+.named { display: grid; justify-items: center; gap: 1px; }
+.named .title { font-size: min(1.200rem, 5.600vw, 25px); }
+.named .quiet { font-size: min(.780rem, 16px); }
 .round { width: var(--button); height: var(--button); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .pair { display: flex; gap: 2px; }
 .text { font-size: min(1rem, 24px); padding: 10px 8px; }
@@ -95,7 +100,7 @@ main:focus, main:focus-visible { outline: 0; }
 .pick:focus-within { outline: 2.500px solid var(--ink); outline-offset: 2px; }
 .list { padding: 8px 40px 16px 16px; max-width: 1180px; }
 .letter { display: grid; grid-template-columns: 30px 1fr; gap: 8px; margin-bottom: 26px; }
-.letter > h2 { font-size: min(2.700rem, 48px); line-height: .95; }
+.letter > h2 { font-size: min(2.350rem, 40px); line-height: .95; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(88px, 3.600rem), 1fr)); gap: 16px 14px; align-items: start; }
 .cell { display: block; width: 100%; -webkit-touch-callout: none; }
 .name { display: block; font-size: .765rem; font-weight: 500; line-height: 1.250; margin-top: 6px; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
@@ -165,54 +170,83 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .arcade .scroll, .colophon .scroll { margin-top: var(--top); }
 
 /* Games */
-/* The panels share out the screen, up to a point. Large text can still make them taller. */
-.arcade .column { display: flex; flex-direction: column; min-height: min(100%, 1130px); max-width: 1120px; padding-top: 0; }
-.masthead { position: relative; flex: none; height: 128px; display: flex; align-items: center; }
+.arcade .column { max-width: 1120px; padding-top: 0; }
+.masthead { position: relative; height: 128px; display: flex; align-items: center; }
 .masthead .stage { position: absolute; inset: 0 -20px; width: calc(100% + 40px); height: 100%; }
 .masthead .stage, .colophon .header { pointer-events: auto; touch-action: manipulation; }
-.masthead h1 { position: relative; font-size: min(3.700rem, 18vw); }
-.games { flex: 1; display: grid; grid-auto-rows: 1fr; gap: 14px; }
+.masthead h1 { position: relative; font-size: min(3.700rem, 16vw); }
+@media (max-width: 699px) { .masthead { margin-bottom: 8px; } }
+.games { container-type: inline-size; }
+.panels { display: grid; gap: 14px; }
 /* Words and picture sit side by side. When there is no room for both, the picture goes on top. */
 .entry { display: flex; flex-wrap: wrap-reverse; align-items: center; align-content: center; gap: 14px; --side: 16px; padding: 16px var(--side); border-radius: 14px; background: var(--cloud); }
 .what { flex: 1 1 7.600rem; display: flex; flex-direction: column; gap: 5px; font-size: .880rem; }
 .what b { font: 400 2rem/1.050 var(--bodoni); }
 .what span { text-wrap: pretty; }
 .now { color: var(--haze); margin-top: 3px; }
-.picture { flex: 1.300 1 100px; display: grid; place-items: center; --high: 8rem; --small: 20px; }
+.picture { flex: 1.300 1 100px; display: grid; place-items: center; --high: 7rem; --small: 18px; }
 .fit { display: block; }
 .picture .fit { width: min(100%, calc(var(--high) * var(--aspect))); filter: drop-shadow(0 0 1px var(--rim)); }
 .picture .fit > canvas { display: block; width: 100%; }
-.over { display: grid; gap: 11px; width: 100%; justify-items: center; }
+.over { display: grid; gap: calc(var(--small) * .550); width: 100%; justify-items: center; }
 .under { display: flex; gap: calc(var(--small) * .350); align-items: center; justify-content: center; }
 .under .flag { height: var(--small); width: auto; }
 .under .swatch.wide { width: calc(var(--small) * 1.500); height: var(--small); border-radius: 0; }
 .under .crop { width: var(--small); height: var(--small); overflow: hidden; box-shadow: 0 0 1px var(--rim); }
 .pots i { width: calc(var(--small) * .900); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 1px var(--rim); }
-.four { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; width: 100%; max-width: 19rem; }
-.four > span { position: relative; }
+.few { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; width: 100%; max-width: 19rem; }
+.few > span { position: relative; }
+.few > :nth-child(-n + 2) { display: none; }
 /* A name on its way to its flag, as it looks when it is being dragged. */
-.four b { position: absolute; right: -9px; bottom: -11px; padding: 5px 10px; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 14px; line-height: 1.150; font-weight: 600; white-space: nowrap; rotate: -6deg; box-shadow: 0 5px 14px rgb(0 0 0 / .32); }
-@media (max-height: 740px) { .masthead { height: 104px; } .games { grid-auto-rows: auto; } }
-@media (min-width: 700px) and (orientation: landscape) {
-  .arcade .column { min-height: min(100%, 750px); }
-  .games { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-  .entry { flex-flow: column-reverse; align-items: stretch; justify-content: flex-end; gap: 20px; --side: 22px; padding: 22px var(--side); }
-  .picture { flex: 1 1 auto; --high: 11rem; --small: 26px; }
-  .what { flex: 0 0 auto; min-height: 7.400rem; font-size: .940rem; }
-  .what b { font-size: 2.300rem; }
+.few b { position: absolute; right: -4px; bottom: -11px; padding: 5px 10px; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 14px; line-height: 1.150; font-weight: 600; white-space: nowrap; rotate: -6deg; box-shadow: 0 5px 14px rgb(0 0 0 / .32); }
+/* Cards that have been dealt a little untidily. */
+.pack { position: relative; width: calc(var(--high) * 1.560); height: calc(var(--high) * 1.140); }
+.pack > span { position: absolute; inset: 0; margin: auto; width: calc(var(--high) * 1.320); height: var(--high); padding: calc(var(--high) * .080); border-radius: calc(var(--high) * .090); background: var(--card); box-shadow: 0 1px 4px rgb(0 0 0 / .32); display: grid; place-items: center; }
+.pack .flag { max-width: 100%; max-height: 100%; }
+.pack > :nth-child(1) { rotate: 11deg; translate: 8% 3%; }
+.pack > :nth-child(2) { rotate: -10deg; translate: -8% 2%; }
+.pack > :nth-child(3) { rotate: 1.500deg; }
+.twins { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: calc(var(--high) * 2.700); padding-bottom: 17px; }
+.twins b { position: absolute; left: 50%; bottom: 0; translate: -50%; rotate: -2deg; padding: 4px 9px; border-radius: 3px; background: var(--card); color: #0d1117; font-size: 12px; line-height: 1.150; font-weight: 600; white-space: nowrap; box-shadow: 0 1px 4px rgb(0 0 0 / .34); }
+/* In a single column only Flaggle may have its picture at the side. */
+.entry:not(.lead) .picture { flex-basis: 100%; }
+/* Flaggle across the top, and the others in pairs. */
+@container (min-width: 18.500em) {
+  .panels { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .lead { grid-column: 1 / -1; flex-wrap: nowrap; gap: 18px; }
+  .lead .picture { flex-grow: .800; }
+  .lead .what b { font-size: 2.500rem; }
+  .entry:not(.lead) { flex-flow: column-reverse; align-items: stretch; justify-content: flex-end; gap: 12px; --side: 14px; padding: 14px var(--side); }
+  .entry:not(.lead) .what { flex: 1 1 auto; font-size: .840rem; gap: 4px; }
+  .entry:not(.lead) .what b { font-size: clamp(1rem, 5.900cqi, 2rem); }
+  .entry:not(.lead) .now { margin-top: auto; padding-top: 3px; }
+  .entry:not(.lead) .picture { flex: none; height: calc(var(--high) * 1.360); --high: 4.500rem; --small: 15px; }
 }
-@media (min-width: 700px) and (orientation: portrait) { .entry { --side: 32px; padding: 24px var(--side); } .picture { --high: 10rem; --small: 26px; } .what { font-size: 1rem; } .what b { font-size: 2.600rem; } }
-@media (min-width: 700px) and (orientation: landscape) and (max-height: 820px) { .masthead { height: 92px; } .picture { --high: 9.400rem; --small: 22px; } .entry { --side: 20px; padding: 18px var(--side); gap: 14px; } }
+@container (min-width: 30em) {
+  .panels { gap: 18px; }
+  .panels > .entry { --side: 26px; padding: 22px var(--side); }
+  .lead .what { font-size: 1rem; }
+  .lead .picture { flex-grow: 1.300; }
+  .lead .what b { font-size: 3rem; }
+  .entry:not(.lead) .what { font-size: .940rem; }
+  .entry:not(.lead) .picture { --high: 7rem; --small: 22px; }
+}
+/* With more room, Flaggle has True Colours beside it and the other three below. */
+@container (min-width: 43em) {
+  .panels { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .panels > .entry { grid-column: span 2; --side: 22px; padding: 20px var(--side); }
+  .panels > .lead { grid-column: span 4; gap: 26px; }
+  .lead .picture { flex-grow: 1.500; }
+  .few { grid-template-columns: repeat(3, 1fr); max-width: 25rem; }
+  .few > :nth-child(-n + 2) { display: block; }
+  .few b { right: -9px; }
+  .entry:not(.lead) .what b { font-size: 1.900rem; }
+  .entry:not(.lead) .picture { --high: 6.600rem; }
+}
+@media (max-height: 820px) { .masthead { height: 104px; } @container (min-width: 43em) { .panels > .entry { --side: 20px; padding: 16px var(--side); } .entry:not(.lead) .picture { --high: 5.400rem; --small: 18px; } } }
 @media (max-height: 480px) and (min-width: 560px) {
   .masthead { height: 60px; }
   .masthead h1 { font-size: min(2.200rem, 48px); }
-  .entry { --side: 16px; padding: 14px var(--side); gap: 10px; }
-  .picture { --high: 4.300rem; --small: 16px; }
-  .four { max-width: 7.800rem; gap: 6px; }
-  .four b { font-size: 11px; padding: 3px 7px; }
-  .over { gap: 7px; }
-  .what { min-height: 6.600rem; font-size: .800rem; gap: 2px; }
-  .what b { font-size: 1.700rem; }
 }
 
 .seals .stamp { width: auto; height: 78px; rotate: -7deg; }
@@ -226,13 +260,13 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .front { position: relative; z-index: 1; flex: 0 0 66%; display: flex; align-items: center; padding: 14px 14px 14px 28px; border-radius: var(--round); background: linear-gradient(to right, transparent 11px, rgb(0 0 0 / .32) 13px, rgb(255 255 255 / .1) 16px, transparent 19px) var(--cover); color: var(--gilt); box-shadow: 3px 0 9px rgb(0 0 0 / .34); }
 .front .what { flex: 1 1 0; min-height: 0; }
 .front .now { color: inherit; opacity: .78; }
-.front .crest { display: none; position: absolute; right: 14px; top: 13px; width: 46px; }
+.front .crest { display: none; position: absolute; right: 14px; top: 12px; width: 40px; }
 @container (min-width: 18.600rem) { .front .crest { display: block; } } /* or it would touch the title */
 .peek { position: relative; flex: 1; min-width: 0; margin: 5px 5px 5px -14px; padding-left: 14px; border-radius: 0 12px 12px 0; background: var(--leaf); overflow: hidden; display: grid; place-items: center; }
 .peek .print { inset: auto; left: 50%; top: 50%; width: 560px; height: 180px; translate: -50% -50%; opacity: .55; }
-.peek .seals { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.peek .seals { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 /* Each fits a box, --bw by --bh, as some are much wider than others. */
-.peek .stamp { --bw: min(88px, 25cqw); --bh: 58px; width: min(var(--bw), calc(var(--bh) * var(--r))); height: auto; }
+.peek .stamp { --bw: min(84px, 24cqw); --bh: 50px; width: min(var(--bw), calc(var(--bh) * var(--r))); height: auto; }
 .peek .stamp:nth-child(n+3) { display: none; }
 @container (min-width: 660px) {
   .front { flex-basis: 58%; gap: 20px; padding: 16px 24px 16px 34px; }
@@ -307,7 +341,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .toast { position: fixed; z-index: 50; left: 50%; top: calc(var(--top) + 6px); translate: -50% 0; width: max-content; max-width: min(calc(100% - 24px), 440px); animation: drop .260s ease-out; border-radius: 14px; box-shadow: 0 5px 20px rgb(0 0 0 / .28); }
 @keyframes drop { from { translate: -50% -130%; } }
 
-/* Learn */
+/* True Colours, Name That Flag and False Flag */
 .learn .column { display: flex; flex-direction: column; gap: 32px; }
 .daily { display: flex; flex-direction: column; gap: 14px; }
 .daily .ask { font-size: min(2.200rem, 11vw); }
@@ -354,7 +388,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 
 /* Flaggle */
 .flaggle .column { display: flex; flex-direction: column; padding-top: 0; }
-.flaggle .header { width: calc(100% + 40px); height: 170px; margin: -14px -20px -14px; }
+.flaggle .header { width: calc(100% + 40px); height: 170px; margin: -14px -20px -2px; }
 .flaggle h1 { font-size: min(3.700rem, 18vw); margin-bottom: 8px; }
 .levels { display: grid; gap: 12px; margin-top: 18px; }
 .level { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; background: var(--cloud); border-radius: 14px; padding: 12px 15px; font-size: .880rem; text-align: left; }
@@ -464,7 +498,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 [data-mark=mixed] i { background: var(--wrong); }
 [data-mark=missed] i { border: 2px solid var(--haze); }
 
-/* Generator */
+/* New Nation */
 .showing { padding: 8px 28px 6px; flex: none; text-align: center; }
 .showing h2 { font-size: min(2.600rem, 12vw); margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .frame { position: relative; height: min(230px, 28vh, calc((100vw - 56px) / 1.5)); display: grid; place-items: center; container-type: size; }
@@ -547,6 +581,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
   .marked { grid-template-columns: repeat(auto-fill, minmax(max(130px, 7rem), 1fr)); gap: 26px 20px; }
   .marked b, .said { font-size: .940rem; }
   .letter { grid-template-columns: 44px 1fr; margin-bottom: 34px; }
+  .letter > h2 { font-size: min(2.700rem, 48px); }
   .scrub { right: 8px; }
   .tag:hover { box-shadow: inset 0 0 0 1.500px var(--line); }
 }

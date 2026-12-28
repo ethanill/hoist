@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Colour a flag from memory: pick a colour, tap an area, check your work.
+/// True Colours, one flag: pick a colour, tap an area, check your work.
 struct ColourSession: View {
     let first: Country
     @Environment(Progress.self) private var progress
@@ -16,9 +16,7 @@ struct ColourSession: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                     ToolbarItem(placement: .principal) {
-                        Text("\(progress.painted.count) of \(Atlas.shared.countries.count) coloured")
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.haze)
+                        GameTitle("True Colours", "\(progress.painted.count) of \(Atlas.shared.countries.count) coloured")
                     }
                 }
         }

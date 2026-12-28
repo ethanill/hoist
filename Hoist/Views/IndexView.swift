@@ -104,19 +104,23 @@ struct IndexView: View {
 }
 
 private struct LetterSection: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let letter: String
     let flags: [Country]
     let painted: Set<String>
     let open: (Country) -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: 8) {
+            // M is the widest there is, and it has to stay clear of its flags.
             Text(letter)
-                .font(.bodoni(46, relativeTo: .largeTitle))
+                .font(.bodoni(40, relativeTo: .largeTitle))
+                .lineLimit(1)
+                .minimumScaleFactor(0.3)
                 .foregroundStyle(Theme.ink)
-                .frame(width: 28, alignment: .leading)
+                .frame(width: 30, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: IndexCell.columns, alignment: .leading, spacing: 16) {
+            LazyVGrid(columns: IndexCell.columns(textSize), alignment: .leading, spacing: 16) {
                 ForEach(flags) { c in
                     Button { open(c) } label: { IndexCell(country: c, painted: painted.contains(c.code)) }
                         .buttonStyle(.plain)
@@ -128,6 +132,7 @@ private struct LetterSection: View {
 
 /// Flags that show what was searched for, each with the thing that matched.
 private struct FoundSection: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let hits: [FlagSearch.Hit]
     let sought: String
     let insteadOf: String?
@@ -147,7 +152,7 @@ private struct FoundSection: View {
                         .foregroundStyle(Theme.haze)
                 }
             }
-            LazyVGrid(columns: IndexCell.columns, alignment: .leading, spacing: 18) {
+            LazyVGrid(columns: IndexCell.columns(textSize), alignment: .leading, spacing: 18) {
                 ForEach(hits) { h in
                     Button { open(h.country) } label: { IndexCell(country: h.country, painted: painted.contains(h.country.code), why: h.why) }
                         .buttonStyle(.plain)
@@ -160,8 +165,10 @@ private struct FoundSection: View {
 }
 
 private struct IndexCell: View {
-    static let columns = [GridItem(.adaptive(minimum: 88, maximum: 170), spacing: 14, alignment: .top)]
+    /// Fewer flags go across when the text is very large, so that there is room for their names.
+    static func columns(_ size: DynamicTypeSize) -> [GridItem] { [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 140 : 88, maximum: 170), spacing: 14, alignment: .top)] }
 
+    @Environment(\.dynamicTypeSize) private var textSize
     let country: Country
     let painted: Bool
     var why: [String] = []
@@ -177,6 +184,7 @@ private struct IndexCell: View {
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(3)
+                    .minimumScaleFactor(0.7)
                     .multilineTextAlignment(.leading)
                 if painted {
                     Image(systemName: "paintbrush.pointed.fill")

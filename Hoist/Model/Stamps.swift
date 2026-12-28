@@ -28,7 +28,7 @@ struct Stamp: Identifiable, Sendable {
     /// What to do for it.
     let task: String
     let ink: Ink
-    /// 0 is the page for Flaggle, 1 the page for Learn and the generator.
+    /// 0 is the page for Flaggle, 1 the page for the other games.
     let page: Int
     let width, height: Double
     /// On a page that is wider than it is high, and on one that is higher than it is wide.
@@ -38,7 +38,7 @@ struct Stamp: Identifiable, Sendable {
     /// How large it is on its page. The other stamps for Flaggle make room for the top prize.
     var fit: Double { ink == .gold ? 1.2 : page == 0 ? 0.95 : 1 }
 
-    static let pages = ["Flaggle", "Learn and Generator"]
+    static let pages = ["Flaggle", "The other games"]
     /// Pages are 350 across. Stamps are drawn larger on the high ones, which have more room.
     static let pageWidth = 350.0, lowHeight = 292.0, tallHeight = 440.0, tallScale = 1.26
 }
@@ -152,19 +152,19 @@ extension Stamp {
               low: Place(296.4, 238.9, 10.1), tall: Place(283.3, 380.4, -5), marks: [
                 .line(sides(6, 49, 43, 48, 0), 2.6), .line(sides(6, 49, 43, 43.6, 0), 0.9),
                 .words("FROM MEMORY", x: 49, y: 20.5, size: 8), .words("50", x: 49, y: 54, size: 42), .words("FLAGS", x: 49, y: 66, size: 12), .words("{date}", x: 49, y: 76, size: 8.6)]),
-        Stamp(id: "cards", title: "Known by sight", task: "Learn 25 flashcards by heart: three right in a row for each.", ink: .black, page: 1, width: 104, height: 84,
+        Stamp(id: "cards", title: "Known by sight", task: "Learn 25 flags by heart in Name That Flag: three right in a row for each.", ink: .black, page: 1, width: 104, height: 84,
               low: Place(64.1, 83.1, -5.9), tall: Place(131.1, 96.1, 6.7), marks: [
                 .line("M88 70L102.5 70L102.5 1.5L18 1.5L18 13", 1.6), .line("M1.5 14.5L87 14.5L87 82.5L1.5 82.5Z", 2.6),
                 .words("25", x: 44, y: 51, size: 36), .words("KNOWN BY SIGHT", x: 44, y: 63, size: 11), .words("{date}", x: 44, y: 75, size: 9)]),
-        Stamp(id: "pairs", title: "Ten in a row", task: "Get ten look-alike pairs right in a row.", ink: .red, page: 1, width: 112, height: 88,
+        Stamp(id: "pairs", title: "Ten in a row", task: "Get ten pairs right in a row in False Flag.", ink: .red, page: 1, width: 112, height: 88,
               low: Place(97.1, 186.2, 14.7), tall: Place(263.3, 163.7, 9.6), marks: [
                 .line(ring(38, 31, 29.6), 2.4), .line(ring(74, 31, 29.6), 2.4),
-                .words("LOOK", x: 25, y: 34.5, size: 10.5), .words("10", x: 56, y: 38, size: 20), .words("ALIKE", x: 87.5, y: 34.5, size: 10.5),
+                .words("FALSE", x: 25, y: 34.5, size: 10.5), .words("10", x: 56, y: 38, size: 20), .words("FLAG", x: 87.5, y: 34.5, size: 10.5),
                 .words("TEN IN A ROW", x: 56, y: 75, size: 15), .words("{date}", x: 56, y: 86, size: 9)]),
-        Stamp(id: "maker", title: "Flag maker", task: "Invent a flag in the generator and save it.", ink: .green, page: 1, width: 112, height: 80,
+        Stamp(id: "maker", title: "Flag maker", task: "Invent a flag in New Nation and save it.", ink: .green, page: 1, width: 112, height: 80,
               low: Place(277.9, 131.1, -14.2), tall: Place(213.9, 286.2, -9.5), marks: [
                 .line("M3 1L3 79", 3.6), .line("M8 6L110 6L95 36L110 66L8 66Z", 2.6),
-                .words("GENERATOR", x: 50, y: 20, size: 10), .words("FLAG MAKER", x: 51.5, y: 41, size: 16.2), .words("{date}", x: 50, y: 56, size: 9.4)]),
+                .words("NEW NATION", x: 50, y: 20, size: 10), .words("FLAG MAKER", x: 51.5, y: 41, size: 16.2), .words("{date}", x: 50, y: 56, size: 9.4)]),
     ]
 
     static func find(_ id: String) -> Stamp? { all.first { $0.id == id } }

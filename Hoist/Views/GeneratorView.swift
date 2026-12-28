@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// New Nation: the stripes of one flag, the colours of another, the emblem of a third.
 struct GeneratorView: View {
     @Binding var recipe: Recipe
     @Binding var locked: Set<Mixer.Slot>
@@ -81,10 +82,10 @@ struct GeneratorView: View {
                 .background(Theme.paper)
         }
         .paperPage()
-        .navigationTitle("Flag generator")
+        .navigationTitle("New Nation")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) { PageTitle("Flag generator") }
+            ToolbarItem(placement: .principal) { PageTitle("New Nation") }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { isSaved ? progress.remove(recipe) : progress.save(recipe) } label: {
                     Label(isSaved ? "Remove from your inventions" : "Save to your inventions", systemImage: isSaved ? "bookmark.fill" : "bookmark")
