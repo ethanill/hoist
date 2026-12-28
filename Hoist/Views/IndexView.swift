@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// A page opened from the index.
-enum FlagStep: Hashable {
-    case globe, flag(Country)
-}
-
 struct IndexView: View {
     @Binding var path: [FlagStep]
 
@@ -96,7 +91,7 @@ struct IndexView: View {
             .navigationDestination(for: FlagStep.self) { step in
                 switch step {
                 case .globe: GlobeView(hand: hand, open: open) { Flight.home(hand) { path.removeAll() } }
-                case .flag(let c): FlagDetail(country: c)
+                default: FlagStepPage(step: step, path: $path)
                 }
             }
         }

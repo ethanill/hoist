@@ -1,5 +1,6 @@
 import Metal
 import simd
+import SwiftUI
 import XCTest
 @testable import Hoist
 
@@ -20,6 +21,7 @@ final class ContentTests: XCTestCase {
     func testEveryFlagHasSources() {
         let s = Sources.shared
         XCTAssertFalse(s.about.isEmpty)
+        XCTAssertEqual([s.by.about, s.by.title, s.by.url.absoluteString], ["Built by", "Ethan Illingworth", "https://github.com/ethanill/hoist"])
         XCTAssertTrue(s.main.allSatisfy { $0.about?.isEmpty == false })
         XCTAssertEqual(Set(s.flags.keys), Set(atlas.countries.map(\.code)))
         for (code, links) in s.flags { XCTAssertTrue(!links.isEmpty && links.allSatisfy { $0.url.scheme == "https" }, code) }
@@ -294,6 +296,19 @@ final class FlaggleTests: XCTestCase {
                     XCTAssertTrue(b.minX > a.maxX && b.minY == a.minY || b.minY > a.maxY && b.minX == 0)
                 }
                 XCTAssertTrue(boxes.frames.allSatisfy { room.insetBy(dx: -0.5, dy: -0.5).contains($0) && $0.height >= 24 })
+            }
+        }
+        // The ten of an easy round have a line each, evenly spread from the top to the bottom.
+        for (width, height) in [(375, 599), (375, 680), (402, 730), (440, 808), (620, 1100), (620, 700)] as [(CGFloat, CGFloat)] {
+            for _ in 0..<40 {
+                let boxes = NameBoxes(FlaggleRound(.easy, from: all).names.map { Atlas.shared[$0].spokenName }, in: CGSize(width: width, height: height), most: 17)
+                XCTAssertEqual(boxes.size, 17)
+                XCTAssertTrue(boxes.frames.allSatisfy { $0.minX == 0 && $0.maxX <= width - boxes.flags - 19.5 && $0.height >= 40 })
+                XCTAssertEqual(boxes.frames.last!.maxY, height - 24, accuracy: 0.5)
+                let gaps = zip(boxes.frames, boxes.frames.dropFirst()).map { $1.minY - $0.maxY }
+                XCTAssertGreaterThanOrEqual(gaps[0], 8)
+                XCTAssertEqual(gaps.max()!, gaps.min()!, accuracy: 0.01)
+                XCTAssertLessThanOrEqual(boxes.reach, gaps[0] / 2 + 0.01, "one drop must not land on two names")
             }
         }
         // The longest names that one round could ever hold, on the smallest phone.
@@ -651,6 +666,14 @@ final class PaintingTests: XCTestCase {
     }
 }
 
+@Observable private final class Steps { var path: [FlagStep] = [] }
+private struct Pages: View {
+    @Bindable var steps: Steps
+    var body: some View {
+        NavigationStack(path: $steps.path) { Color.clear.navigationDestination(for: FlagStep.self) { FlagStepPage(step: $0, path: $steps.path) } }
+    }
+}
+
 @MainActor
 final class GlobeTests: XCTestCase {
     private func world() async throws -> World {
@@ -817,6 +840,79 @@ final class GlobeTests: XCTestCase {
         XCTAssertNil(hand.held.star)
         hand.reset()
         XCTAssertTrue(hand.idle)
+    }
+
+    /// The way in to any country runs into the globe without a jump, and ends at that country.
+    func testRaisingAnyFlagLeadsToItsCountry() async throws {
+        let w = try await world()
+        for size in [CGSize(width: 393, height: 852), CGSize(width: 1133, height: 744)] {
+            for m in w.men {
+                let code = GlobePlace.all[m.index].code, to = World.Held.at(m.home)
+                func see(_ t: Double) -> World.View { w.raising(m.index, t, to: to, time: t, size: size, scale: 2, dark: false) }
+                let a = see(World.whole - 1e-7), b = see(World.whole)
+                for (x, y) in [(a.eye, b.eye), (a.at, b.at), (a.up, b.up)] { XCTAssertLessThan(simd_distance(x, y), 1e-4, code) }
+                func rest(_ v: World.View) -> [Double] { [v.lift, v.leave, v.span, v.live, v.big, v.lean, v.upright, v.stature, v.home, v.sink, v.focus, v.loose, v.sparse, v.wash, v.grow, v.thick, v.rope, Double(v.star ?? -1)] }
+                for (x, y) in zip(rest(a), rest(b)) { XCTAssertEqual(x, y, accuracy: 1e-4, code) }
+                for o in w.men {
+                    let x = a.act(o), y = b.act(o)
+                    XCTAssertLessThan(abs(x.up - y.up) + abs(x.drawn - y.drawn) + abs(x.pole - y.pole) + abs(x.wet - y.wet) + abs(x.strength - y.strength), 1e-4, code)
+                }
+                XCTAssertNil(a.rule, "no name under this one")
+                for t in stride(from: 0, to: World.there, by: 0.05) { XCTAssertGreaterThan(simd_length(see(t).eye), 1.02, "\(code) at \(t)") }
+                XCTAssertEqual(simd_normalize(see(World.there).eye).longitude, m.home.longitude, accuracy: 1e-6, code)
+            }
+        }
+    }
+
+    /// The brush turns the page, so nothing may slide underneath it. Only what is added to a path keeps still.
+    func testTheGlobeOpensUnderTheBrushWithoutSliding() async throws {
+        func stack(_ c: UIViewController) -> UINavigationController? { c as? UINavigationController ?? c.children.lazy.compactMap(stack).first }
+        let kenya = try XCTUnwrap(Atlas.shared.find("ke")), steps = Steps(), scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene), host = UIHostingController(rootView: Pages(steps: steps))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        var plain = Transaction()
+        plain.disablesAnimations = true
+        try await Task.sleep(for: .seconds(0.3))
+        for path in [[.flag(kenya)], [.flag(kenya), .place(kenya)], [.flag(kenya)]] as [[FlagStep]] {
+            withTransaction(plain) { steps.path = path }
+            for _ in 0..<15 {
+                try await Task.sleep(for: .milliseconds(15))
+                XCTAssertNotEqual(stack(host)?.transitionCoordinator?.isAnimated, true, "\(path.count) pages in")
+            }
+            XCTAssertEqual(stack(host)?.viewControllers.count, path.count + 1)
+        }
+    }
+
+    func testTheGlobeStaysWithTheCountryItWasAskedFor() async throws {
+        let w = try await world(), hand = GlobeHand(), man = try XCTUnwrap(GlobePlace.all.firstIndex { $0.code == "nz" })
+        _ = await Globe.shared.ready(dark: false)
+        hand.raise(man, quick: false)
+        XCTAssertFalse(hand.idle)
+        for _ in 0..<60 { hand.step(1.0 / 60, still: false) }
+        XCTAssertNil(hand.chosen, "its name waits until the world is there")
+        for _ in 0..<60 * 6 { hand.step(1.0 / 60, still: false) }
+        XCTAssertNil(hand.rise)
+        XCTAssertEqual([hand.chosen, hand.held.star], [man, man])
+        XCTAssertEqual(hand.held.longitude, w.men[man].home.longitude, accuracy: 1e-9)
+        try draw(w, hand.held, CGSize(width: 393, height: 852))
+        let size = CGSize(width: 393, height: 852), hit = try XCTUnwrap(w.hits.first { $0.man == man })
+        for p in [hit.hoist, hit.fly, hit.foot].map({ w.place($0, in: size) }) {
+            XCTAssertTrue(CGRect(origin: .zero, size: size).insetBy(dx: size.width / 5, dy: size.height / 4).contains(p), "well inside the page, clear of the card")
+        }
+        // Two touches get there at once, and so does anyone who asks for less movement or is being read to.
+        hand.raise(man, quick: false)
+        hand.hurry()
+        XCTAssertEqual(hand.rise?.clock, World.whole)
+        hand.hurry()
+        hand.step(1.0 / 60, still: false)
+        XCTAssertNil(hand.rise)
+        for (quick, still) in [(true, false), (false, true)] {
+            hand.raise(man, quick: quick)
+            hand.step(1.0 / 60, still: still)
+            XCTAssertEqual([hand.chosen, hand.held.star], [man, man])
+        }
     }
 
     func testTheGlobeIsFastEnoughForEveryFrame() async throws {

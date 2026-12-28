@@ -22,7 +22,7 @@ export function aboutPage() {
       return words.replaceChildren(h('div.empty', { role: 'status' }, h('h2', null, 'This page could not be loaded'), h('p', null, 'Check your connection, then try again.'), h('button.filled', { onclick: fill }, 'Try again')));
     }
     words.replaceChildren(stage.el,
-      ...s.about.map((a, i) => h('section', null, h(i ? 'h2' : 'h1', null, a.title), h('p', null, a.text), a.link && h('p', null, outside(a.link)))),
+      ...s.about.map((a, i) => h('section', null, h(i ? 'h2' : 'h1', null, a.title), h('p', null, a.text), !i && h('p', null, `${s.by.about} `, outside(s.by)), a.link && h('p', null, outside(a.link)))),
       h('section', null, h('h2', null, 'Main sources'),
         h('ul.main-sources', null, s.main.map(m => h('li', null, outside(m), h('p.quiet', null, m.about))))),
       h('section', null, h('h2', null, 'Flag by flag'), h('p', null, 'What was read for each flag, besides the World Factbook.'),

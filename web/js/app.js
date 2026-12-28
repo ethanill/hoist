@@ -65,17 +65,20 @@ function forget(pages) {
   for (const p of pages) if (p && !Object.values(roots).includes(p)) { p.gone?.(); if (p !== page) p.el.remove(); }
 }
 
-/** Moves forward to a page. `flag` is what to paint on the way: any flag unless one is given, null for a page that paints its own. */
-export function go(hash, { flag, plain = false } = {}) {
+/** Moves forward to a page. `flag` is what to paint on the way: any flag unless one is given, null for a page that paints its own.
+    `raise` is for the globe: the country whose flag is raised on the way in. */
+export function go(hash, { flag, plain = false, raise } = {}) {
   if (hash === location.hash) return;
-  if (hash === '#/flags' && page === roots.globe) return leave(hash);
+  if (hash === '#/flags' && page === roots.globe && (!at || stack[at - 1] === roots.flags)) return leave(hash);
   const next = build(hash), keepsTabs = !!next.tab && !!page?.tab;
   forget(stack.slice(at + 1));
   stack = [...stack.slice(0, at + 1), next];
   at++;
   history.pushState({ at }, '', hash);
-  if (plain) { next.arriving?.(); return reveal(next); }
-  if (next.enter && page === roots.flags) {
+  // The globe finds its own way home to the index.
+  if (plain || page === roots.globe && next === roots.flags) { next.arriving?.(); return reveal(next); }
+  if (raise && next.raise) { next.raise(raise); flag = null; }
+  else if (next.enter && page === roots.flags) {
     // It makes its own way here, over the page that is being left.
     next.el.classList.add('waiting');
     if (!next.el.isConnected) app.append(next.el);

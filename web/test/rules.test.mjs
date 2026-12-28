@@ -10,7 +10,7 @@ import { Seeded } from '../js/random.js';
 import { boardFrames, aToZ, clock, groups, levels, Round } from '../js/round.js';
 import { find } from '../js/search.js';
 import { due, soFar } from '../js/stamps.js';
-import { CLOSEST, closest, degrees, HOME, latitude, layout, longitude, north, pinch, point, small, south } from '../js/world.js';
+import { CLOSEST, closest, degrees, HOME, latitude, layout, longitude, north, pinch, point, small, south, THERE, WHOLE, World } from '../js/world.js';
 
 const read = p => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const app = read('answers.json');
@@ -313,7 +313,31 @@ test('the coast comes with the page, and the borders with the flags', () => {
 test('the About page has its words, and sources for every flag', () => {
   const s = read('../../build/web/data/sources.json'), link = l => l.title && new URL(l.url).protocol === 'https:';
   assert.ok(s.about.length && s.about.every(a => a.title && a.text && (!a.link || link(a.link))));
+  assert.deepEqual(s.by, { title: 'Ethan Illingworth', url: 'https://github.com/ethanill/hoist', about: 'Built by' });
   assert.ok(s.main.length && s.main.every(m => m.about && link(m)));
   assert.deepEqual(Object.keys(s.flags).sort(), atlas.countries.map(c => c.code).sort());
   assert.ok(Object.values(s.flags).every(ls => ls.length && ls.every(link)));
+});
+
+test('the way in to any country runs into the globe without a jump, and ends at that country', () => {
+  const places = read('../../build/web/data/globe/places.json'), long = p => Math.hypot(...p), apart = (a, b) => long(a.map((v, i) => v - b[i]));
+  const w = Object.assign(Object.create(World.prototype), { hero: places.findIndex(p => p.code === 'ki'), men: places.map((p, i) => ({ i, code: p.code, home: p.home, near: p.near, far: p.far ?? p.near })), draw(v) { this.seen = v; } });
+  for (const [W, H] of [[390, 760], [1280, 740]]) for (const m of w.men) {
+    const to = { lat: Math.min(Math.max(latitude(m.home), south(0.66)), north(0.66)), lon: longitude(m.home), zoom: 0.66 }, see = t => { w.raising(m.i, t, to, { time: t, W, H, dark: false }); return w.seen; };
+    const a = see(WHOLE - 1e-7), b = see(WHOLE);
+    for (const k of ['eye', 'at', 'up']) assert.ok(apart(a[k], b[k]) < 1e-4, `${m.code}: ${k} jumps from ${a[k]} to ${b[k]}`);
+    for (const k of ['lift', 'span', 'leave', 'star', 'live', 'big', 'home', 'sink', 'focus', 'lean', 'stature', 'upright', 'loose', 'sparse', 'wash', 'grow', 'thick', 'rope']) assert.ok(Math.abs(a[k] - b[k]) < 1e-4, `${m.code}: ${k} jumps from ${a[k]} to ${b[k]}`);
+    for (const o of w.men) { const x = a.act(o), y = b.act(o); for (const k of ['up', 'drawn', 'pole', 'wet', 'strength']) assert.ok(Math.abs(x[k] - y[k]) < 1e-4, `${m.code}: ${k} of ${o.code} jumps from ${x[k]} to ${y[k]}`); }
+    for (let t = 0; t < THERE; t += 0.05) assert.ok(long(see(t).eye) > 1.02, `${m.code}: under the ground at ${t}`);
+    const last = see(THERE);
+    w.held({ ...to, star: m.i, focus: 1 }, { time: 0, W, H });
+    assert.ok(apart(last.eye, w.seen.eye) < 1e-6 && last.star === m.i && last.focus === 1, `${m.code}: it ends where a touch would have gone`);
+    assert.ok(Math.abs(longitude(last.eye.map(v => v / long(last.eye))) - longitude(m.home)) < 1e-6, `${m.code}: it faces you`);
+  }
+});
+
+test('no two parts of the site style the same class by accident', () => {
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  const own = [...css.matchAll(/^\.([a-z-]+) \{/gm)].map(m => m[1]);
+  assert.deepEqual(own.filter((c, i) => own.indexOf(c) !== i), [], 'each of these has two rules of its own');
 });

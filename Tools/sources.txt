@@ -2,12 +2,14 @@
 # FlagData/sources.json, which the app and the web version both read.
 #
 # First the words:                             = Heading | paragraph          (then, if wanted: | link title | address)
+# Who made it, under the first of them:        > Built by | name | address
 # Then the main sources:                       * Title | what it is | address
 # Then one block per flag:                     @code | its article on English Wikipedia
 #                                              - Title | address        (anything else that was read for that flag)
 # "fotw" on a line of its own means the flag's page on Flags of the World.
 
 = About Hoist | Hoist shows 197 flags: those of the 193 members of the United Nations, and of Vatican City, Palestine, Kosovo and Taiwan. The hoist is the edge of a flag nearest the pole.
+> Built by | Ethan Illingworth | https://github.com/ethanill/hoist
 = Reading the meanings | Few countries fix the meaning of their flag in law. Where a law, a constitution or a government sets one out, the text often says so. “Commonly”, “popularly” and “also read as” mark explanations that people give but that nobody has settled. “By tradition”, “in legend” and “said to” mark stories without firm evidence. The rest are the meanings that reference works usually give.
 = How it was checked | In December 2026 the text for every flag was compared with its Wikipedia article and its World Factbook entry. Palestine has no Factbook entry of its own. Where those sources disagreed, laws, constitutions, government pages, newspapers and Flags of the World were read as well. Claims that no source supported were taken out. Where the sources still differ, the text gives both accounts or keeps to what they share.
 = The drawings | The flags come from country-flags, a public-domain collection by Hampus Nilsson based on Wikimedia Commons. Three were redrawn here to match newer designs: Kyrgyzstan and South Sudan from 2023, and North Korea from 2026. The painted flags are made from the same drawings. | country-flags on GitHub | https://github.com/hampusborgos/country-flags

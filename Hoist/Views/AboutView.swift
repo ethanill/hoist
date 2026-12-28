@@ -18,6 +18,7 @@ struct AboutView: View {
                             Text(s.title).font(.bodoni(54, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
                         } else { heading(s.title) }
                         Text(s.text).lineSpacing(4)
+                        if s == sources.about.first { Text(credit).tint(Theme.ink) }
                         if let l = s.link { OutsideLink(link: l).padding(.top, 2) }
                     }
                 }
@@ -50,6 +51,14 @@ struct AboutView: View {
         }
         .paperPage()
         .withoutBar()
+    }
+
+    /// Who built it, with the name a link.
+    private var credit: AttributedString {
+        var name = AttributedString(sources.by.title)
+        name.link = sources.by.url
+        name.underlineStyle = Text.LineStyle(pattern: .solid, color: Theme.haze)
+        return AttributedString("\(sources.by.about ?? "") ") + name
     }
 
     private func heading(_ s: String) -> some View {

@@ -42,7 +42,7 @@ export function gamePage(id) {
     const time = h('span.time', { role: 'timer', 'aria-label': 'Time' }, '0:00'), note = h('span.note', { role: 'status' });
     const done = h('span.done-count'), left = h('b', { 'aria-live': 'polite' }), pips = h('span.pips', { 'aria-hidden': 'true' }, Array.from({ length: round.limit }, () => h('i')));
     const wide = () => el.classList.contains('wide');
-    const flags = h('div.side.flags', { role: 'group', 'aria-label': 'Flags' }), names = h('div.side.names', { role: 'group', 'aria-label': 'Names, A to Z' });
+    const flags = h('div.lane.flags', { role: 'group', 'aria-label': 'Flags' }), names = h('div.lane.names', { role: 'group', 'aria-label': 'Names, A to Z' });
     const ticker = setInterval(() => { time.textContent = clock(Math.max(0, performance.now() - start) / 1000); }, 200);
     stop = () => clearInterval(ticker);
 
@@ -59,6 +59,8 @@ export function gamePage(id) {
       held?.setAttribute('aria-pressed', 'true');
     }
     const live = b => !b.matches('.done, .leaving');
+    /** How far above or below a name a flag may be let go and still count: halfway to the next, so that there are no dead spots. */
+    let reach = 2.5;
 
     /** A flag or a name. It can be dragged to the other side, or tapped and then its partner tapped. */
     function piece(isFlag, code) {
@@ -68,12 +70,12 @@ export function gamePage(id) {
       let from = null, at = null, way = null, ghost = null, over = null, moved = false, press = 0, edge = 0, last = 0;
 
       const target = () => {
-        const r = other.getBoundingClientRect(), slack = wide() ? 6 : 2.5;
+        const r = other.getBoundingClientRect(), slack = wide() ? 6 : 2.5, tall = !wide() && isFlag ? reach : slack;
         if (!wide() && (at[0] < r.left || at[0] > r.right || at[1] < r.top || at[1] > r.bottom)) return null;
         let best = null, near = Infinity;
         for (const x of other.children) {
           const q = x.getBoundingClientRect(), d = Math.hypot(q.x + q.width / 2 - at[0], q.y + q.height / 2 - at[1]);
-          if (d < near && live(x) && at[0] >= q.left - slack && at[0] <= q.right + slack && at[1] >= q.top - slack && at[1] <= q.bottom + slack) [best, near] = [x, d];
+          if (d < near && live(x) && at[0] >= q.left - slack && at[0] <= q.right + slack && at[1] >= q.top - tall && at[1] <= q.bottom + tall) [best, near] = [x, d];
         }
         return best;
       };
@@ -165,11 +167,18 @@ export function gamePage(id) {
     const cue = () => flags.classList.toggle('more', flags.scrollHeight - flags.scrollTop - flags.clientHeight > 20);
     /** Every flag at once, as large as they go, over as many rows of names as it takes. */
     function spread() {
-      let size = Math.min(parseFloat(getComputedStyle(document.documentElement).fontSize), 20);
+      let size = Math.min(parseFloat(getComputedStyle(document.documentElement).fontSize), 20), gap = 7;
+      const part = by => el.style.setProperty('--gap', `${by}px`);
+      names.classList.remove('alone');
+      part(gap);
       do {
         el.style.setProperty('--size', `${size}px`);
         el.style.setProperty('--tall', `${Math.round(size * 2.2)}px`);
       } while (names.offsetHeight > sides.clientHeight * 0.4 && (size -= 0.5) > 12);
+      // Room left over on the rows goes between the names.
+      const deep = names.offsetHeight;
+      while (gap < 24 && (part(gap + 1), names.offsetHeight === deep)) gap++;
+      part(gap);
       const box = getComputedStyle(flags), x = parseFloat(box.paddingLeft), y = parseFloat(box.paddingTop);
       const frames = boardFrames(round.flags.length, flags.clientWidth - x * 2, flags.clientHeight - y * 2);
       [...flags.children].forEach((b, i) => { const f = frames[i]; Object.assign(b.style, { left: `${x + f.x}px`, top: `${y + f.y}px`, width: `${f.w}px`, height: `${f.h}px` }); });
@@ -183,11 +192,12 @@ export function gamePage(id) {
       }
       if (now) spread(); else { fit(); cue(); }
     }
-    /** Finds the largest text, and then the tallest boxes, that let every name be seen at once. Before the text gets small, the flags give up some width. */
+    /** Finds the largest text, and then the tallest boxes, that let every name be seen at once. Before the text gets small, the flags give up some width. Room left over goes between the names. */
     function fit() {
       const room = names.getBoundingClientRect().bottom - parseFloat(getComputedStyle(names).paddingBottom);
       if (!names.clientHeight) return;
-      const fits = (share, size, tall) => {
+      const fits = (share, size, tall, gap = 5) => {
+        el.style.setProperty('--gap', `${gap}px`);
         el.style.setProperty('--share', `${share}%`);
         el.style.setProperty('--size', `${size}px`);
         el.style.setProperty('--tall', `${tall}px`);
@@ -195,10 +205,22 @@ export function gamePage(id) {
       };
       const most = Math.min(parseFloat(getComputedStyle(document.documentElement).fontSize), 20), snug = size => Math.round(size * 1.15 + 10);
       let share = 52, size = most, tall = 46;
+      names.classList.remove('alone');
       while (!fits(share, size, snug(size)) && size > 9) {
         if (size > 14 || share <= 43) size -= 0.5; else { share -= 3; size = Math.min(most, size + 1); }
       }
       while (!fits(share, size, tall) && tall > snug(size)) tall--;
+      names.classList.add('alone');
+      for (let t = 46; t >= Math.max(40, snug(size)); t--) if (fits(share, size, t, 8)) {
+        const [a, b] = [...names.children].map(x => x.getBoundingClientRect());
+        reach = Math.min((b.top - a.bottom) / 2, 20);
+        return;
+      }
+      names.classList.remove('alone');
+      let gap = 5;
+      if (tall === 46) while (gap < 16 && fits(share, size, tall, gap + 1)) gap++;
+      fits(share, size, tall, gap);
+      reach = gap / 2;
     }
     function match(a, b) {
       if (finished) return;

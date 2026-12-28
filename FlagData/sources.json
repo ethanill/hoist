@@ -21,6 +21,11 @@
    }
   }
  ],
+ "by": {
+  "title": "Ethan Illingworth",
+  "url": "https://github.com/ethanill/hoist",
+  "about": "Built by"
+ },
  "main": [
   {
    "title": "Wikipedia",

@@ -19,7 +19,8 @@ private final class Places {
 
 /// Keeps the layout of the names, which takes some working out, until the space for them changes.
 private final class Fitted {
-    private var key: AnyHashable?, last: NameBoxes?
+    private var key: AnyHashable?
+    private(set) var last: NameBoxes?
 
     func boxes(_ codes: [String], in room: CGSize, most: CGFloat) -> NameBoxes {
         let now: AnyHashable = [AnyHashable(codes), AnyHashable(room.width), AnyHashable(room.height), AnyHashable(most)]
@@ -58,7 +59,7 @@ struct FlaggleGame: View {
     @State private var note = ""
 
     /// The flag being read about after the round. Going back from it returns to the results as they were left.
-    @State private var reading: [Country] = []
+    @State private var reading: [FlagStep] = []
 
     @ScaledMetric(relativeTo: .title2) private var tall: CGFloat = 50
     /// No taller than the largest text the game uses.
@@ -74,12 +75,12 @@ struct FlaggleGame: View {
         Group {
             if let result {
                 NavigationStack(path: $reading) {
-                    FlaggleResult(round: round, score: result.score, isBest: result.best, stamps: stamps, passport: { passport = true }, open: { c in Passage.turn(.pageOwn) { reading.append(c) } }, browse: browse, again: restart) { dismiss() }
+                    FlaggleResult(round: round, score: result.score, isBest: result.best, stamps: stamps, passport: { passport = true }, open: { c in Passage.turn(.pageOwn) { reading.append(.flag(c)) } }, browse: browse, again: restart) { dismiss() }
                         // Set here and not inside, or the sizes the page works out for itself would not keep to it.
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .paperPage()
                         .withoutBar()
-                        .navigationDestination(for: Country.self) { FlagDetail(country: $0) }
+                        .navigationDestination(for: FlagStep.self) { FlagStepPage(step: $0, path: $reading) }
                         .fullScreenCover(isPresented: $passport) { NavigationStack { PassportView(onTop: true) { passport = false } } }
                 }
             } else {
@@ -193,7 +194,10 @@ struct FlaggleGame: View {
     private func piece(at p: CGPoint) -> Piece? {
         guard p.y >= headerHeight else { return nil }
         let live = round.flags.filter { !round.matched.contains($0) }.map { Piece(isFlag: true, code: $0) } + round.names.map { Piece(isFlag: false, code: $0) }
-        return live.first { places.frames[$0]?.insetBy(dx: -2.5, dy: -2.5).contains(p) == true }
+        let names = fitted.last?.reach ?? 2.5
+        return live.first {
+            places.frames[$0]?.insetBy(dx: -2.5, dy: $0.isFlag ? -2.5 : -names).contains(p) == true
+        }
     }
 
     private func handle(_ event: SidewaysDrag.Event) {

@@ -150,7 +150,7 @@ export function flagPage(code) {
       } }, swatch(p, code), h('span', null, h('b', null, p.title), h('span', null, p.text)));
       return row;
     });
-    const rows = h('div.parts', null, parts), again = progress.painted(code), pairs = lookAlikes(code);
+    const rows = h('div.parts', null, parts), pairs = lookAlikes(code);
     scroll.replaceChildren(h('div.column', null,
       h('div.hoisted', null, stage.el),
       h('h1.country.settle', { class: `country settle${c.spokenName.length > 17 ? ' long' : ''}` }, c.spokenName),
@@ -163,8 +163,7 @@ export function flagPage(code) {
           const other = country(p.a === code ? p.b : p.a);
           return h('button.alike', { onclick: () => select(other.code) }, flagImage(other.code, { class: `flag${other.code === 'np' ? ' cut' : ''}` }), h('span', null, h('b', null, other.spokenName), h('span', null, p.tell)));
         })),
-        // Blank cloth on the way, so the last thing seen is not the answer.
-        h('button.filled', { onclick: () => go(`#/learn/colour/${code}`, { flag: cloth.blank }) }, again ? 'Colour it again' : 'Colour it from memory'))));
+        able && h('button.filled', { onclick: () => go('#/globe', { raise: code }) }, 'See it on the globe'))));
   }
 
   fill();
@@ -176,8 +175,6 @@ export function flagPage(code) {
     if (painted && !still()) requestAnimationFrame(settle); else settle();
     stage.show(cloth.country(code));
     stage.wake();
-    const b = scroll.querySelector('.about > .filled');
-    if (b && progress.painted(code)) b.textContent = 'Colour it again';
   };
   return page;
 }

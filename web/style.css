@@ -404,10 +404,13 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .pips .used::after { rotate: -45deg; }
 @keyframes spent { 40% { transform: scale(2.200); } }
 .sides { flex: 1; min-height: 0; display: grid; grid-template-columns: min(var(--share), 268px) minmax(0, 1fr); width: 100%; max-width: 620px; margin: 0 auto; }
-.side { grid-area: 1 / 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding: 12px 8px calc(12px + var(--bottom)) 16px; }
-.side::-webkit-scrollbar { display: none; }
-/* Every name at once. The game sets --size and --tall to the largest that fit. */
-.names { grid-area: 1 / 2; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; padding-left: 8px; padding-right: 12px; }
+.lane { grid-area: 1 / 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding: 12px 8px calc(12px + var(--bottom)) 16px; }
+.lane::-webkit-scrollbar { display: none; }
+/* Every name at once. The game sets --size, --tall and --gap to the largest that fit. */
+.names { grid-area: 1 / 2; display: flex; flex-wrap: wrap; align-content: flex-start; gap: var(--gap); padding-left: 8px; padding-right: 12px; }
+/* When there are few enough, each has a line of its own, and they are spread over the whole height. */
+.alone { flex-flow: column; align-items: flex-start; justify-content: space-between; }
+.alone .tag { flex: none; }
 /* A fade and an arrow, while there are more flags below. */
 .cue { grid-area: 1 / 1; position: relative; z-index: 1; align-self: end; height: calc(104px + var(--bottom)); padding-bottom: calc(10px + var(--bottom)); display: flex; align-items: flex-end; justify-content: center; pointer-events: none; opacity: 0; transition: opacity .250s; background: linear-gradient(transparent, color-mix(in srgb, var(--paper) 78%, transparent) 55%, var(--paper) 88%); }
 .more + .cue { opacity: 1; }
@@ -430,7 +433,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .wide .sides { display: flex; flex-direction: column; max-width: 1500px; }
 .wide .cue { display: none; }
 .wide .flags { position: relative; flex: 1; overflow: visible; padding: 8px 20px; }
-.wide .names { flex: none; overflow: visible; justify-content: center; gap: 7px; padding: 8px 20px calc(16px + var(--bottom)); }
+.wide .names { flex: none; overflow: visible; justify-content: center; gap: 7px var(--gap); padding: 8px 20px calc(16px + var(--bottom)); }
 .wide .spot { position: absolute; margin: 0; aspect-ratio: auto; touch-action: none; transition: none; }
 .wide .spot.over, .wide .spot[aria-pressed=true] { z-index: 1; }
 .wide .spot.over .flag, .wide .spot[aria-pressed=true] .flag { transform: scale(1.080); }

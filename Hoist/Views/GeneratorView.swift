@@ -96,7 +96,7 @@ struct GeneratorView: View {
             }
         }
         .sheet(item: $opened) { c in
-            NavigationStack { FlagDetail(country: c) }
+            FlagSheet(country: c)
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: shuffles)
         .task { await Mixer.warmUp() }

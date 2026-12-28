@@ -5,7 +5,7 @@ import { clamp, smooth } from './figure.js';
 import { leave } from './app.js';
 import { EDGE, edge } from './passage.js';
 import { still } from './stage.js';
-import { BRIEF, closest, degrees, dress, HOME, latitude, layout, LEAVES, LENGTH, LETTERS, longitude, north, PAUSE, pinch, small, south, world, wrap } from './world.js';
+import { BRIEF, closest, degrees, dress, HOME, latitude, layout, LEAVES, LENGTH, LETTERS, longitude, north, PAUSE, pinch, small, south, THERE, WHOLE, world, wrap } from './world.js';
 
 const night = matchMedia('(prefers-color-scheme: dark)'), touch = matchMedia('(pointer: coarse)');
 /** Browsers without it do without the globe. */
@@ -120,13 +120,15 @@ export function globePage() {
   let w = null, chosen = null, goal = null, vx = 0, vy = 0, idle = true, clock = LENGTH, last = 0, running = false, size = { W: 0, H: 0 };
   /** 'open' while it is there to be turned. On the way in and out, `fly` is how far it is from the reader's hands. */
   let mode = 'shut', fly = 0, done = null, stale = true;
+  /** While it is 'raising' one country's flag: whose, and for how long so far. */
+  let rise = null;
 
   // Drawing
 
-  const wake = () => { stale = true; if (!running && w && el.isConnected && !el.hidden) { running = true; last = 0; requestAnimationFrame(tick); } };
+  const wake = () => { stale = true; if (!running && w && el.isConnected && !el.hidden && !(mode === 'raising' && rise.man === null)) { running = true; last = 0; requestAnimationFrame(tick); } };
   function tick(time) {
     if (!running) return;
-    if (el.hidden || !el.isConnected || w.lost) { running = false; return; }
+    if (el.hidden || !el.isConnected || w.lost || (mode === 'raising' && rise.man === null)) { running = false; return; }
     const dt = Math.min((time - (last || time)) / 1000, 0.05), quiet = still();
     last = time;
     clock += quiet ? 0 : dt;
@@ -148,6 +150,7 @@ export function globePage() {
       if (fly > 0.84) orb(true);
       if (fly >= 1 || quiet) { fly = 1; mode = 'shut'; running = false; return finish(); }
     }
+    if (mode === 'raising') climb(dt);
     const moving = mode !== 'open' || turn(dt, quiet);
     // With Reduce Motion on nothing stirs by itself, so there is nothing to draw until something is touched.
     if (!quiet || moving || stale) draw();
@@ -158,11 +161,28 @@ export function globePage() {
     const box = el.getBoundingClientRect(), W = box.width, H = box.height;
     if (!W || !H) return;
     size = { W, H };
+    if (mode === 'raising') return w.raising(rise.man, rise.t, there(rise.man), { time: clock, W, H, dark: night.matches });
     now.leave = smooth(0, 1, fly);
     w.held(now, { time: clock, W, H, dock: now.leave ? corner(box) : null, dark: night.matches });
     slide(paper, W, smooth(0.12, 1, fly));
     label(W, H);
   }
+  /** The way in to one country, as in the opening. */
+  function climb(dt) {
+    // If the other flags are still on their way, this one waits for them in the wind.
+    rise.t = !rise.dressed && rise.t < WHOLE ? Math.min(rise.t + dt, PAUSE) : rise.t + dt;
+    if (rise.t >= WHOLE && chosen === null) introduce(chosen = rise.man);
+    if (rise.t >= THERE) arrive();
+  }
+  function arrive() {
+    const { man } = rise;
+    [rise, mode] = [null, 'open'];
+    if (man === null) return;
+    Object.assign(now, { ...there(man), star: man, since: 9, focus: 1 });
+    if (chosen === null) introduce(chosen = man);
+  }
+  /** Nobody has to sit through it: a touch goes on to the whole world, and another to the country. */
+  const hurry = () => { rise.t = rise.t < WHOLE ? WHOLE : THERE; wake(); };
   function settle() {
     slide(paper, el.clientWidth, 0);
     orb(true); // it is out of sight now, and has to be there for whoever comes back another way
@@ -214,18 +234,26 @@ export function globePage() {
     return moving;
   }
   const touched = () => { goal = null; if (idle) { idle = false; hint.classList.remove('on'); } wake(); };
-  const aim = (lat, lon, zoom) => { zoom = Math.max(zoom, 0); lat = clamp(lat, south(zoom), north(zoom)); goal = { lat, lon, zoom: Math.min(zoom, limit(lat, lon)) }; vx = vy = 0; wake(); };
+  const within = (lat, lon, zoom) => { zoom = Math.max(zoom, 0); lat = clamp(lat, south(zoom), north(zoom)); return { lat, lon, zoom: Math.min(zoom, limit(lat, lon)) }; };
+  const aim = (lat, lon, zoom) => { goal = within(lat, lon, zoom); vx = vy = 0; wake(); };
+  /** Where to be to see one country's flag. */
+  const there = (man, zoom = 0) => within(latitude(w.men[man].home), longitude(w.men[man].home), Math.max(zoom, 0.66));
 
   async function choose(i) {
     chosen = i;
     wake();
     if (i === null) { card.classList.remove('on'); see.tabIndex = -1; return; }
-    const m = w.men[i], c = country(m.code);
-    const image = await load(thumb(m.code)).catch(() => null);
+    const image = await load(thumb(w.men[i].code)).catch(() => null);
     if (chosen !== i || !w) return;
     if (image) w.meet(i, image);
     Object.assign(now, { star: i, since: still() ? 9 : -0.15 });
-    aim(latitude(m.home), longitude(m.home), Math.max(now.zoom, 0.66));
+    [goal, vx, vy] = [there(i, now.zoom), 0, 0];
+    wake();
+    introduce(i);
+  }
+  /** Its name, on a card with the way to its page. */
+  function introduce(i) {
+    const c = country(w.men[i].code);
     name.textContent = c.spokenName;
     capital.textContent = c.capital;
     see.href = `#/flags/${c.code}`;
@@ -241,6 +269,7 @@ export function globePage() {
   const under = (e, slack) => { const r = el.getBoundingClientRect(); return w ? w.find(e.clientX - r.left, e.clientY - r.top, size.W, size.H, slack) : null; };
   const span = () => { const [a, b] = [...fingers.values()]; return Math.max(Math.hypot(a.x - b.x, a.y - b.y), 1); };
   canvas.addEventListener('pointerdown', e => {
+    if (mode === 'raising' && rise.man !== null) return hurry();
     if (mode !== 'open' || e.button > 0) return;
     canvas.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, at: performance.now() });
@@ -314,11 +343,17 @@ export function globePage() {
     wake();
     return ok;
   }
+  /** As it is in the corner of the index, with nobody picked. */
+  function fresh() {
+    Object.assign(now, { ...HOME, zoom: 0, star: null, focus: 0, since: 9 });
+    [idle, goal, fly, chosen, rise] = [true, null, 0, null, null];
+    card.classList.remove('on');
+    see.tabIndex = -1;
+  }
   function finish() {
     el.classList.remove('homing', 'waiting');
     orb(true);
-    Object.assign(now, { ...HOME, zoom: 0, star: null, focus: 0, since: 9 });
-    [idle, goal, fly] = [true, null, 0];
+    fresh();
     arrived();
   }
   const arrived = () => { const f = done; done = null; f?.(); };
@@ -329,16 +364,39 @@ export function globePage() {
 
   return {
     el, title: 'Globe of flags',
-    leave: () => { if (chosen !== null) choose(null); else leave('#/flags'); },
+    leave: () => { if (mode === 'raising' && rise.man !== null) hurry(); else if (chosen !== null) choose(null); else leave('#/flags'); },
     shown() {
       hint.textContent = touch.matches ? 'Drag to spin, pinch to zoom, tap a flag' : 'Drag to spin, scroll to zoom, click a flag';
+      if (mode === 'raising' && !rise.seen) { rise.seen = true; return settle(); }
+      if (mode === 'raising') arrive(); // it was left half way
       [mode, fly] = ['open', 0];
       settle();
       begin();
     },
+    /** One country raises its flag as in the opening, and the world stays to show where it is. The page comes in over the old one as it starts. */
+    raise(code) {
+      fresh();
+      const mine = rise = { t: 0, man: null, dressed: false, seen: false }, quiet = still();
+      [mode, idle] = [quiet ? 'open' : 'raising', false];
+      canvas.replaceChildren();
+      slide(paper, innerWidth, 1);
+      const image = load(thumb(code)).catch(() => null), ready = begin();
+      Promise.all([world(), image, quiet && ready]).then(([next, flag]) => {
+        if (rise !== mine || !next) return;
+        const man = next.men.findIndex(m => m.code === code);
+        if (quiet) { rise = null; return choose(man); }
+        if (flag) next.meet(man, flag);
+        mine.man = man;
+        canvas.replaceChildren(next.canvas);
+        wake();
+      });
+      ready.then(ok => { if (rise !== mine) return; mine.dressed = ok; if (!ok) [rise, mode] = [null, 'open']; });
+    },
+    arriving: wake,
     /** From the corner of the index out to the whole page. `swap` changes the page once this one covers it. */
     async enter(swap) {
       if (mode === 'closing') { [mode, done] = ['opening', swap]; el.classList.remove('homing'); return; }
+      fresh();
       slide(paper, innerWidth, 1);
       // If it has to be fetched first, that is better waited for on a page of its own.
       if (still() || !await Promise.race([begin(), new Promise(r => setTimeout(r, 400, false))])) { mode = 'shut'; return swap(); }
@@ -352,10 +410,10 @@ export function globePage() {
     exit(gone) {
       card.classList.remove('on');
       hint.classList.remove('on');
-      chosen = null;
       goal = null;
       fingers.clear();
       if (still() || !w || w.lost || mode !== 'open' || !wait.hidden) { mode = 'shut'; finish(); return false; }
+      chosen = null;
       el.classList.add('homing');
       [mode, done] = ['closing', gone];
       orb(false);

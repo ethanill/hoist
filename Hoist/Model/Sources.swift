@@ -5,7 +5,7 @@ struct Sources: Decodable, Sendable {
     struct Link: Decodable, Hashable, Sendable {
         let title: String
         let url: URL
-        /// What it is. Only the main sources have one.
+        /// What it is, for the main sources, or what goes before the name of who built Hoist.
         let about: String?
     }
 
@@ -16,6 +16,7 @@ struct Sources: Decodable, Sendable {
     }
 
     let about: [Passage]
+    let by: Link
     let main: [Link]
     let flags: [String: [Link]]
 

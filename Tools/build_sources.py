@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 src, flags_json, out = sys.argv[1:4]
 want = [f["code"] for f in json.load(open(flags_json, encoding="utf-8"))]
-words, main, flags, errors, code = [], [], {}, [], None
+words, by, main, flags, errors, code = [], None, [], {}, [], None
 
 
 def link(title, url):
@@ -24,6 +24,9 @@ for n, l in enumerate(open(src, encoding="utf-8"), 1):
         if l[0] == "=":
             title, text, *more = bits
             words.append({"title": title, "text": text} | ({"link": link(*more)} if more else {}))
+        elif l[0] == ">":
+            what, name, url = bits
+            by = link(name, url) | {"about": what}
         elif l[0] == "*":
             title, what, url = bits
             main.append(link(title, url) | {"about": what})
@@ -38,9 +41,9 @@ for n, l in enumerate(open(src, encoding="utf-8"), 1):
         else: errors.append(f"line {n}: {l}")
     except (ValueError, TypeError): errors.append(f"line {n}: {l}")
 
-if not words or not main: errors.append("the page has no words, or no main sources")
+if not words or not by or not main: errors.append("the page has no words, no maker, or no main sources")
 errors += [f"no sources for {c}" for c in want if c not in flags] + [f"no flag {c}" for c in flags if c not in want]
 for e in errors: print("ERROR", e)
 if errors: sys.exit(1)
-json.dump({"about": words, "main": main, "flags": {c: flags[c] for c in want}}, open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+json.dump({"about": words, "by": by, "main": main, "flags": {c: flags[c] for c in want}}, open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print(f"{len(words)} passages, {len(main)} main sources, {sum(map(len, flags.values()))} links for {len(flags)} flags")

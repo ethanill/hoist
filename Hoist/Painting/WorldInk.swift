@@ -38,6 +38,13 @@ enum WorldInk {
         float2 q = float2(i == 1 ? 3 : -1, i == 2 ? 3 : -1);
         return { float4(q, 0, 1), q };
     }
+    // The grain of the brush at a place, coarse to fine, and how much of a dry stroke of sea is there.
+    static float4 brush(float lat, float lon, float edge) {
+        float2 g = float2(lon * cos(lat * 0.6), lat);
+        float c1 = cloud(g * 5 + 3), c2 = cloud(g * 17), c3 = cloud(g * 60 + 11);
+        float hairs = smoothstep(0.30, 0.52, noise(float2(g.x * 9 + c1 * 3, g.y * 260 + c2 * 6))), wave = noise(float2(g.x * 2.6 + c1, g.y * 60 + c1 * 4));
+        return float4(c1, c2, c3, smoothstep(edge - 0.05, edge + 0.05, wave) * mix(0.15, 1.0, hairs));
+    }
     fragment float4 groundFragment(GroundOut in [[stage_in]], constant Scene &s [[buffer(0)]], texture2d<float> chart [[texture(0)]], texture2d<float> one [[texture(1)]], texture2d<float> two [[texture(2)]]) {
         constexpr sampler smp(filter::linear, s_address::repeat, t_address::clamp_to_edge);
         float2 q = (in.q - s.dock.xy) / s.lens.w;
@@ -52,19 +59,20 @@ enum WorldInk {
 
         // Land is an even wash that pools along its coasts, with an inked shore. The sea is paper, with a few dry strokes on it.
         float lat = asin(clamp(n.y, -1.0, 1.0)), lon = atan2(n.x, n.z), high = length(eye) - 1;
-        float2 g = float2(lon * cos(lat * 0.6), lat);
-        float c1 = cloud(g * 5 + 3), c2 = cloud(g * 17), c3 = cloud(g * 60 + 11);
+        float side = smoothstep(-0.25, 0.95, dot(n, normalize(s.right.xyz * 0.62 - s.over.xyz * 0.72 + normalize(eye) * 0.12))), edge = 0.80 - 0.30 * side;
+        float4 b = brush(lat, lon, edge);
+        // Longitude jumps at the date line, so the strokes of either side run on a little way into the other.
+        float fold = TAU * 0.5 - abs(lon);
+        if (fold < 0.2) b = mix(b, brush(lat, lon - sign(lon) * TAU, edge), 0.5 - 0.5 * smoothstep(0.0, 0.2, fold));
+        float c1 = b.x, c2 = b.y, c3 = b.z;
         // From far off the coast is as loose as the brush. Close to, it is where it should be.
         float loose = 0.030 * smoothstep(1.0, 8.0, high) + 0.0008;
         float3 m3 = normalize(n + (float3(c2, c3, c1) - 0.5) * loose);
         float2 at = float2(atan2(m3.x, m3.z) / TAU + 0.5, 0.5 - asin(clamp(m3.y, -1.0, 1.0)) / 3.14159265);
         float shore = (chart.sample(smp, at, level(0)).r * 255 - 128) / 127 * 0.020944, soft = px * (0.7 + 1.6 * c3);
         float m = smoothstep(-soft, soft, shore), fine_ = px * s.b.z;
-        float hairs = smoothstep(0.30, 0.52, noise(float2(g.x * 9 + c1 * 3, g.y * 260 + c2 * 6)));
-        float side = smoothstep(-0.25, 0.95, dot(n, normalize(s.right.xyz * 0.62 - s.over.xyz * 0.72 + normalize(eye) * 0.12)));
         float pool = exp(-max(shore, 0.0) / (0.0035 + fine_ * 5)), wash = m * (0.27 + 0.10 * (c1 - 0.5) + 0.07 * (c3 - 0.5) + 0.05 * side + 0.13 * pool);
-        float wave = noise(float2(g.x * 2.6 + c1, g.y * 60 + c1 * 4)), edge = 0.80 - 0.30 * side;
-        float sea = (1 - m) * smoothstep(edge - 0.05, edge + 0.05, wave) * mix(0.15, 1.0, hairs) * (0.06 + 0.22 * side) * smoothstep(0.0, 0.02, -shore);
+        float sea = (1 - m) * b.w * (0.06 + 0.22 * side) * smoothstep(0.0, 0.02, -shore);
         float3 c = mix(s.paper.rgb, mix(s.pale.rgb, s.deep.rgb, 0.35 + 0.4 * side), saturate(wash * s.a.z));
         c = mix(c, s.sea.rgb, sea * s.a.z);
         float line = 1 - smoothstep(0.35, 1.1, abs(shore) / fine_);

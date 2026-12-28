@@ -13,7 +13,7 @@ final class World: @unchecked Sendable {
     struct Art: @unchecked Sendable { let flags, figures, land, pole: MTLTexture; let borders: [MTLTexture]; let inks: MTLBuffer }
 
     /// `room` is how large it can be, standing in its own country, without covering the neighbours.
-    struct Man { let index: Int; let home, near, far: Vector; let shy: Bool; let beat, distance, room: Double }
+    struct Man { let index: Int; let home, near, far: Vector; let shy: Bool; let beat, room: Double }
 
     /// What one country's figure is doing: how many pulls it has made, how far up its flag is, and how much of it all is painted.
     struct Act { var x = 9.0, up = 1.0, drawn = 1.0, pole = 1.0, wet = 1.0, strength = 1.0 }
@@ -78,7 +78,7 @@ final class World: @unchecked Sendable {
         self.hero = hero
         men = places.indices.map { i in
             Man(index: i, home: home[i], near: near[i], far: places[i].far.map { Vector($0) } ?? near[i], shy: places[i].far == nil,
-                beat: (Double(i) * 2.399).truncatingRemainder(dividingBy: 2 * .pi), distance: acos(Figure.clamp(simd_dot(near[i], near[hero]), -1, 1)),
+                beat: (Double(i) * 2.399).truncatingRemainder(dividingBy: 2 * .pi),
                 room: home.indices.reduce(1) { $1 == i ? $0 : min($0, simd_distance(home[i], home[$1])) } * 5.2)
         }
         func pipeline(_ name: String) -> MTLRenderPipelineState? {

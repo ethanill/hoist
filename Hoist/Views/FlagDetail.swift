@@ -1,11 +1,68 @@
 import SwiftUI
 
+/// A page that a flag leads to.
+enum FlagStep: Hashable {
+    case globe, flag(Country)
+    /// The globe, with this country's flag going up.
+    case place(Country)
+}
+
+/// A flag's own page, or the globe as asked for from there. Each is added to the path,
+/// as a page opened any other way would still slide in underneath the brush.
+struct FlagStepPage: View {
+    let step: FlagStep
+    @Binding var path: [FlagStep]
+
+    var body: some View {
+        switch step {
+        case .flag(let c): FlagDetail(country: c) { c in Passage.turn(.pageOwn, keepsTabs: true) { path.append(.place(c)) } }
+        case .place(let c): CountryGlobe(country: c, path: $path)
+        case .globe: EmptyView() // the index has its own
+        }
+    }
+}
+
+/// A flag's page by itself, for a sheet.
+struct FlagSheet: View {
+    let country: Country
+    @State private var path: [FlagStep] = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            FlagStepPage(step: .flag(country), path: $path)
+                .navigationDestination(for: FlagStep.self) { FlagStepPage(step: $0, path: $path) }
+        }
+    }
+}
+
+private struct CountryGlobe: View {
+    let country: Country
+    @Binding var path: [FlagStep]
+    @State private var hand: GlobeHand
+
+    init(country: Country, path: Binding<[FlagStep]>) {
+        self.country = country
+        _path = path
+        let hand = GlobeHand()
+        if let man = GlobePlace.all.firstIndex(where: { $0.code == country.code }) { hand.raise(man, quick: UIAccessibility.isVoiceOverRunning) }
+        _hand = State(initialValue: hand)
+    }
+
+    var body: some View {
+        GlobeView(hand: hand, open: { c in
+            // The page underneath is this country's already.
+            Passage.turn(.pageOwn, keepsTabs: true) { if c == country { path.removeLast() } else { path.append(.flag(c)) } }
+        }) { path.removeLast() }
+        // Pulling down turns the world, even on a page that a pull would put away.
+        .interactiveDismissDisabled()
+    }
+}
+
 struct FlagDetail: View {
     @State var country: Country
-    @Environment(Progress.self) private var progress
+    let globe: (Country) -> Void
     @State private var part: Country.Part?
     @State private var zooming = false
-    @State private var colouring = false
 
     private var drawing: FlagDrawing { Atlas.shared.drawing(country.code) }
 
@@ -42,11 +99,7 @@ struct FlagDetail: View {
                                 .lineSpacing(4)
                             parts
                             LookAlikeRow(country: country) { c in select(c); proxy.scrollTo("top", anchor: .top) }
-                            Button(progress.painted.contains(country.code) ? "Colour it again" : "Colour it from memory") {
-                                // Blank cloth, so the last thing seen is not the answer.
-                                Passage.turn(.only(.blank)) { colouring = true }
-                            }
-                            .buttonStyle(FilledButton())
+                            Button("See it on the globe") { globe(country) }.buttonStyle(FilledButton())
                         }
                         .padding(.top, 14)
                         .padding(.bottom, 20)
@@ -72,7 +125,8 @@ struct FlagDetail: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { withAnimation(.spring(duration: 0.8, bounce: 0.12).delay(0.45)) { arrived = true } }
         .fullScreenCover(isPresented: $zooming) { FlagZoom(country: country) }
-        .fullScreenCover(isPresented: $colouring) { ColourSession(first: country) }
+        // Read quietly once the page is up, so that nobody has to wait for the world.
+        .task { if (try? await Task.sleep(for: .seconds(1))) != nil { _ = await Globe.shared.ready(dark: UITraitCollection.current.userInterfaceStyle == .dark) } }
     }
 
     private var flag: some View {

@@ -43,7 +43,8 @@ enum Passage {
         over.rootViewController = host
         window = over
 
-        let bar = keepsTabs ? old.tabBarTop : nil
+        // A sheet covers the tab bar, so there the brush goes all the way down.
+        let bar = keepsTabs && old.rootViewController?.presentedViewController == nil ? old.tabBarTop : nil
         let sheet = PassageView(picture: picture, cloth: cloth, floor: bar, dark: old.traitCollection.userInterfaceStyle == .dark) {
             over.isHidden = true
             guard window === over else { return }

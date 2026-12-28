@@ -27,8 +27,12 @@ export function layout(W, H) {
   return { x: (W - across) / 2, y: top, across, word: across * 0.56, base: { x: W / 2, y: top + across * 1.26 } };
 }
 // When things happen in the opening, in seconds.
-const FIRST = 1.0, AWAY = 1.95, SETTLED = 5.0;
+const FIRST = 1.0, AWAY = 1.95, SETTLED = 5.0, LATE = 0.16;
 export const LETTERS = 4.35, LEAVES = 6.0, LENGTH = 6.95, BRIEF = 5.2;
+/** On the way in to one country: when the whole world is there, and when the country has been reached. */
+export const WHOLE = SETTLED, THERE = SETTLED + 1.35;
+/** How far the world turns past that country, in degrees, while it comes into view. It stays in sight. */
+const PAST = 20;
 /** Until here there is only one flag to see, and both its hands are on the rope. */
 export const PAUSE = FIRST + BEAT;
 /** The latitude that faces you when the whole world is in view, and the longitude once the opening is over. */
@@ -92,6 +96,13 @@ uniform vec4 uLens;   // how wide and how tall the view is at distance 1, how fa
 uniform vec2 uDock;   // where the middle of the view is drawn
 uniform float uWash, uGrow, uThick, uPixel, uRatio, uBorders;
 in vec2 at; out vec4 paint;
+// The grain of the brush at a place, coarse to fine, and how much of a dry stroke of sea is there.
+vec4 brush(float lat, float lon, float edge) {
+  vec2 g = vec2(lon * cos(lat * 0.6), lat);
+  float c1 = cloud(g * 5.0 + 3.0), c2 = cloud(g * 17.0), c3 = cloud(g * 60.0 + 11.0);
+  float hairs = smoothstep(0.30, 0.52, noise(vec2(g.x * 9.0 + c1 * 3.0, g.y * 260.0 + c2 * 6.0))), wave = noise(vec2(g.x * 2.6 + c1, g.y * 60.0 + c1 * 4.0));
+  return vec4(c1, c2, c3, smoothstep(edge - 0.05, edge + 0.05, wave) * mix(0.15, 1.0, hairs));
+}
 void main() {
   vec2 q = (at - uDock) / uLens.w;
   vec3 w = normalize(uAhead + uRight * (q.x * uLens.x) + uOver * ((q.y - uLens.z) * uLens.y));
@@ -105,19 +116,20 @@ void main() {
 
   // Land is an even wash that pools along its coasts, with an inked shore. The sea is paper, with a few dry strokes on it.
   float lat = asin(clamp(n.y, -1.0, 1.0)), lon = atan(n.x, n.z), high = length(uEye) - 1.0;
-  vec2 g = vec2(lon * cos(lat * 0.6), lat);
-  float c1 = cloud(g * 5.0 + 3.0), c2 = cloud(g * 17.0), c3 = cloud(g * 60.0 + 11.0);
+  float side = smoothstep(-0.25, 0.95, dot(n, normalize(uRight * 0.62 - uOver * 0.72 + normalize(uEye) * 0.12))), edge = 0.80 - 0.30 * side;
+  vec4 b = brush(lat, lon, edge);
+  // Longitude jumps at the date line, so the strokes of either side run on a little way into the other.
+  float fold = TAU * 0.5 - abs(lon);
+  if (fold < 0.2) b = mix(b, brush(lat, lon - sign(lon) * TAU, edge), 0.5 - 0.5 * smoothstep(0.0, 0.2, fold));
+  float c1 = b.x, c2 = b.y, c3 = b.z;
   // From far off the coast is as loose as the brush. Close to, it is where it should be.
   float loose = 0.030 * smoothstep(1.0, 8.0, high) + 0.0008;
   vec3 m3 = normalize(n + (vec3(c2, c3, c1) - 0.5) * loose);
   vec2 spot = vec2(atan(m3.x, m3.z) / TAU + 0.5, 0.5 - asin(clamp(m3.y, -1.0, 1.0)) / 3.14159265);
   float shore = (textureLod(uChart, spot, 0.0).r * 255.0 - 128.0) / 127.0 * 0.020944, soft = px * (0.7 + 1.6 * c3);
   float m = smoothstep(-soft, soft, shore), thin = px * uRatio;
-  float hairs = smoothstep(0.30, 0.52, noise(vec2(g.x * 9.0 + c1 * 3.0, g.y * 260.0 + c2 * 6.0)));
-  float side = smoothstep(-0.25, 0.95, dot(n, normalize(uRight * 0.62 - uOver * 0.72 + normalize(uEye) * 0.12)));
   float pool = exp(-max(shore, 0.0) / (0.0035 + thin * 5.0)), wash = m * (0.27 + 0.10 * (c1 - 0.5) + 0.07 * (c3 - 0.5) + 0.05 * side + 0.13 * pool);
-  float wave = noise(vec2(g.x * 2.6 + c1, g.y * 60.0 + c1 * 4.0)), edge = 0.80 - 0.30 * side;
-  float sea = (1.0 - m) * smoothstep(edge - 0.05, edge + 0.05, wave) * mix(0.15, 1.0, hairs) * (0.06 + 0.22 * side) * smoothstep(0.0, 0.02, -shore);
+  float sea = (1.0 - m) * b.w * (0.06 + 0.22 * side) * smoothstep(0.0, 0.02, -shore);
   vec3 c = mix(uPaper, mix(uPale, uDeep, 0.35 + 0.4 * side), sat(wash * uWash));
   c = mix(c, uSea, sea * uWash);
   float line = 1.0 - smoothstep(0.35, 1.1, abs(shore) / thin);
@@ -232,9 +244,8 @@ export class World {
     if (!gl) throw Error('no WebGL 2');
     this.places = places;
     this.hero = places.findIndex(p => p.code === 'ki');
-    const from = places[this.hero].near;
     // `room` is how large it can be, standing in its own country, without covering the neighbours.
-    this.men = places.map((p, i) => ({ i, code: p.code, home: p.home, near: p.near, far: p.far ?? p.near, shy: !p.far, beat: (i * 2.399) % TAU, distance: Math.acos(clamp(dot(p.near, from), -1, 1)),
+    this.men = places.map((p, i) => ({ i, code: p.code, home: p.home, near: p.near, far: p.far ?? p.near, shy: !p.far, beat: (i * 2.399) % TAU,
       room: places.reduce((m, o) => o === p ? m : Math.min(m, long(less(o.home, p.home))), 1) * 5.2 }));
     this.hits = [];
     this.programs = {};
@@ -325,43 +336,58 @@ export class World {
 
   // What to show
 
-  /** It turns west with the sun. */
-  facing(t) {
-    const s = clamp((t - AWAY) / (SETTLED - AWAY)), from = longitude(this.men[this.hero].near);
-    return from - (from - 22 + 360) % 360 * (0.35 * s + 0.65 * smooth(0, 1, s)) - Math.max(0, t - 4.55) * 6;
+  /** It turns west with the sun: all the way round to Africa, or only a little when it is to stay with one country. */
+  facing(t, man) {
+    const s = clamp((t - AWAY) / (SETTLED - AWAY)), from = longitude(this.men[man ?? this.hero].near), turned = 0.35 * s + 0.65 * smooth(0, 1, s);
+    return man === undefined ? from - (from - 22 + 360) % 360 * turned - Math.max(0, t - 4.55) * 6 : from - PAST * turned;
   }
+  /** Which way it faces once the whole world is there, on the way in to one country. */
+  past(man) { return { lat: (HOME.lat + clamp(latitude(this.men[man].near), south(0), north(0))) / 2, lon: wrap(this.facing(WHOLE, man)) }; }
 
-  /** One figure raises a flag on a long brushed line. The line bends into the edge of the world, and everyone else is there. */
-  opening(t, { W, H, dock, dark, wind = t }) {
-    const page = layout(W, H), tall = W < H, s2 = clamp((t - AWAY) / (SETTLED - AWAY)), s = smooth(0, 1, s2 ** 0.84), { hero } = this;
-    const n = this.men[hero].near, up = unit(mad([0, 1, 0], n, -n[1])), east = cross(up, n);
-    const D = reach(page.across, H), d0 = tall ? 0.60 : 0.46, d = d0 * (D / d0) ** s, turn = smooth(0.02, 0.62, s2);
-    const v0 = unit(mad(step([0, 0, 0], up, -0.97, east, 0.1), n, 0.015)), v1 = point(latitude(n) * (1 - s) + HOME.lat * s, this.facing(t)), dir = unit(mix(v0, v1, turn));
+  /** One figure raises a flag on a long brushed line. The line bends into the edge of the world, and everyone else is there.
+      Given a `man` it is theirs, and it ends as `held` begins, with no name under it, and not on its way to the corner. */
+  opening(t, { W, H, dock, dark, wind = t, man }) {
+    const stay = man !== undefined, hero = man ?? this.hero, page = layout(W, H), whole = distance(0, W, H), tall = W < H, s2 = clamp((t - AWAY) / (SETTLED - AWAY)), s = smooth(0, 1, s2 ** 0.84);
+    const n = this.men[hero].near, up = unit(mad([0, 1, 0], n, -n[1])), east = cross(up, n), rest = stay ? this.past(man).lat : HOME.lat, focus = stay ? this.chosen(t) : 0;
+    const D = stay ? whole.d : reach(page.across, H), d0 = tall ? 0.60 : 0.46, d = d0 * (D / d0) ** s, turn = smooth(0.02, 0.62, s2);
+    const v0 = unit(mad(step([0, 0, 0], up, -0.97, east, 0.1), n, 0.015)), v1 = point(latitude(n) * (1 - s) + rest * s, this.facing(t, man)), dir = unit(mix(v0, v1, turn));
     const at = times(step(times(n, 1 + (tall ? 0.108 : 0.100)), east, tall ? -0.008 : 0.022, n, 0), 1 - smooth(0.10, 0.80, s2) * (1 - 1 / (1 + d * 0.9)) * (1 + 1 / (D * 0.9)));
     let eye = mad(at, dir, d);
     if (long(eye) < 1.03) eye = times(unit(eye), 1.03);
-    const leave = smooth(LEAVES, LEAVES + 0.85, t), half = page.word * 0.535, y = page.base.y + page.word * 0.06;
-    this.draw({ time: wind, W, H, dark, eye, at, up: unit(mix(n, [0, 1, 0], turn)), lift: (1 - 2 * (page.y + page.across / 2) / H) * smooth(0.35, 1, s2),
-      leave, dock, span: page.across / W, star: hero, live: 1 - smooth(1.0, 1.9, d), big: 1, home: 0, sink: 0, focus: 0, lean: smooth(0.25, 0.95, s2), upright: 0, stature: 1 + 0.46 * smooth(0.2, 1, s2),
-      loose: smooth(0.45, 0.95, s2) * (1 - 0.85 * leave), sparse: smooth(0.30, 0.78, s2), wash: smooth(0.12, 0.55, s2), grow: smooth(0, 0.55, t), thick: 1 - 0.12 * smooth(0.3, 1, s2), rope: smooth(0.85, 1.1, t),
+    const leave = stay ? 0 : smooth(LEAVES, LEAVES + 0.85, t), half = page.word * 0.535, y = page.base.y + page.word * 0.06;
+    this.draw({ time: wind, W, H, dark, eye, at, up: unit(mix(n, [0, 1, 0], turn)), lift: (stay ? 0.05 : 1 - 2 * (page.y + page.across / 2) / H) * smooth(0.35, 1, s2),
+      leave, dock, span: stay ? whole.span / W : page.across / W, star: hero, live: stay ? 1 : 1 - smooth(1.0, 1.9, d), big: 1 + 0.72 * focus, home: 0, sink: 0, focus, lean: smooth(0.25, 0.95, s2), upright: stay ? 0.58 * smooth(0.45, 1, s2) : 0, stature: 1 + 0.46 * smooth(0.2, 1, s2),
+      loose: smooth(0.45, 0.95, s2) * (stay ? 0.35 : 1 - 0.85 * leave), sparse: smooth(0.30, 0.78, s2), wash: smooth(0.12, 0.55, s2), grow: smooth(0, 0.55, t), thick: 1 - 0.12 * smooth(0.3, 1, s2), rope: smooth(0.85, 1.1, t),
       act: m => {
-        const one = m.i === hero, x = (t - FIRST - (one ? 0 : Math.min(m.distance * 0.07, 0.16))) / BEAT, up = raised(x), drawn = one ? 1 : smooth(0, 1, (t - 1.7 - m.distance * 0.42) / 0.45);
-        return { x, up, drawn, pole: one ? smooth(0.42, 0.9, t) : drawn, wet: one ? smooth(0, 0.46, up) * 0.97 + 0.03 * smooth(0.8, 1, t) : smooth(0.02, 0.5, up), strength: 1 };
+        const one = m.i === hero, off = Math.acos(clamp(dot(m.near, n), -1, 1)), x = (t - FIRST - (one ? 0 : Math.min(off * 0.07, LATE))) / BEAT, up = raised(x);
+        // Neighbours as close as they are in most of the world would hide the flag, so they come once there is some distance.
+        const drawn = one ? 1 : smooth(0, 1, (t - 1.7 - off * 0.42 - (stay ? 1.45 * (1 - smooth(0.1, 1.1, off)) : 0)) / 0.45);
+        return { x, up, drawn, pole: one ? smooth(0.42, 0.9, t) : drawn, wet: one ? smooth(0, 0.46, up) * 0.97 + 0.03 * smooth(0.8, 1, t) : smooth(0.02, 0.5, up), strength: one ? 1 : 1 - 0.62 * focus };
       },
       ink: from => smooth(0, 1, (t - 0.22 - from * 1.25) / 0.38),
-      rule: { x: page.base.x - half, y, long: half * 2, width: Math.max(page.word * 0.0145, 2.4), grown: smooth(LETTERS - 0.15, LETTERS + 0.4, t), gone: smooth(LEAVES - 0.25, LEAVES + 0.12, t) } });
+      rule: stay ? null : { x: page.base.x - half, y, long: half * 2, width: Math.max(page.word * 0.0145, 2.4), grown: smooth(LETTERS - 0.15, LETTERS + 0.4, t), gone: smooth(LEAVES - 0.25, LEAVES + 0.12, t) } });
+  }
+
+  /** How far the others have faded on the way in to one country, so that it is not lost among them. */
+  chosen(t) { return smooth(WHOLE - 1.1, THERE - 0.3, t); }
+
+  /** The way in to one country. Its figure raises its flag as in the opening, the world comes into view, and then it is picked, just as `to` has it. */
+  raising(man, t, to, view) {
+    if (t < WHOLE) return this.opening(t, { ...view, wind: view.time, man });
+    const k = smooth(WHOLE, THERE, t), from = this.past(man);
+    this.held({ lat: from.lat + (to.lat - from.lat) * k, lon: from.lon + wrap(to.lon - from.lon) * k, zoom: to.zoom * k, star: man, since: t - FIRST, others: t - FIRST - LATE, focus: this.chosen(t) }, view);
   }
 
   /** The world in someone's hands: which way it faces, and `zoom` from the whole of it, 0, to a few flags, 1. `star` is the country that was picked,
-      `since` for how long its figure has been hauling, `focus` how far the others have faded, and `leave` how far it has gone back to the corner of the index. */
-  held({ lat, lon, zoom, star = null, since = 9, focus = 0, leave = 0 }, { time, W, H, dock, dark }) {
+      `since` for how long its figure has been hauling and `others` for how long the rest have, `focus` how far the others have faded, and `leave` how far it has gone back to the corner of the index. */
+  held({ lat, lon, zoom, star = null, since = 9, others = 9, focus = 0, leave = 0 }, { time, W, H, dock, dark }) {
     const { d, span } = distance(zoom, W, H), near = smooth(0.15, 0.8, zoom);
     this.draw({ time, W, H, dark, eye: times(point(lat, lon), d), at: [0, 0, 0], up: [0, 1, 0], lift: 0.05 * Math.max(1 - zoom, 0), leave, dock, span: span / W, star, live: star === null ? 0 : 1, big: 1 + 0.72 * focus,
       home: smooth(0.62, 0.92, zoom), sink: smooth(0.35, 0.75, zoom) * (1 - leave), focus,
       lean: 1, stature: (1.46 - 0.86 * smooth(0, 0.9, zoom)) * small(zoom) * (1 - 0.2 * smooth(0.7, 1, zoom)), upright: (0.58 + 0.20 * smooth(0, 0.4, zoom)) * (1 - leave), loose: (1 - near) * (0.35 - 0.20 * leave), sparse: 1 - smooth(0.42, 0.80, zoom),
       wash: 1, grow: 1, thick: 0.88, rope: 1, ink: () => 1,
       act: m => {
-        if (m.i !== star) return { x: 9, up: 1, drawn: 1, pole: 1, wet: 1, strength: 1 - 0.62 * focus };
+        if (m.i !== star) return { x: others / BEAT, up: 1, drawn: 1, pole: 1, wet: 1, strength: 1 - 0.62 * focus };
         const x = since / BEAT, up = raised(x);
         return { x, up, drawn: 1, pole: 1, wet: smooth(0, 0.46, up), strength: 1 };
       } });

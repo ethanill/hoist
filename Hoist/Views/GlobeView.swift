@@ -17,10 +17,13 @@ final class GlobeHand {
     @ObservationIgnored private var goal: (latitude: Double, longitude: Double, zoom: Double)?
     @ObservationIgnored private var speed = (x: 0.0, y: 0.0)
     @ObservationIgnored private var fingers = false
+    /// On the way in to one country, whose flag is raised as in the opening: which, and for how long so far.
+    @ObservationIgnored private(set) var rise: (man: Int, clock: Double)?
 
     /// True while there is something still to move.
     @discardableResult func step(_ dt: Double, still: Bool) -> Bool {
         if !still { time += dt }
+        if let rise { climb(rise.man, still ? World.there : rise.clock + dt); return true }
         held.since += dt
         held.focus += ((chosen == nil ? 0 : 1) - held.focus) * (still ? 1 : 1 - exp(-dt * 7))
         if chosen == nil, held.focus < 0.01 { (held.focus, held.star) = (0, nil) }
@@ -44,6 +47,23 @@ final class GlobeHand {
         held.keep()
         return moving
     }
+
+    /// Raises one country's flag as in the opening, and stays to show where it is. `quick` goes straight there.
+    func raise(_ man: Int, quick: Bool) {
+        reset()
+        idle = false
+        rise = (man, quick ? World.there : 0)
+    }
+    private func climb(_ man: Int, _ clock: Double) {
+        rise = (man, clock)
+        if clock >= World.whole, chosen == nil { chosen = man }
+        guard clock >= World.there, let world = Globe.shared.world else { return }
+        rise = nil
+        held = .at(world.men[man].home)
+        (held.star, held.focus) = (man, 1)
+    }
+    /// Nobody has to sit through it: a touch goes on to the whole world, and another to the country.
+    func hurry() { if let r = rise { rise = (r.man, r.clock < World.whole ? World.whole : World.there) } }
 
     func touch(_ on: Bool) {
         fingers = on
@@ -73,9 +93,9 @@ final class GlobeHand {
         idle = false
         chosen = man
         guard let man, let world = Globe.shared.world else { return }
-        let p = world.men[man].home, z = min(max(held.zoom, 0.66), World.Held.closest(p.latitude, p.longitude))
+        let to = World.Held.at(world.men[man].home, zoom: held.zoom)
         (held.star, held.since) = (man, still ? 9 : -0.15)
-        goal = (Figure.clamp(p.latitude, World.Held.south(z), World.Held.north(z)), p.longitude, z)
+        goal = (to.latitude, to.longitude, to.zoom)
         speed = (0, 0)
     }
 
@@ -87,7 +107,7 @@ final class GlobeHand {
         held.longitude += World.Held.wrap(World.home.longitude - held.longitude) * (1 - exp(-dt * 7))
         held.focus = max(0, held.focus - dt * 4)
     }
-    func reset() { (held, chosen, idle, goal, speed, fingers, flying) = (World.Held(), nil, true, nil, (0, 0), false, false) }
+    func reset() { (held, chosen, idle, goal, speed, fingers, flying, rise) = (World.Held(), nil, true, nil, (0, 0), false, false, nil) }
 }
 
 /// The world, to spin and look at closely. Every figure on it raises its country's flag.
@@ -235,7 +255,9 @@ struct GlobeCanvas: UIViewRepresentable {
         private func step(_ dt: Double) -> World.View? {
             guard !hand.flying, let world = Globe.shared.world else { return nil }
             if hand.step(stage.still ? 1.0 / 60 : dt, still: stage.still), stage.still { DispatchQueue.main.async { self.wake() } }
-            let v = world.held(hand.held, time: hand.time, size: bounds.size, scale: stage.contentScaleFactor, dark: stage.dark, dock: .zero)
+            let size = bounds.size, scale = stage.contentScaleFactor
+            if let r = hand.rise { return world.raising(r.man, r.clock, to: .at(world.men[r.man].home), time: hand.time, size: size, scale: scale, dark: stage.dark) }
+            let v = world.held(hand.held, time: hand.time, size: size, scale: scale, dark: stage.dark, dock: .zero)
             // The captions go by where everything was in the last picture, which is close enough.
             captions.show(world, zoom: hand.held.zoom, star: hand.held.star, dark: stage.dark)
             return v
@@ -245,7 +267,15 @@ struct GlobeCanvas: UIViewRepresentable {
 
         func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { a.view === self && b.view === self }
 
+        /// On the way in to a country, a touch only hurries it along.
+        private func hurried(_ g: UIGestureRecognizer) -> Bool {
+            guard hand.rise != nil else { return false }
+            hand.hurry()
+            if !(g is UITapGestureRecognizer) { g.isEnabled = false; g.isEnabled = true }
+            return true
+        }
         @objc private func pan(_ g: UIPanGestureRecognizer) {
+            if hurried(g) { return }
             let p = g.translation(in: self)
             switch g.state {
             case .began: hand.touch(true); before = p
@@ -259,13 +289,14 @@ struct GlobeCanvas: UIViewRepresentable {
             wake()
         }
         @objc private func pinch(_ g: UIPinchGestureRecognizer) {
+            if hurried(g) { return }
             if g.state == .began { hand.touch(true); zoomed = hand.held.zoom }
             if g.state == .changed { hand.zoom(zoomed + World.pinch(max(g.scale, 0.01), bounds.size)) }
             if g.state == .ended || g.state == .cancelled { hand.touch(false) }
             wake()
         }
         @objc private func tap(_ g: UITapGestureRecognizer) {
-            guard let world = Globe.shared.world else { return }
+            guard !hurried(g), let world = Globe.shared.world else { return }
             let man = world.find(g.location(in: self), in: bounds.size, slack: 24)
             hand.choose(man == hand.chosen ? nil : man, still: stage.still)
         }

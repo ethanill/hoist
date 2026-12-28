@@ -1,6 +1,7 @@
 import UIKit
 
-/// Where each name goes so that all of them can be seen at once: boxes as long as their words, several to a line.
+/// Where each name goes so that all of them can be seen at once: boxes as long as their words. A few have a line each, spread over the
+/// whole height. More go several to a line.
 ///
 /// The text is as large as will fit. Before it gets small, the flags beside it give up some width.
 struct NameBoxes {
@@ -10,9 +11,10 @@ struct NameBoxes {
     private(set) var size: CGFloat = 0
     /// In the order of the names, measured from the top left of their own space.
     private(set) var frames: [CGRect] = []
+    /// How far above or below a box still counts as on it: halfway to the next, so that there are no dead spots.
+    private(set) var reach: CGFloat = 2.5
 
     static let edge = UIEdgeInsets(top: 12, left: 8, bottom: 12, right: 12)
-    private static let gap: CGFloat = 5
 
     /// - Parameters:
     ///   - room: The space for both columns.
@@ -33,10 +35,30 @@ struct NameBoxes {
         }
         var tall: CGFloat = 46
         while !lay(tall), tall > snug() { tall -= 1 }
+
+        let across = room.width - flags - Self.edge.left - Self.edge.right
+        for t in stride(from: CGFloat(46), through: max(40, snug()), by: -1) where names.count > 1 {
+            var alone = Self.flow(names, size: size, tall: t, width: across, gap: 8, alone: true)
+            let spare = (bottom - alone.last!.maxY) / CGFloat(names.count - 1)
+            guard spare >= 0 else { continue }
+            for i in alone.indices { alone[i].origin.y += spare * CGFloat(i) }
+            frames = alone
+            reach = min((8 + spare) / 2, 20)
+            return
+        }
+        // Room left over goes between the names.
+        if tall == 46 {
+            for gap in 6...16 {
+                let wider = Self.flow(names, size: size, tall: tall, width: across, gap: CGFloat(gap))
+                guard (wider.last?.maxY ?? 0) <= bottom else { break }
+                frames = wider
+                reach = CGFloat(gap) / 2
+            }
+        }
     }
 
-    /// Fills one line after another. Boxes on a line are all as tall as the tallest.
-    private static func flow(_ names: [String], size: CGFloat, tall: CGFloat, width: CGFloat) -> [CGRect] {
+    /// Fills one line after another, or gives each name a line `alone`. Boxes on a line are all as tall as the tallest.
+    private static func flow(_ names: [String], size: CGFloat, tall: CGFloat, width: CGFloat, gap: CGFloat = 5, alone: Bool = false) -> [CGRect] {
         let font = UIFont.systemFont(ofSize: size, weight: .semibold), side = pad(size)
         var out: [CGRect] = [], line = 0, x: CGFloat = 0, y: CGFloat = 0, height: CGFloat = 0
         func close() {
@@ -46,7 +68,7 @@ struct NameBoxes {
         for name in names {
             let text = (name as NSString).boundingRect(with: CGSize(width: width - side * 2 - 1, height: .infinity), options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil)
             let box = CGSize(width: min(width, ceil(text.width) + 1 + side * 2), height: max(tall, ceil(text.height) + 6))
-            if x > 0, x + box.width > width {
+            if x > 0, alone || x + box.width > width {
                 close()
                 y += height + gap
                 x = 0
