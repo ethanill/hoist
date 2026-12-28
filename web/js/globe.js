@@ -5,7 +5,7 @@ import { clamp, smooth } from './figure.js';
 import { leave } from './app.js';
 import { EDGE, edge } from './passage.js';
 import { still } from './stage.js';
-import { BRIEF, closest, degrees, dress, HOME, latitude, layout, LEAVES, LENGTH, LETTERS, longitude, north, PAUSE, pinch, small, south, THERE, WHOLE, world, wrap } from './world.js';
+import { closest, degrees, dress, HOME, latitude, layout, LEAVES, LENGTH, LETTERS, longitude, north, PAUSE, pinch, small, south, THERE, WHOLE, world, wrap } from './world.js';
 
 const night = matchMedia('(prefers-color-scheme: dark)'), touch = matchMedia('(pointer: coarse)');
 /** Browsers without it do without the globe. */
@@ -25,7 +25,8 @@ const orb = shown => document.documentElement.classList.toggle('away', !shown);
 
 // The opening
 
-/** Covers the page at once and starts fetching. Null when there is to be no opening: it plays once a visit, and only on the way in to the index. */
+/** Covers the page at once and starts fetching. Null when there is to be no opening: it plays once a visit, in full, and only on the way in to the index.
+    With Reduce Motion on it is one still picture, on the first visit alone. */
 export function curtain() {
   let seen = true, before = true;
   try { seen = !!sessionStorage.opened; before = !!localStorage.opened; } catch { /* no storage: no opening */ }
@@ -37,21 +38,20 @@ export function curtain() {
     const [w, ki] = await Promise.all([world(), load(thumb('ki')).catch(() => null)]);
     if (!w || !ki) return null;
     w.meet(w.hero, ki);
-    const flags = dress(w, night.matches);
-    // Coming back, everything is there already or it is not worth waiting for.
-    return !before || await flags ? w : null;
+    dress(w, night.matches);
+    return w;
   })();
-  return { lift: () => el.remove(), play: () => play({ el, paper, word, ready, before }).catch(e => { console.error(e); orb(true); el.remove(); }) };
+  return { lift: () => el.remove(), play: () => play({ el, paper, word, ready }).catch(e => { console.error(e); orb(true); el.remove(); }) };
 }
 
-async function play({ el, paper, word, ready, before }) {
-  const w = await Promise.race([ready, new Promise(r => setTimeout(r, before ? 1200 : 2500, null))]);
+async function play({ el, paper, word, ready }) {
+  const w = await Promise.race([ready, new Promise(r => setTimeout(r, 2500, null))]);
   const away = () => { el.classList.add('fading'); setTimeout(() => el.remove(), 300); };
   if (!w || !el.isConnected) return away();
   try { sessionStorage.opened = localStorage.opened = '1'; } catch { /* it will play again */ }
   el.append(w.canvas);
   const letters = [...word.querySelectorAll('span')], quiet = still();
-  let t = before ? BRIEF : 0, wind = t, last = 0, held = 0, dressed = false, over = false;
+  let t = 0, wind = 0, last = 0, held = 0, dressed = false, over = false;
   dress(w, night.matches).then(ok => { dressed = ok; });
 
   function draw() {

@@ -32,7 +32,7 @@ Moving forward in the app is painted: a brush crosses the page leaving a flag in
 
 One figure raises the flag of Kiribati, one of the first countries to see each new day, on a long brushed line. The line bends into the edge of the world and everyone else is there, hauling. "Hoist" is set below the globe, clear of every flag, and then the globe flies to the corner of the index.
 
-- It plays in full once. After that it is about two seconds: the finished globe and the name, then the index. A tap skips it. With Reduce Motion on it is one still picture, the first time only, and with VoiceOver on it does not play.
+- The website plays it in full whenever it is opened, once for each tab. The app plays it in full once, and after that for about two seconds: the finished globe and the name, then the index. A tap skips it. With Reduce Motion on it is one still picture, the first time only, and with VoiceOver on it does not play.
 - "See it on the globe", on a flag's page, plays it again with that country's figure and flag. Its neighbours wait until there is room for them, there is no name below, and in place of flying to the corner the globe moves in to the country. A touch goes on to the whole world, and another to the country. Going back returns to the flag's page. With Reduce Motion or VoiceOver on it goes straight there.
 - From far off, a quarter of the figures step aside so that the flags can be made out. All 197 are there once you zoom in.
 - With VoiceOver, swipe up or down to go from flag to flag. In a browser, the arrow keys turn the globe, plus and minus zoom, and Enter picks the flag in the middle.

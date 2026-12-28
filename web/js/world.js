@@ -28,7 +28,7 @@ export function layout(W, H) {
 }
 // When things happen in the opening, in seconds.
 const FIRST = 1.0, AWAY = 1.95, SETTLED = 5.0, LATE = 0.16;
-export const LETTERS = 4.35, LEAVES = 6.0, LENGTH = 6.95, BRIEF = 5.2;
+export const LETTERS = 4.35, LEAVES = 6.0, LENGTH = 6.95;
 /** On the way in to one country: when the whole world is there, and when the country has been reached. */
 export const WHOLE = SETTLED, THERE = SETTLED + 1.35;
 /** How far the world turns past that country, in degrees, while it comes into view. It stays in sight. */
