@@ -6,8 +6,9 @@ import { due } from './stamps.js';
 const KEY = 'progress';
 // stamps: each stamp in the passport, with the day it was earned as 2026-12-26. Empty for one earned before days were kept.
 // fresh: stamps that have not been seen in the passport yet.
+// flawless: the levels that have been finished without a mistake, whether or not that was the best time.
 // came: a fingerprint of the progress last brought from the old address, which may be handed over again and again.
-let saved = { painted: [], boxes: {}, best: {}, designs: [], stamps: null, fresh: [] };
+let saved = { painted: [], boxes: {}, best: {}, designs: [], stamps: null, fresh: [], flawless: [] };
 try { saved = { ...saved, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* no storage, or damaged */ }
 
 function keep() {
@@ -32,8 +33,11 @@ export const progress = {
 
   // Best scores are saved under the name of the level. 6, 15 and 50 belonged to levels with other rules.
   best: level => saved.best[level] ?? null,
+  /** A best time without a mistake counts too, as only that was saved at first. */
+  flawless: level => saved.flawless.includes(level) || saved.best[level]?.mistakes === 0,
   /** True when this is a new best. */
   record(score, level) {
+    keepFlawless(level, score);
     const old = saved.best[level], isBest = !old || total(score) < total(old);
     if (isBest) { saved.best[level] = score; keep(); }
     // The stamp of a level shows the best time, so a better one is stamped again, for the reader to see.
@@ -72,8 +76,11 @@ export const progress = {
     for (const [id, s] of entries(more.best)) {
       const level = levels.find(l => l.id === id);
       if (!level || !Number.isFinite(s?.seconds) || s.seconds <= 0 || !whole(s.mistakes, level.limit - 1)) continue;
+      keepFlawless(id, s);
       if (!saved.best[id] || total(s) < total(saved.best[id])) { saved.best[id] = { seconds: s.seconds, mistakes: s.mistakes }; won.add(id); }
     }
+    // A level cannot have been finished without a mistake if it has not been finished.
+    for (const { id } of levels) if (list(more.flawless).includes(id) && saved.best[id] && !saved.flawless.includes(id)) saved.flawless.push(id);
     for (const r of list(more.designs)) {
       if (!r || !(r.layout in atlas.kit) || !(r.colours in atlas.kit) || !(r.emblem === null || atlas.kit[r.emblem]?.motif > 0) || !whole(r.turn, 2 ** 32)) continue;
       if (!this.hasDesign(r)) saved.designs.push({ layout: r.layout, colours: r.colours, emblem: r.emblem, turn: r.turn });
@@ -95,6 +102,11 @@ export const progress = {
     keep();
   },
 };
+
+/** Call before a new best takes the place of the old one, which may have been the flawless round. */
+function keepFlawless(level, score) {
+  if ((score.mistakes === 0 || progress.flawless(level)) && !saved.flawless.includes(level)) { saved.flawless.push(level); keep(); }
+}
 
 /** Hears about stamps as they are earned. */
 let tell = () => {};

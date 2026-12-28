@@ -62,7 +62,7 @@ test('colours have the same names', () => {
 });
 
 test('the levels have the same flags, sizes and words as the app', () => {
-  assert.deepEqual(levels.map(l => ({ name: l.name, count: l.count, limit: l.limit, note: l.note, groups: groups(l) })), app.levels);
+  assert.deepEqual(levels.map(l => ({ name: l.name, count: l.count, limit: l.limit, note: l.note, pool: l.pool, groups: groups(l) })), app.levels);
 });
 
 test('a round of Flaggle', () => {
@@ -211,6 +211,11 @@ test('a stamp that is new to the passport is there for those who had already ear
   assert.deepEqual([heard.at(-1), progress.fresh, progress.best('easy').seconds], [['easy'], ['clean', 'easy'], 30]);
   progress.record({ seconds: 99, mistakes: 0 }, 'easy');
   assert.equal(heard.length, 3, 'a slower round shows nothing');
+  // A flawless round is remembered for its level, slower than the best or not, and after a faster one with a mistake.
+  assert.deepEqual(levels.map(l => progress.flawless(l.id)), [true, false, false]);
+  progress.record({ seconds: 5, mistakes: 1 }, 'easy');
+  progress.record({ seconds: 900, mistakes: 0 }, 'hard');
+  assert.deepEqual([levels.map(l => progress.flawless(l.id)), progress.best('easy').mistakes, progress.best('hard').mistakes], [[true, false, true], 1, 2]);
   delete globalThis.localStorage;
 });
 
@@ -226,7 +231,7 @@ test('progress brought from the old address adds to what is here, and nothing el
   const empty = await start({}, 1);
   empty.receive(old);
   const { came, ...rest } = localStorage.last;
-  assert.deepEqual(rest, old);
+  assert.deepEqual(rest, { ...old, flawless: ['easy'] });
   empty.openPassport();
   assert.deepEqual([empty.stamps.hard, empty.stamps.prize, empty.stamps.easy], ['', '', '2026-12-20']);
 
@@ -235,6 +240,10 @@ test('progress brought from the old address adds to what is here, and nothing el
   some.receive(old);
   assert.deepEqual([some.painted('fr'), some.paintedCount, some.box('de'), some.box('jp'), some.best('easy').seconds, some.best('hard').seconds, some.designs.length], [true, 3, 3, 2, 34.6, 200, 1]);
   assert.deepEqual([some.stamps, some.fresh], [{ easy: '2026-12-20', hard: '2026-12-26', clean: '2026-12-26', first: '' }, []]);
+  // One that was flawless stays so when a faster round with a mistake is brought along.
+  const neat = await start({ best: { easy: { seconds: 60, mistakes: 0 } } }, 4);
+  neat.receive({ best: { easy: { seconds: 20, mistakes: 1 } }, flawless: ['easy', 'medium', 'constructor', 7] });
+  assert.deepEqual([neat.best('easy').seconds, localStorage.last.flawless], [20, ['easy']]);
 
   // The same again changes nothing, even for something that has been taken out since.
   some.toggleDesign(design);

@@ -20,9 +20,15 @@ extension Difficulty {
     /// Where the flags come from, for the reader.
     var note: String {
         switch self {
-        case .easy: "Picked at random from the 99 most populous countries"
-        case .medium: "Spread evenly across the 148 most populous countries"
-        case .hard: "Picked at random from the 50 least populous countries"
+        case .easy, .hard: "Picked at random from \(pool)"
+        case .medium: "Spread evenly across \(pool)"
+        }
+    }
+    var pool: String {
+        switch self {
+        case .easy: "the 99 most populous countries"
+        case .medium: "the 148 most populous countries"
+        case .hard: "the 50 least populous countries"
         }
     }
 }

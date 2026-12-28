@@ -1,6 +1,6 @@
 // Draws the embroidered patches. The levels of Flaggle have a flag on a hill, on a mountain and on a jagged summit, on cloth in the colours
 // of their stamps in the passport. The games have a flag each, with what is done to it, and all of them are on the same slate cloth.
-// Every thread is lit from the top left.
+// A ribbon to go over a level's patch is for finishing that level without a mistake. Every thread is lit from the top left.
 // usage: swiftc -O -o /tmp/make_patches Tools/make_patches.swift && /tmp/make_patches FlagData
 import AppKit
 import simd
@@ -185,6 +185,62 @@ func patch(_ motif: Motif, dye: V3, scale: Double = 3) -> Scene {
     }
     return s
 }
+/// The outline of some words, in heavy capitals, about the middle.
+func lettering(_ text: String, font: String, height: Double, spacing: Double) -> [[V2]] {
+    let f = CTFontCreateWithName(font as CFString, 100, nil), k = height / CTFontGetCapHeight(f)
+    var shapes: [[V2]] = [], x = 0.0
+    for ch in text.utf16 {
+        var c = ch, g = CGGlyph(0); CTFontGetGlyphsForCharacters(f, &c, &g, 1)
+        var now: [V2] = []; let from = x
+        func at(_ p: CGPoint) -> V2 { V2(from + p.x * k, height / 2 - p.y * k) }
+        CTFontCreatePathForGlyph(f, g, nil)?.applyWithBlock { e in
+            let p = e.pointee.points
+            switch e.pointee.type {
+            case .moveToPoint: now = [at(p[0])]
+            case .addLineToPoint: now.append(at(p[0]))
+            case .addQuadCurveToPoint: let a = now.last!, b = at(p[0]), c = at(p[1]); for i in 1...8 { let t = Double(i) / 8, u = 1 - t; now.append(a * (u * u) + b * (2 * u * t) + c * (t * t)) }
+            case .addCurveToPoint: let a = now.last!, b = at(p[0]), c = at(p[1]), d = at(p[2]); for i in 1...8 { let t = Double(i) / 8, u = 1 - t; now.append(a * (u * u * u) + b * (3 * u * u * t) + c * (3 * u * t * t) + d * (t * t * t)) }
+            case .closeSubpath: shapes.append(now)
+            @unknown default: break
+            }
+        }
+        x += CTFontGetAdvancesForGlyphs(f, .horizontal, &g, nil, 1) * k + spacing
+    }
+    return shapes.map { $0.map { $0 - V2((x - spacing) / 2, 0) } }
+}
+func outline(_ p: V2, _ shapes: [[V2]]) -> Double { // positive inside, holes and all
+    var d = Double.infinity, inside = false
+    for v in shapes { var j = v.count - 1; for i in v.indices { d = min(d, segment(p, v[i], v[j])); if (v[i].y > p.y) != (v[j].y > p.y), p.x < (v[j].x - v[i].x) * (p.y - v[i].y) / (v[j].y - v[i].y) + v[i].x { inside.toggle() }; j = i } }
+    return inside ? d : -d
+}
+/// A ribbon to sew across the foot of a patch, in the place it has there.
+func ribbon(_ text: String, middle: V2 = V2(47, 74), long: Double = 43, tall: Double = 8.6, bend: Double = 120, scale: Double = 3) -> Scene {
+    var s = Scene(V2(94, 94), scale: scale); let rim = 2.4, hub = middle - V2(0, bend), cream = hex(0xF3ECDD), ink = hex(0x1B2431)
+    // It is laid out flat, with 0, 0 in the middle, and then bent round a far-off point above.
+    func flat(_ p: V2) -> V2 { let q = p - hub; return V2(atan2(q.x, q.y) * bend, simd_length(q) - bend) }
+    func inside(_ q: V2) -> Double { let r = 2.6, d = V2(abs(q.x) - long + r, abs(q.y) - tall + r); return r - simd_length(V2(max(d.x, 0), max(d.y, 0))) - min(max(d.x, d.y), 0) }
+    let words = lettering(text, font: "AvenirNextCondensed-Heavy", height: 9.6, spacing: 0.9), box = words.joined().reduce(V2(repeating: 0)) { simd_max($0, simd_abs($1)) }
+    s.add(shadow: 0.5, offset: V2(0.9, 1.9), blur: 2) { p in
+        let q = flat(p); guard inside(q) > 0.5 else { return .zero }
+        let t = (q.x + q.y) * 4.6, n3 = simd_normalize(V3(0.2 * cos(t), 0.2 * cos(t) + q.y / tall * 0.25, 1))
+        return V4(lit(ink * (0.9 + 0.12 * sin(t) + 0.06 * sin((q.x - q.y) * 9)), n3, gloss: 0.04, shine: 8), 1)
+    }
+    s.add(shadow: 0.35, offset: V2(0.4, 0.6), blur: 0.6) { p in
+        let q = flat(p); guard abs(q.x) < box.x + 1, abs(q.y) < box.y + 1 else { return .zero }
+        let gap = 0.62, i = floor((q.x * 0.985 + q.y * 0.17) / gap), d = outline(q, words); guard d > (hash(i, 3) - 0.5) * 0.12 else { return .zero }
+        let e = 0.06, gx = (outline(q + V2(e, 0), words) - outline(q - V2(e, 0), words)) / (2 * e), gy = (outline(q + V2(0, e), words) - outline(q - V2(0, e), words)) / (2 * e)
+        let k = ((q.x * 0.985 + q.y * 0.17) / gap - i) * 2 - 1, round = smooth(0.7, 0, d)
+        return V4(lit(cream * (1 - 0.18 * k * k + 0.08 * (hash(i, 11) - 0.5)), simd_normalize(V3(-gx * round * 0.6 + k * 0.35, -gy * round * 0.6, 1)), gloss: 0.1, shine: 12, ambient: 0.36), 1)
+    }
+    s.add(shadow: 0.3, offset: V2(0.3, 0.6), blur: 0.7) { p in
+        let q = flat(p), d = inside(q), k = (rim / 2 - d) / (rim / 2), across = abs(q.y) - tall > abs(q.x) - long
+        let run = across ? q.x * (q.y > 0 ? 1 : -1) : q.y * (q.x > 0 ? -1 : 1) + 0.3, turn = run * 2 * .pi / 1.7 + k * 1.3, rib = cos(turn)
+        guard abs(k) < 1 + 0.05 * rib else { return .zero }
+        let away = across ? V2(0, q.y > 0 ? 1 : -1) : V2(q.x > 0 ? 1 : -1, 0), side = V2(-away.y, away.x), n2 = away * k * 0.95 + side * sin(turn) * 0.55
+        return V4(lit(cream * (0.82 + 0.18 * rib), simd_normalize(V3(n2.x, n2.y, max(0.3, 1 - k * k * 0.65))), gloss: 0.12, shine: 10, ambient: 0.3), 1)
+    }
+    return s
+}
 let out = URL(filePath: CommandLine.arguments[1]), slate = 0x35506B
 // The games are under the names they have in the code. Flaggle is the headline, so its patch is shown larger.
 let all: [(String, Motif, Int, Double)] = [
@@ -192,3 +248,4 @@ let all: [(String, Motif, Int, Double)] = [
     ("games/flaggle", .stopwatch, slate, 4), ("games/learn", .brush, slate, 3), ("games/cards", .question, slate, 3), ("games/pairs", .twins, slate, 3), ("games/generator", .seam, slate, 3)]
 for folder in ["levels", "games"] { try FileManager.default.createDirectory(at: out.appending(path: folder), withIntermediateDirectories: true) }
 for (name, motif, dye, scale) in all { try patch(motif, dye: hex(dye), scale: scale).png().write(to: out.appending(path: name + ".png")) }
+try ribbon("FLAWLESS").png().write(to: out.appending(path: "levels/flawless.png"))

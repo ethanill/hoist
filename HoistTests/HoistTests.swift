@@ -374,6 +374,22 @@ final class StampTests: XCTestCase {
         XCTAssertEqual(Set(Progress(store: kept).stamps.keys), ["easy", "close", "clean", "minute"])
     }
 
+    func testAFlawlessRoundIsRememberedForItsLevel() {
+        let kept = store(), p = Progress(store: kept)
+        p.record(Score(seconds: 40, mistakes: 1), .easy)
+        XCTAssertEqual(Difficulty.allCases.map(p.flawless), [false, false, false])
+        p.record(Score(seconds: 300, mistakes: 0), .easy)
+        XCTAssertEqual(p.best(.easy)?.mistakes, 1, "it was not the best time")
+        XCTAssertEqual(Difficulty.allCases.map(p.flawless), [true, false, false], "and counts all the same")
+        XCTAssertTrue(Progress(store: kept).flawless(.easy), "even next time")
+        // One saved before this was kept is known by its best time, and stays after a faster round with a mistake.
+        let older = store(#"{"painted":[],"boxes":{},"best":{"2":{"seconds":90,"mistakes":0},"3":{"seconds":300,"mistakes":2}},"designs":[],"stamps":{},"fresh":[]}"#), q = Progress(store: older)
+        XCTAssertEqual(Difficulty.allCases.map(q.flawless), [false, true, false])
+        q.record(Score(seconds: 30, mistakes: 1), .medium)
+        XCTAssertEqual(q.best(.medium)?.mistakes, 1)
+        XCTAssertEqual(Difficulty.allCases.map(q.flawless), [false, true, false])
+    }
+
     func testTheTopPrizeIsForFinishingHardAtAll() {
         let p = Progress(store: store())
         p.record(Score(seconds: 80, mistakes: 0), .medium)

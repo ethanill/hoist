@@ -11,9 +11,9 @@ struct FlaggleHome: View {
     @State private var playing: Difficulty? = Difficulty(rawValue: UserDefaults.standard.integer(forKey: "play"))
     @State private var header = Cloth.any()
 
-    /// An embroidered patch for each level, from Tools/make_patches.swift.
-    private static let patches = Dictionary(uniqueKeysWithValues: Difficulty.allCases.map { d in
-        (d, Atlas.url("levels/\(d.name.lowercased())", "png").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage())
+    /// An embroidered patch for each level, and a ribbon to go over it, from Tools/make_patches.swift.
+    private static let patches = Dictionary(uniqueKeysWithValues: (Difficulty.allCases.map(\.stamp) + ["flawless"]).map { name in
+        (name, Atlas.url("levels/\(name)", "png").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage())
     })
 
     /// Side by side where there is room for it, otherwise one above the other.
@@ -60,22 +60,30 @@ struct FlaggleHome: View {
     }
 
     private func card(_ d: Difficulty) -> some View {
-        let facts = "\(d.count) flags, \(d.limit) chances", best = progress.best(d).map { "Best \($0.total.clock)" }
+        let facts = "\(d.count) flags, \(d.limit) chances", best = progress.best(d).map { "Best \($0.total.clock)" }, flawless = progress.flawless(d)
         let layout = across ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))
         return layout {
             // The picture has room round it for its shadow, which the padding takes back.
-            Image(uiImage: Self.patches[d] ?? UIImage()).resizable().interpolation(.high)
-                .frame(width: across ? 108 : 84, height: across ? 108 : 84)
-                .padding(.horizontal, -8)
-                .padding(.vertical, -6)
+            ZStack {
+                patch(d.stamp)
+                if flawless { patch("flawless") }
+            }
+            .frame(width: across ? 108 : 92, height: across ? 108 : 92)
+            .padding(.horizontal, -8)
+            .padding(.vertical, -6)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(d.name).font(.bodoni(34)).lineLimit(1).minimumScaleFactor(0.6)
                     Spacer(minLength: 0)
                     if let best, !across, !textSize.isAccessibilitySize { score(best) }
                 }
-                Text(facts).fontWeight(.medium)
-                Text(d.note)
+                if across {
+                    Text(facts).fontWeight(.medium)
+                    Text(d.note)
+                } else {
+                    // A phone has less room, so it has one short sentence, and the game itself says how many chances there are.
+                    Text("\(d.count) flags from \(d.pool)").foregroundStyle(Theme.haze)
+                }
                 if let best, textSize.isAccessibilitySize { score(best) }
             }
             .font(.subheadline)
@@ -93,9 +101,11 @@ struct FlaggleHome: View {
         .background(Theme.cloud, in: .rect(cornerRadius: 14))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(["\(d.name), \(facts). \(d.note)", best].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityLabel(["\(d.name), \(facts). \(d.note)", best, flawless ? "Flawless run" : nil].compactMap { $0 }.joined(separator: ". "))
         .accessibilityAddTraits(.isButton)
     }
+
+    private func patch(_ name: String) -> some View { Image(uiImage: Self.patches[name] ?? UIImage()).resizable().interpolation(.high) }
 
     private func score(_ text: String) -> some View {
         Text(text).font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).fixedSize()

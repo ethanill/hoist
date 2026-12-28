@@ -117,7 +117,7 @@ write([
         let hits = (0..<96).map { i in s.region(at: CGPoint(x: (Double(i % 12) + 0.5) / 12 * size.width, y: (Double(i / 12) + 0.5) / 8 * size.height)) ?? -1 }
         return ["code": code, "palette": s.palette(seed: 7).map(\.hex), "hits": hits, "own": s.regions.indices.map { s.region(at: s.anchor($0)) ?? -1 }]
     },
-    "levels": Difficulty.allCases.map { ["name": $0.name, "count": $0.count, "limit": $0.limit, "note": $0.note, "groups": $0.groups(of: atlas.countries)] as [String: Any] },
+    "levels": Difficulty.allCases.map { ["name": $0.name, "count": $0.count, "limit": $0.limit, "note": $0.note, "pool": $0.pool, "groups": $0.groups(of: atlas.countries)] as [String: Any] },
     "stamps": feats.map { d -> [String: Any] in
         func score(_ s: Score) -> [String: Any] { ["seconds": s.seconds, "mistakes": s.mistakes] }
         return ["painted": d.painted.sorted(), "known": d.known, "designs": d.designs, "run": d.run,

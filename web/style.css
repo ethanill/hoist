@@ -365,23 +365,28 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .flaggle .column { display: flex; flex-direction: column; padding-top: 0; }
 .flaggle .header { width: calc(100% + 40px); height: 170px; margin: -14px -20px -2px; }
 .flaggle h1 { font-size: min(3.700rem, 18vw); margin-bottom: 8px; }
-.levels { display: grid; gap: 12px; margin-top: 18px; }
+.levels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 18px; }
 .level { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; background: var(--cloud); border-radius: 14px; padding: 12px 15px; font-size: .880rem; text-align: left; }
 /* The picture has room round it for its shadow, which the margins take back. */
-.patch { flex: none; width: 84px; height: 84px; margin: -6px -8px -6px -8px; }
-.brief { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.brief b { font-size: 2rem; }
-.brief .facts { font-weight: 500; }
-.brief span { text-wrap: pretty; }
-.best { position: absolute; top: 19px; right: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.patch { flex: none; position: relative; width: 92px; height: 92px; margin: -6px -8px -8px -8px; }
+.patch img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.brief { flex: 1; min-width: 0; display: grid; grid-template: "name best" "short short" / 1fr auto; align-items: baseline; gap: 3px 8px; }
+.brief b { grid-area: name; font-size: 2rem; }
+.brief .short { grid-area: short; color: var(--haze); text-wrap: pretty; }
+.brief .facts, .brief .dealt { display: none; }
+.best { grid-area: best; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 359px) { .level { gap: 10px; } .patch { width: 80px; height: 80px; } .brief b { font-size: 1.650rem; } }
 /* So that all three are in view on most phones. */
 @media (max-width: 639px) { .flaggle .header { height: 124px; } }
 @media (min-width: 640px) {
   .levels { gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .level { flex-direction: column; align-items: flex-start; gap: 16px; padding: 20px 18px; }
   .patch { width: 108px; height: 108px; margin: -4px -6px -8px; }
-  .brief { flex: 1 0 auto; width: 100%; }
-  .best { position: static; }
+  .brief { flex: 1 0 auto; width: 100%; grid-template: "name" "facts" "dealt" 1fr "best"; }
+  .brief .short { display: none; }
+  .brief .facts { display: block; grid-area: facts; font-weight: 500; }
+  .brief .dealt { display: block; grid-area: dealt; text-wrap: pretty; }
+  .best { margin-top: 13px; }
 }
 .game { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .play { display: flex; align-items: center; gap: 12px; padding: var(--top) 16px 0 6px; min-height: calc(var(--top) + 50px); flex: none; }

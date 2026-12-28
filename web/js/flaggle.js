@@ -18,9 +18,11 @@ export function flaggleHome() {
     h('p', null, 'Race the clock to match every name to its flag. Get one wrong and it costs you ten seconds and a chance.'), cards)));
   return { el, title: 'Flaggle', leave: () => leave('#/games'), shown() {
     cards.replaceChildren(...levels.map(l => {
-      const best = progress.best(l.id), text = best && `Best ${clock(total(best))}`, facts = `${l.count} flags, ${l.limit} chances`;
-      return h('button.level', { 'aria-label': [`${l.name}, ${facts}. ${l.note}`, text].filter(Boolean).join('. '), onclick: () => go(`#/flaggle/${l.id}`) },
-        h('img.patch', { src: `data/levels/${l.id}.png`, alt: '', width: 94, height: 94 }), h('span.brief', null, h('b', null, l.name), h('span.facts', null, facts), h('span', null, l.note)), text && h('span.best', null, text));
+      const best = progress.best(l.id), text = best && `Best ${clock(total(best))}`, facts = `${l.count} flags, ${l.limit} chances`, flawless = progress.flawless(l.id);
+      return h('button.level', { 'aria-label': [`${l.name}, ${facts}. ${l.note}`, text, flawless && 'Flawless run'].filter(Boolean).join('. '), onclick: () => go(`#/flaggle/${l.id}`) },
+        h('span.patch', null, [l.id, flawless && 'flawless'].filter(Boolean).map(p => h('img', { src: `data/levels/${p}.png`, alt: '', width: 94, height: 94 }))),
+        // A phone has less room, so it has one short sentence, and the game itself says how many chances there are.
+        h('span.brief', null, h('b', null, l.name), h('span.short', null, `${l.count} flags from ${l.pool}`), h('span.facts', null, facts), h('span.dealt', null, l.note), text && h('span.best', null, text)));
     }));
     stage.show(stage.wanted ?? anyFlag());
     stage.wake();

@@ -31,6 +31,8 @@ final class Progress {
         var stamps: [String: String]?
         /// Stamps that have not been seen in the passport yet.
         var fresh: [String]?
+        /// The levels of Flaggle that have been finished without a mistake, whether or not that was the best time.
+        var flawless: Set<Int>?
     }
 
     private static let key = "progress"
@@ -66,10 +68,14 @@ final class Progress {
 
     // Flaggle
     func best(_ d: Difficulty) -> Score? { saved.best[d.rawValue] }
+    /// A best time without a mistake counts too, as only that was saved at first.
+    func flawless(_ d: Difficulty) -> Bool { saved.flawless?.contains(d.rawValue) == true || best(d)?.mistakes == 0 }
     /// Returns true when this is a new best.
     @discardableResult
     func record(_ score: Score, _ d: Difficulty) -> Bool {
         let old = saved.best[d.rawValue], isBest = old.map { score.total < $0.total } ?? true
+        // Before a new best takes the place of the old one, which may have been the flawless round.
+        if score.mistakes == 0 || flawless(d) { saved.flawless = (saved.flawless ?? []).union([d.rawValue]) }
         if isBest { saved.best[d.rawValue] = score }
         var now = done
         now.round = (d, score)
