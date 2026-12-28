@@ -9,8 +9,7 @@ enum Game: String, Hashable, Identifiable {
     var fillsScreen: Bool { self == .cards || self == .pairs }
 }
 
-/// The way in to the games. Each is shown as what it is: names to put on flags, a flag to colour, a pack of cards, a pair that could be twins,
-/// a flag to make up, and a passport to fill. Flaggle comes first.
+/// The way in to the games. Each has a panel with its embroidered patch, and under them is a passport to fill. Flaggle comes first.
 struct GamesView: View {
     @Binding var path: [Game]
     /// Goes to the Flags tab.
@@ -20,12 +19,8 @@ struct GamesView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var header = Cloth.any()
     @State private var today = Atlas.shared.today()
-    /// Flags to match, cards to turn, and a pair with the one that is being asked for.
-    @State private var six: [Country] = []
-    @State private var pack: [Country] = []
-    @State private var twins: (pair: LookAlike, asked: String)?
     @State private var playing = ["activity", "tab"].compactMap { UserDefaults.standard.string(forKey: $0).flatMap(Game.init) }.first(where: \.fillsScreen)
-    // The generator's flag is kept here, so that it is on show and is still there to go back to.
+    // The generator's flag is kept here, so that its name is on show and it is still there to go back to.
     @State private var recipe = GeneratorView.first()
     @State private var locked: Set<Mixer.Slot> = []
 
@@ -77,11 +72,6 @@ struct GamesView: View {
             }
             .onAppear {
                 today = Atlas.shared.today()
-                let never = LookAlike.twins.reduce(Set([today.code])) { $0.union($1) }
-                six = Array(Atlas.shared.countries.filter { $0.name.count < 8 && !never.contains($0.code) && abs($0.aspect - 1.6) < 0.2 }.shuffled().prefix(6))
-                pack = Array(Atlas.shared.countries.filter { $0 != today && abs($0.aspect - 1.5) < 0.12 }.shuffled().prefix(3))
-                func fits(_ code: String) -> Bool { code != today.code && Atlas.shared[code].name.count < 12 && Atlas.shared[code].aspect > 1.4 }
-                twins = LookAlike.all.filter { fits($0.a) && fits($0.b) }.randomElement().map { ($0, Bool.random() ? $0.a : $0.b) }
             }
         }
     }
@@ -97,7 +87,7 @@ struct GamesView: View {
             ForEach(rows, id: \.self) { row in
                 HStack(spacing: gap) {
                     ForEach(row) { game in
-                        entry(game, width: row.count == 1 ? width : !wide ? (width - gap) / 2 : game == .flaggle ? 2 * third + gap : third, stacked: single || game != .flaggle)
+                        entry(game, width: row.count == 1 ? width : !wide ? (width - gap) / 2 : game == .flaggle ? 2 * third + gap : third, stacked: textSize.isAccessibilitySize || !single && game != .flaggle)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -105,16 +95,16 @@ struct GamesView: View {
         }
     }
 
-    /// `stacked` is with the picture over the words, and not beside them.
+    /// `stacked` is with the patch over the words, and not beside them.
     private func entry(_ game: Game, width: CGFloat, stacked: Bool) -> some View {
         let (title, text, now) = words(game), lead = game == .flaggle
         let edge: CGFloat = width < 200 ? 14 : width < 360 && stacked ? 20 : lead && width > 440 ? 24 : 16
         let inside = width - 2 * edge, small = inside < 200
-        let high: CGFloat = small ? 76 : 112
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: small ? 10 : 14)) : AnyLayout(HStackLayout(spacing: width > 440 ? 26 : 18))
+        let patch: CGFloat = lead && !stacked ? (width > 440 ? 180 : 122) : small ? 92 : 108
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 18))
         return Button { open(game) } label: {
             layout {
-                if stacked { picture(game, wide: min(inside, 330), high: high).frame(maxWidth: .infinity).frame(height: lead ? nil : high * 1.36) }
+                if stacked { picture(game, patch) }
                 VStack(alignment: .leading, spacing: 5) {
                     // The four smaller names are all set at one size, that of the longest one that fits.
                     Text(title).font(.bodoni(lead ? (width > 440 ? 50 : 42) : min(32, inside * 0.155))).lineLimit(1).minimumScaleFactor(0.6)
@@ -125,7 +115,7 @@ struct GamesView: View {
                 .font(small ? .footnote : lead && width > 440 ? .body : .subheadline)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
-                if !stacked { picture(game, wide: inside * (width > 440 ? 0.54 : 0.43), high: high).frame(width: inside * (width > 440 ? 0.54 : 0.43)) }
+                if !stacked { picture(game, patch) }
             }
             .padding(.horizontal, edge)
             .padding(.vertical, small ? 14 : 18)
@@ -234,110 +224,17 @@ struct GamesView: View {
         }
     }
 
-    /// The largest flag of these proportions that fits.
-    private func fitted(_ size: CGSize, _ wide: CGFloat, _ high: CGFloat) -> CGSize {
-        let w = min(wide, high * size.width / size.height)
-        return CGSize(width: w, height: w * size.height / size.width)
+    /// The patch of a game. The picture has room round it for its shadow, which the padding takes back, so that the edge of the patch lines up with the title.
+    private func picture(_ game: Game, _ size: CGFloat) -> some View {
+        Image(uiImage: Self.patches[game] ?? UIImage()).resizable().interpolation(.high)
+            .frame(width: size, height: size)
+            .padding(.horizontal, -0.053 * size)
+            .padding(.top, -0.042 * size)
+            .padding(.bottom, -0.064 * size)
     }
 
-    @ViewBuilder private func picture(_ game: Game, wide: CGFloat, high: CGFloat) -> some View {
-        let small = high * 0.17
-        switch game {
-        case .learn:
-            let drawing = Atlas.shared.drawing(today.code), size = fitted(drawing.art.size, wide, high)
-            VStack(spacing: 11) {
-                Group {
-                    if progress.painted.contains(today.code) {
-                        FlagCanvas(drawing: drawing)
-                    } else {
-                        let sheet = PaintSheet(drawing)
-                        // A canvas leaves out lines thinner than half a dot of the screen, which these would be on an iPad.
-                        VectorCanvas(size: drawing.art.size) { sheet.draw(in: $0, paint: [:], line: max(3, 0.6 * drawing.art.size.width / size.width)) }
-                            .shadow(color: .black.opacity(0.28), radius: 1)
-                    }
-                }
-                .frame(width: size.width, height: size.height)
-                HStack(spacing: small * 0.36) {
-                    ForEach(Self.paints, id: \.self) { p in
-                        Circle().fill(Color(p)).frame(width: small * 0.92, height: small * 0.92).shadow(color: .black.opacity(0.4), radius: 0.6)
-                    }
-                }
-            }
-        case .flaggle:
-            // A narrow page has room for four of the six.
-            let shown = wide > 240 ? six : Array(six.suffix(4)), across = wide > 240 ? 3 : 2
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: across), spacing: 9) {
-                ForEach(shown) { c in
-                    Color.clear.aspectRatio(3 / 2, contentMode: .fit)
-                        .overlay(alignment: .bottomLeading) { FlagThumb(code: c.code) }
-                        .overlay(alignment: .bottomTrailing) { if c == six.last { onItsWay(c.name).offset(x: across == 3 ? 9 : 4, y: 11) } }
-                }
-            }
-            .frame(maxWidth: high * (across == 3 ? 3.7 : 2.4))
-        case .generator:
-            let size = fitted(Mixer.size(recipe), wide, high)
-            VStack(spacing: 11) {
-                MixedFlag(recipe: recipe).frame(width: size.width, height: size.height)
-                HStack(spacing: small * 0.36) {
-                    FlagThumb(code: recipe.layout)
-                    HStack(spacing: 0) { ForEach(Atlas.shared.kit[recipe.colours]!.palette, id: \.self) { Color($0) } }
-                        .frame(width: small * 1.5)
-                        .shadow(color: .black.opacity(0.28), radius: 0.6)
-                    if let e = recipe.emblem { EmblemCrop(code: e).frame(width: small) }
-                }
-                .frame(height: small)
-            }
-        case .cards:
-            // Dealt a little untidily.
-            ZStack {
-                ForEach(Array(pack.enumerated()), id: \.element.id) { i, c in
-                    FlagThumb(code: c.code)
-                        .padding(high * 0.08)
-                        .frame(width: high * 1.32, height: high)
-                        .background { RoundedRectangle(cornerRadius: high * 0.09).fill(Theme.card).shadow(color: .black.opacity(0.32), radius: 2, y: 1) }
-                        .rotationEffect(.degrees([11, -10, 1.5][i]))
-                        .offset(x: high * [0.106, -0.106, 0][i], y: high * [0.03, 0.02, 0][i])
-                }
-            }
-        case .pairs:
-            if let twins {
-                HStack(alignment: .bottom, spacing: 8) {
-                    ForEach([twins.pair.a, twins.pair.b], id: \.self) { FlagThumb(code: $0) }
-                }
-                .frame(maxWidth: min(wide, high * 2.7), maxHeight: high * 0.95)
-                .overlay(alignment: .bottom) { slip("\(Atlas.shared[twins.asked].name)?").offset(y: 13) }
-                .padding(.bottom, 13)
-            }
-        case .passport:
-            EmptyView()
-        }
-    }
-
-    /// A name being dragged to its flag, as it looks in the game.
-    private func onItsWay(_ name: String) -> some View {
-        Text(name)
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(Theme.paper)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(Theme.ink, in: .rect(cornerRadius: 8))
-            .shadow(color: .black.opacity(0.32), radius: 7, y: 5)
-            .fixedSize()
-            .rotationEffect(.degrees(-6))
-    }
-
-    /// A slip of card with a name on it.
-    private func slip(_ name: String) -> some View {
-        Text(name)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(.black)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 4)
-            .background { RoundedRectangle(cornerRadius: 3).fill(Theme.card).shadow(color: .black.opacity(0.34), radius: 2, y: 1) }
-            .fixedSize()
-            .rotationEffect(.degrees(-2))
-    }
-
-    /// The same every day, so they say nothing about the colours of today's flag.
-    private static let paints = ["#ce1126", "#fcd116", "#009b3a", "#0038a8", "#ffffff", "#000000"].map(RGB.init(hex:))
+    /// From Tools/make_patches.swift.
+    private static let patches = Dictionary(uniqueKeysWithValues: [Game.flaggle, .learn, .cards, .pairs, .generator].map { g in
+        (g, Atlas.url("games/\(g.rawValue)", "png").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage())
+    })
 }

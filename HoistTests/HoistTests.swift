@@ -410,6 +410,7 @@ final class StampTests: XCTestCase {
         XCTAssertEqual(Stamp.pages, ["Flaggle", "The other games"])
         XCTAssertEqual(["flaggle", "learn", "cards", "pairs", "generator", "passport"].compactMap(Game.init).count, 6)
         XCTAssertEqual(["learn", "cards", "pairs"].compactMap(Game.init).map(\.fillsScreen), [false, true, true])
+        for g in ["flaggle", "learn", "cards", "pairs", "generator"] { XCTAssertNotNil(Atlas.url("games/\(g)", "png").flatMap { UIImage(contentsOfFile: $0.path) }, "no patch for \(g)") }
     }
 
     func testEveryStampCanBeDrawn() {

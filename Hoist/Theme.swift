@@ -17,8 +17,6 @@ enum Theme {
     static let cover = adaptive(0x1B2C44, 0x32475F)
     static let gilt = adaptive(0xDBE3EC, 0xDBE3EC)
     static let leaf = adaptive(0xF1F5F8, 0x1A232C)
-    /// What a flag is printed on when it is a thing in your hand.
-    static let card = adaptive(0xFDFDFE, 0xDFE6ED)
     static func ink(_ i: Stamp.Ink) -> Color { inks[i]! }
     private static let inks: [Stamp.Ink: Color] = [
         .blue: adaptive(0x274B8A, 0x92B2EA), .green: adaptive(0x1E6A49, 0x7FC8A3), .red: adaptive(0xA5342F, 0xEE978D),

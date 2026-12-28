@@ -218,8 +218,6 @@ export class PaintSheet {
 
   /** `paint` maps an area to the player's colour for it. */
   draw(ctx, paint = new Map()) {
-    // Never thinner than a dot of the screen, so that a small one still shows its areas.
-    const line = Math.max(3, 1 / ctx.getTransform().a);
     for (const p of this.pieces) {
       const { s } = p, own = p.region !== undefined;
       // Detail too fine to colour is printed on the sheet in grey.
@@ -230,12 +228,12 @@ export class PaintSheet {
       if (p.stroke) {
         pen(ctx, s);
         const w = ctx.lineWidth;
-        if (own && !p.fill) { ctx.lineWidth = w + line; ctx.strokeStyle = OUTLINE; ctx.stroke(p.path); ctx.lineWidth = Math.max(0.5, w - line); }
+        if (own && !p.fill) { ctx.lineWidth = w + 3; ctx.strokeStyle = OUTLINE; ctx.stroke(p.path); ctx.lineWidth = Math.max(0.5, w - 3); }
         // An outline in a second colour stays neutral, or it would give the answer away.
         ctx.strokeStyle = p.fill && distance(s.f, s.s) > 0.25 ? OUTLINE : colour;
         ctx.stroke(p.path);
       }
-      if (own && p.fill) { ctx.lineWidth = line; ctx.lineJoin = 'miter'; ctx.strokeStyle = OUTLINE; ctx.stroke(p.path); }
+      if (own && p.fill) { ctx.lineWidth = 3; ctx.lineJoin = 'miter'; ctx.strokeStyle = OUTLINE; ctx.stroke(p.path); }
       ctx.restore();
     }
   }

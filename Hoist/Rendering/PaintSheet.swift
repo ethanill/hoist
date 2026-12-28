@@ -86,8 +86,8 @@ final class PaintSheet {
         return nil
     }
 
-    /// Draws the sheet. `paint` holds the player's colour for each area, and `line` is how thick the lines between them are.
-    func draw(in ctx: CGContext, paint: [Int: RGB], line: CGFloat = 3) {
+    /// Draws the sheet. `paint` holds the player's colour for each area.
+    func draw(in ctx: CGContext, paint: [Int: RGB]) {
         for piece in pieces {
             let s = drawing.art.paths[piece.shape]
             ctx.saveGState()
@@ -113,7 +113,7 @@ final class PaintSheet {
             }
             if piece.region != nil {
                 ctx.setStrokeColor(Self.outline.cgColor())
-                ctx.setLineWidth(line)
+                ctx.setLineWidth(3)
                 if let f = piece.fill { ctx.addPath(f); ctx.strokePath() }
                 if piece.fill == nil, let k = piece.stroke { ctx.addPath(k); ctx.strokePath() }
             }

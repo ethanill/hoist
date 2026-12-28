@@ -141,6 +141,10 @@ test('the games are called the same on the Games page, on their own pages and on
   for (const [name, hash, page] of [['Flaggle', '#/flaggle', 'flaggle'], ['True Colours', '#/learn', 'learn'], ['Name That Flag', '#/learn/cards', 'learn'], ['False Flag', '#/learn/pairs', 'learn'], ['New Nation', '#/generator', 'generator']]) {
     assert.ok(games.includes(`entry('${hash}', '${name}'`), name);
     assert.ok(code(page).includes(`title: '${name}'`), name);
+    const id = hash.split('/').pop();
+    assert.ok(games.includes(`, '${id}')`), `${name} does not ask for its patch`);
+    assert.ok(readFileSync(new URL(`../../FlagData/games/${id}.png`, import.meta.url)).length > 1e4, `no patch for ${name}`);
+    assert.ok(readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes(`'${id}'`), `the patch for ${name} is not kept for use without a connection`);
   }
   const tasks = JSON.stringify(atlas.stamps ?? atlas.passport.stamps ?? said);
   for (const name of ['Name That Flag', 'False Flag', 'New Nation']) assert.ok(tasks.includes(name), name);
