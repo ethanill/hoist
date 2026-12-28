@@ -66,6 +66,7 @@ To look at it on this Mac, run `python3 -m http.server 4173 -d build/web` and op
 - Added to a Home Screen it opens full screen and downloads every flag, so it works offline. In a browser tab it keeps the flags already looked at.
 - Titles use Bodoni 72, which only Apple devices have. Elsewhere they fall back to Bodoni MT, Didot or Georgia.
 - `web/CNAME` holds the address for GitHub Pages.
+- The menu is a capsule of glass over the page, after the app's Liquid Glass tab bar. `web/js/glass.js` slides its highlight and, in Chrome and Edge, bends what is behind it round the edge. Safari and Firefox cannot do that, so there it is only frosted. It is solid for anyone who has asked for less transparency.
 - The site was first at `flags.ethanillingworth.com`. The page in `moved` stays there and sends every link on to the same page at the new address, along with the visitor's saved progress, which a browser would otherwise keep at the old one. `web/js/moved.js` takes it in. GitHub Pages allows one address for each repository, so the site is served from `ethanill/hoist-web`, which holds only the built files, and `Tools/publish_moved.sh` puts the forwarding page on this repository's own `gh-pages` branch.
 
 ## Where things are

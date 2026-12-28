@@ -1,7 +1,7 @@
 // Keeps the site working without a connection. VERSION is filled in by Tools/build_web.sh.
 const CACHE = 'hoist-VERSION';
 const SHELL = ['./', 'style.css', 'manifest.webmanifest', 'icons/180.png', 'icons/192.png',
-  ...['about', 'app', 'art', 'atlas', 'color', 'dom', 'figure', 'flaggle', 'flags', 'games', 'generator', 'globe', 'learn', 'mixer', 'moved', 'painter', 'passage', 'passport', 'progress', 'random', 'round', 'search', 'stage', 'stamps', 'colour', 'world'].map(f => `js/${f}.js`),
+  ...['about', 'app', 'art', 'atlas', 'color', 'dom', 'figure', 'flaggle', 'flags', 'games', 'generator', 'glass', 'globe', 'learn', 'mixer', 'moved', 'painter', 'passage', 'passport', 'progress', 'random', 'round', 'search', 'stage', 'stamps', 'colour', 'world'].map(f => `js/${f}.js`),
   ...['flags', 'kit', 'extra', 'sources'].map(f => `data/${f}.json`), ...['easy', 'medium', 'hard', 'flawless'].map(f => `data/levels/${f}.png`), ...['flaggle', 'learn', 'cards', 'pairs', 'generator'].map(f => `data/games/${f}.png`),
   // The painted flags are left until they are wanted, as they are most of the weight.
   'data/globe/places.json', ...['figures', 'land', 'pole', 'small', 'small-dark'].map(f => `data/globe/${f}.webp`)];

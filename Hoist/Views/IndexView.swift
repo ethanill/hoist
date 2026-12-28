@@ -23,11 +23,11 @@ struct IndexView: View {
     }
 
     private func open(_ c: Country) {
-        Passage.turn(.pageOwn, keepsTabs: true) { path.append(.flag(c)) }
+        Passage.turn(.pageOwn, keepsTabs: true) { path = [.flag(c)] }
     }
 
     private var orb: some View {
-        Button { Flight.out(hand) { path.append(.globe) } } label: { GlobeOrb().frame(width: 44, height: 44) }
+        Button { Flight.out(hand) { path = [.globe] } } label: { GlobeOrb().frame(width: 44, height: 44) }
             .buttonStyle(.plain)
             .accessibilityLabel("Globe of flags")
     }
@@ -91,7 +91,7 @@ struct IndexView: View {
             .navigationDestination(for: FlagStep.self) { step in
                 switch step {
                 case .globe: GlobeView(hand: hand, open: open) { Flight.home(hand) { path.removeAll() } }
-                default: FlagStepPage(step: step, path: $path)
+                default: FlagStepPage(step: step, path: $path) { hand in Flight.home(hand) { path.removeAll() } }
                 }
             }
         }

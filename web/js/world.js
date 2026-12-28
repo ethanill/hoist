@@ -38,6 +38,8 @@ export const PAUSE = FIRST + BEAT;
 /** The latitude that faces you when the whole world is in view, and the longitude once the opening is over. */
 export const HOME = { lat: 14, lon: 7.6 };
 
+/** How far above the middle the world stands, so as to be clear of the menu: that is at the foot of a phone, and at the head of a wide screen. */
+const aloft = (W, H) => W < H || H < 500 ? 0.05 : -0.03;
 /** How far back to stand for the world and its flags to be this wide on the page. */
 const reach = (across, H) => 1.32 / Math.sin(Math.atan(Math.tan(VIEW / 2) * across / H));
 const nearest = (W, H) => W < H ? 2.2 : 2.05;
@@ -355,7 +357,7 @@ export class World {
     let eye = mad(at, dir, d);
     if (long(eye) < 1.03) eye = times(unit(eye), 1.03);
     const leave = stay ? 0 : smooth(LEAVES, LEAVES + 0.85, t), half = page.word * 0.535, y = page.base.y + page.word * 0.06;
-    this.draw({ time: wind, W, H, dark, eye, at, up: unit(mix(n, [0, 1, 0], turn)), lift: (stay ? 0.05 : 1 - 2 * (page.y + page.across / 2) / H) * smooth(0.35, 1, s2),
+    this.draw({ time: wind, W, H, dark, eye, at, up: unit(mix(n, [0, 1, 0], turn)), lift: (stay ? aloft(W, H) : 1 - 2 * (page.y + page.across / 2) / H) * smooth(0.35, 1, s2),
       leave, dock, span: stay ? whole.span / W : page.across / W, star: hero, live: stay ? 1 : 1 - smooth(1.0, 1.9, d), big: 1 + 0.72 * focus, home: 0, sink: 0, focus, lean: smooth(0.25, 0.95, s2), upright: stay ? 0.58 * smooth(0.45, 1, s2) : 0, stature: 1 + 0.46 * smooth(0.2, 1, s2),
       loose: smooth(0.45, 0.95, s2) * (stay ? 0.35 : 1 - 0.85 * leave), sparse: smooth(0.30, 0.78, s2), wash: smooth(0.12, 0.55, s2), grow: smooth(0, 0.55, t), thick: 1 - 0.12 * smooth(0.3, 1, s2), rope: smooth(0.85, 1.1, t),
       act: m => {
@@ -382,7 +384,7 @@ export class World {
       `since` for how long its figure has been hauling and `others` for how long the rest have, `focus` how far the others have faded, and `leave` how far it has gone back to the corner of the index. */
   held({ lat, lon, zoom, star = null, since = 9, others = 9, focus = 0, leave = 0 }, { time, W, H, dock, dark }) {
     const { d, span } = distance(zoom, W, H), near = smooth(0.15, 0.8, zoom);
-    this.draw({ time, W, H, dark, eye: times(point(lat, lon), d), at: [0, 0, 0], up: [0, 1, 0], lift: 0.05 * Math.max(1 - zoom, 0), leave, dock, span: span / W, star, live: star === null ? 0 : 1, big: 1 + 0.72 * focus,
+    this.draw({ time, W, H, dark, eye: times(point(lat, lon), d), at: [0, 0, 0], up: [0, 1, 0], lift: aloft(W, H) * Math.max(1 - zoom, 0), leave, dock, span: span / W, star, live: star === null ? 0 : 1, big: 1 + 0.72 * focus,
       home: smooth(0.62, 0.92, zoom), sink: smooth(0.35, 0.75, zoom) * (1 - leave), focus,
       lean: 1, stature: (1.46 - 0.86 * smooth(0, 0.9, zoom)) * small(zoom) * (1 - 0.2 * smooth(0.7, 1, zoom)), upright: (0.58 + 0.20 * smooth(0, 0.4, zoom)) * (1 - leave), loose: (1 - near) * (0.35 - 0.20 * leave), sparse: 1 - smooth(0.42, 0.80, zoom),
       wash: 1, grow: 1, thick: 0.88, rope: 1, ink: () => 1,

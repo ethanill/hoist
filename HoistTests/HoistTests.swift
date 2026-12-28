@@ -880,10 +880,13 @@ final class GlobeTests: XCTestCase {
         }
     }
 
-    /// The brush turns the page, so nothing may slide underneath it. Only what is added to a path keeps still.
-    func testTheGlobeOpensUnderTheBrushWithoutSliding() async throws {
+    /// The brush turns the page, so nothing may slide underneath it. Only what is done through a path keeps still.
+    /// A flag and the globe take each other's place, so there is never more than one page to go back from.
+    func testFlagsAndTheGlobeTakeEachOthersPlaceWithoutSliding() async throws {
         func stack(_ c: UIViewController) -> UINavigationController? { c as? UINavigationController ?? c.children.lazy.compactMap(stack).first }
-        let kenya = try XCTUnwrap(Atlas.shared.find("ke")), steps = Steps(), scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        func hasGlobe(_ v: UIView) -> Bool { v is GlobeCanvas.Canvas || v.subviews.contains(where: hasGlobe) }
+        let kenya = try XCTUnwrap(Atlas.shared.find("ke")), nepal = try XCTUnwrap(Atlas.shared.find("np")), steps = Steps()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene), host = UIHostingController(rootView: Pages(steps: steps))
         window.rootViewController = host
         window.makeKeyAndVisible()
@@ -891,13 +894,15 @@ final class GlobeTests: XCTestCase {
         var plain = Transaction()
         plain.disablesAnimations = true
         try await Task.sleep(for: .seconds(0.3))
-        for path in [[.flag(kenya)], [.flag(kenya), .place(kenya)], [.flag(kenya)]] as [[FlagStep]] {
-            withTransaction(plain) { steps.path = path }
+        for step in [.flag(kenya), .place(kenya), .flag(nepal), .place(nepal), .flag(nepal), nil] as [FlagStep?] {
+            withTransaction(plain) { steps.path = step.map { [$0] } ?? [] }
             for _ in 0..<15 {
                 try await Task.sleep(for: .milliseconds(15))
-                XCTAssertNotEqual(stack(host)?.transitionCoordinator?.isAnimated, true, "\(path.count) pages in")
+                XCTAssertNotEqual(stack(host)?.transitionCoordinator?.isAnimated, true, "\(String(describing: step))")
             }
-            XCTAssertEqual(stack(host)?.viewControllers.count, path.count + 1)
+            XCTAssertEqual(stack(host)?.viewControllers.count, step == nil ? 1 : 2)
+            let top = try XCTUnwrap(stack(host)?.topViewController?.view)
+            if case .place = step { XCTAssertTrue(hasGlobe(top)) } else { XCTAssertFalse(hasGlobe(top)) }
         }
     }
 

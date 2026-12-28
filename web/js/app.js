@@ -1,7 +1,8 @@
 // Pages, tabs and the way between them.
 import { brought } from './moved.js'; // first, as it tidies the address
 import { atlas, load, thumb } from './atlas.js';
-import { h, icon } from './dom.js';
+import { h } from './dom.js';
+import { mark, slide } from './glass.js';
 import { painter } from './painter.js';
 import { anyFlag, turn } from './passage.js';
 import { flagPage, indexPage, zoomPage } from './flags.js';
@@ -16,8 +17,7 @@ import { aboutPage } from './about.js';
 import { passportPage, stampNews } from './passport.js';
 import { onStamps, progress } from './progress.js';
 
-const app = document.getElementById('app'), nav = document.getElementById('tabs');
-const tabs = [['flags', 'Flags', 'flag'], ['games', 'Games', 'puzzle'], ['about', 'About', 'info']];
+const app = document.getElementById('app');
 /** The main pages, each with the tab it belongs to. */
 const mains = { flags: ['flags', indexPage], globe: ['flags', globePage], games: ['games', gamesPage], learn: ['games', learnPage], flaggle: ['games', flaggleHome], generator: ['games', generatorPage], passport: ['games', passportPage], about: ['about', aboutPage] };
 const known = code => atlas.byCode.has(code);
@@ -57,7 +57,7 @@ function reveal(next, painted = false) {
 function frame(p) {
   document.body.classList.toggle('tabbed', !!p.tab);
   document.title = p.title ? `${p.title} | Hoist` : 'Hoist: flags of the world';
-  for (const a of nav.children) a.toggleAttribute('aria-current', a.dataset.tab === p.tab);
+  if (p.tab) mark(p.tab);
 }
 
 /** Lets go of pages that can no longer be gone forward to. */
@@ -65,16 +65,26 @@ function forget(pages) {
   for (const p of pages) if (p && !Object.values(roots).includes(p)) { p.gone?.(); if (p !== page) p.el.remove(); }
 }
 
+/** A flag and the globe lead on to each other without end, so each takes the place of the last one in the history. One step back then always
+    leads out of them, to the index or wherever they were opened from. */
+const roaming = /^#\/(flags\/\w\w|globe)$/;
+
 /** Moves forward to a page. `flag` is what to paint on the way: any flag unless one is given, null for a page that paints its own.
     `raise` is for the globe: the country whose flag is raised on the way in. */
 export function go(hash, { flag, plain = false, raise } = {}) {
   if (hash === location.hash) return;
   if (hash === '#/flags' && page === roots.globe && (!at || stack[at - 1] === roots.flags)) return leave(hash);
   const next = build(hash), keepsTabs = !!next.tab && !!page?.tab;
+  slide(next.tab); // at once, before the page has been painted
+  const instead = roaming.test(location.hash) && roaming.test(hash), old = instead && stack[at];
   forget(stack.slice(at + 1));
-  stack = [...stack.slice(0, at + 1), next];
-  at++;
-  history.pushState({ at }, '', hash);
+  if (!instead) at++;
+  stack = [...stack.slice(0, at), next];
+  history[instead ? 'replaceState' : 'pushState']({ at }, '', hash);
+  const show = painted => {
+    if (stack[at] === next) reveal(next, painted); else next.el.hidden = true; // gone on elsewhere already
+    if (old) forget([old]);
+  };
   // The globe finds its own way home to the index.
   if (plain || page === roots.globe && next === roots.flags) { next.arriving?.(); return reveal(next); }
   if (raise && next.raise) { next.raise(raise); flag = null; }
@@ -88,7 +98,7 @@ export function go(hash, { flag, plain = false, raise } = {}) {
   if (flag === null) {
     // The new page goes on top at once with only its painting showing, while the brush clears the old one away.
     let lifted = false;
-    turn({ flag: null, keepsTabs, swap: () => reveal(next, lifted), lift() {
+    turn({ flag: null, keepsTabs, swap: () => show(lifted), lift() {
       lifted = true;
       next.el.classList.add('waiting');
       app.append(next.el);
@@ -97,7 +107,7 @@ export function go(hash, { flag, plain = false, raise } = {}) {
     } });
   } else {
     if (!next.el.isConnected) { next.el.hidden = true; app.append(next.el); }
-    turn({ flag: flag ?? anyFlag(), keepsTabs, swap: () => reveal(next, true) });
+    turn({ flag: flag ?? anyFlag(), keepsTabs, swap: () => show(true) });
   }
 }
 
@@ -167,8 +177,6 @@ onStamps(ids => {
   document.body.append(note);
   setTimeout(() => note.remove(), 6000);
 });
-
-for (const [id, title, i] of tabs) nav.append(h('a', { href: `#/${id}`, 'data-tab': id }, icon(i), h('span', null, title)));
 
 async function start() {
   const opening = curtain();

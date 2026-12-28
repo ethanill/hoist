@@ -10,6 +10,7 @@ enum Flight {
     /// From the corner of the index out to a page of its own.
     static func out(_ hand: GlobeHand, to page: @escaping () -> Void) {
         guard !waiting else { return }
+        hand.reset() // it may have been left for a flag, facing anywhere
         let dark = key?.traitCollection.userInterfaceStyle == .dark
         if Globe.shared.isReady(dark: dark) || UIAccessibility.isReduceMotionEnabled { return fly(.out, hand, page) }
         // It has to be read first. That is usually quick, and if it is not, its own page is the better place to wait.

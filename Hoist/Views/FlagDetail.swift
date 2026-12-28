@@ -7,16 +7,30 @@ enum FlagStep: Hashable {
     case place(Country)
 }
 
-/// A flag's own page, or the globe as asked for from there. Each is added to the path,
-/// as a page opened any other way would still slide in underneath the brush.
+/// A flag's own page, or the globe as asked for from there. They lead on to each other without end, so each takes the place
+/// of the last one in the path. One step back then always leads out of them, to the index or wherever they were opened from.
+/// It has to be done through the path, as a page opened any other way would still slide in underneath the brush.
 struct FlagStepPage: View {
     let step: FlagStep
     @Binding var path: [FlagStep]
+    /// In a sheet that begins with a flag, the one on the page under all the others.
+    var first: Binding<Country?> = .constant(nil)
+    /// Flies the globe back, where the page underneath has a place for it.
+    var home: ((GlobeHand) -> Void)?
 
     var body: some View {
         switch step {
-        case .flag(let c): FlagDetail(country: c) { c in Passage.turn(.pageOwn, keepsTabs: true) { path.append(.place(c)) } }
-        case .place(let c): CountryGlobe(country: c, path: $path)
+        case .flag(let c): FlagDetail(country: c) { c in
+            Passage.turn(.pageOwn, keepsTabs: true) {
+                if path.isEmpty { first.wrappedValue = c }
+                path = [.place(c)]
+            }
+        }
+        case .place(let c): CountryGlobe(country: c, open: { c in
+            Passage.turn(.pageOwn, keepsTabs: true) { path = c == first.wrappedValue ? [] : [.flag(c)] }
+        }) { hand in
+            if let home, hand.rise == nil { home(hand) } else { path.removeAll() }
+        }
         case .globe: EmptyView() // the index has its own
         }
     }
@@ -26,33 +40,30 @@ struct FlagStepPage: View {
 struct FlagSheet: View {
     let country: Country
     @State private var path: [FlagStep] = []
+    @State private var first: Country?
 
     var body: some View {
         NavigationStack(path: $path) {
-            FlagStepPage(step: .flag(country), path: $path)
-                .navigationDestination(for: FlagStep.self) { FlagStepPage(step: $0, path: $path) }
+            FlagStepPage(step: .flag(country), path: $path, first: $first)
+                .navigationDestination(for: FlagStep.self) { FlagStepPage(step: $0, path: $path, first: $first) }
         }
     }
 }
 
 private struct CountryGlobe: View {
-    let country: Country
-    @Binding var path: [FlagStep]
+    let open: (Country) -> Void
+    let leave: (GlobeHand) -> Void
     @State private var hand: GlobeHand
 
-    init(country: Country, path: Binding<[FlagStep]>) {
-        self.country = country
-        _path = path
+    init(country: Country, open: @escaping (Country) -> Void, leave: @escaping (GlobeHand) -> Void) {
+        (self.open, self.leave) = (open, leave)
         let hand = GlobeHand()
         if let man = GlobePlace.all.firstIndex(where: { $0.code == country.code }) { hand.raise(man, quick: UIAccessibility.isVoiceOverRunning) }
         _hand = State(initialValue: hand)
     }
 
     var body: some View {
-        GlobeView(hand: hand, open: { c in
-            // The page underneath is this country's already.
-            Passage.turn(.pageOwn, keepsTabs: true) { if c == country { path.removeLast() } else { path.append(.flag(c)) } }
-        }) { path.removeLast() }
+        GlobeView(hand: hand, open: open) { leave(hand) }
         // Pulling down turns the world, even on a page that a pull would put away.
         .interactiveDismissDisabled()
     }
