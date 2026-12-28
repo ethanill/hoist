@@ -4,11 +4,13 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { atlas, load, today } from '../js/atlas.js';
 import { name } from '../js/color.js';
+import { posed, raised, strokes } from '../js/figure.js';
 import { deal, dye, meanings, nameOf, realFlag, shuffle } from '../js/mixer.js';
 import { Seeded } from '../js/random.js';
 import { boardFrames, aToZ, clock, groups, levels, Round } from '../js/round.js';
 import { find } from '../js/search.js';
 import { due, soFar } from '../js/stamps.js';
+import { degrees, HOME, latitude, layout, longitude, north, pinch, point, south } from '../js/world.js';
 
 const read = p => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const app = read('answers.json');
@@ -222,6 +224,46 @@ test('progress brought from the old address adds to what is here, and nothing el
       designs: [null, { layout: 'zz', colours: 'fr', emblem: null, turn: 0 }, { layout: 'fr', colours: 'fr', emblem: 'zz', turn: 0 }], stamps: { nope: '', easy: '<b>', hard: 5 }, fresh: ['nope'] }]) safe.receive(bad);
   assert.deepEqual([safe.paintedCount, safe.known, safe.learning, safe.best('easy'), safe.best('medium'), safe.best('hard'), safe.designs, safe.stamps, safe.fresh], [0, 0, 0, null, null, null, [], {}, []]);
   delete globalThis.localStorage;
+});
+
+test('the figure on the globe hauls just as it does in the app', () => {
+  for (const f of app.figure) {
+    const ours = posed(f.x, f.t);
+    assert.ok(Math.abs(raised(f.x) - f.raised) < 1e-9, `a flag ${f.x} pulls up`);
+    assert.deepEqual(ours.map(s => s.length), strokes.map(s => s.points.length).map((n, i) => i === 7 || i === 8 ? 5 : n));
+    ours.forEach((s, i) => s.forEach((p, j) => p.forEach((v, k) => assert.ok(Math.abs(v - f.points[i][j][k]) < 1e-9, `stroke ${i}, point ${j}, at ${f.x} pulls`))));
+  }
+});
+
+test('every country has a place on the globe, and a quarter step aside from far off', () => {
+  const places = read('../../build/web/data/globe/places.json'), long = p => Math.hypot(...p);
+  assert.deepEqual(places.map(p => p.code).sort(), atlas.countries.map(c => c.code).sort());
+  assert.equal(places.filter(p => !p.far).length, 49);
+  assert.ok(places.find(p => p.code === 'ki').far, 'the opening ends with the flag it began with');
+  for (const p of places) {
+    for (const v of [p.near, p.far ?? p.near]) assert.ok(Math.abs(long(v) - 1) < 1e-3, p.code);
+    assert.ok([p.inks, p.night].every(k => k.length === 4 && k.every(h => /^#[0-9a-f]{6}$/.test(h))), p.code);
+  }
+  // Nobody stands on anyone else.
+  const apart = list => Math.min(...list.flatMap((a, i) => list.slice(i + 1).map(b => long(a.map((v, k) => v - b[k])))));
+  assert.ok(apart(places.map(p => p.near)) > 0.08);
+  assert.ok(apart(places.flatMap(p => p.far ? [p.far] : [])) > 0.12);
+});
+
+test('in the opening the name stands clear of the globe, on any screen', () => {
+  for (const [W, H] of [[320, 568], [390, 844], [440, 956], [744, 1133], [844, 390], [1024, 1366], [1280, 800], [2560, 1300]]) {
+    const p = layout(W, H), capitals = p.base.y - p.word * 0.33; // the height of the H, for the width of the word
+    assert.ok(capitals > p.y + p.across, `${W} × ${H}: the name is below the globe`);
+    assert.ok(p.y >= 0 && p.base.y + p.word * 0.08 < H && p.x >= 0 && p.word < W, `${W} × ${H}: all of it is on the page`);
+  }
+});
+
+test('the globe turns under a finger, and stays where there are flags', () => {
+  const p = point(HOME.lat, HOME.lon);
+  assert.ok(Math.abs(latitude(p) - HOME.lat) < 1e-9 && Math.abs(longitude(p) - HOME.lon) < 1e-9);
+  assert.ok(degrees(0, 390, 760) > degrees(0.5, 390, 760) && degrees(0.5, 390, 760) > degrees(1, 390, 760), 'slower when closer');
+  assert.ok(pinch(2, 390, 760) > 0 && pinch(0.5, 390, 760) < 0 && Math.abs(pinch(1, 390, 760)) < 1e-9);
+  for (const z of [0, 0.5, 1]) assert.ok(south(z) < HOME.lat && north(z) > HOME.lat && south(z) > -60 && north(z) < 75);
 });
 
 test('the About page has its words, and sources for every flag', () => {

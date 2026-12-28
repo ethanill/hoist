@@ -2,6 +2,7 @@
 import { atlas, country, lookAlikes, thumb } from './atlas.js';
 import { cloth, drawing, pickOut } from './art.js';
 import { distance } from './color.js';
+import { able } from './globe.js';
 import { h, icon, iconButton, vector } from './dom.js';
 import { go, leave, rename } from './app.js';
 import { progress } from './progress.js';
@@ -13,6 +14,10 @@ const continents = ['Africa', 'Asia', 'Europe', 'North America', 'South America'
 export const flagImage = (code, props) => h(`img.flag${code === 'np' ? '.cut' : ''}`, { src: thumb(code), alt: '', decoding: 'async', draggable: 'false', ...props });
 /** A flag hanging in a 3:2 space from the same line as its neighbours, whatever its proportions. */
 export const hung = (code, props) => h('span.hung', null, flagImage(code, props));
+
+/** The little globe in the corner of the index, just as the opening leaves it. */
+const orb = () => h('a.round.orb', { href: '#/globe', title: 'Globe', 'aria-label': 'Globe of flags' },
+  h('picture', null, h('source', { srcset: 'data/globe/small-dark.webp', media: '(prefers-color-scheme: dark)' }), h('img', { src: 'data/globe/small.webp', alt: '', width: 44, height: 44, draggable: 'false' })));
 
 export function indexPage() {
   const list = h('div.list'), scrub = h('div.scrub', { 'aria-hidden': 'true' }), scroll = h('div.scroll', null, list);
@@ -69,8 +74,8 @@ export function indexPage() {
   for (const end of ['pointerup', 'pointercancel']) scrub.addEventListener(end, () => { current?.classList.remove('on'); current = null; });
 
   const el = h('main.page.index', { tabindex: '-1' },
-    h('header.bar', null, h('span'), title, h('label.round.pick', { title: 'Continent' }, icon('globe'), where)),
-    h('div.search', null, icon('search'), box, clear), scroll, scrub);
+    h('header.bar', null, h('span'), title, able ? orb() : h('span')),
+    h('div.search', null, icon('search'), box, clear, h('label.pick', { title: 'Continent' }, icon('filter'), where)), scroll, scrub);
   render();
   let known = progress.paintedCount;
   return { el, title: '', shown() {

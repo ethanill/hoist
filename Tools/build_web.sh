@@ -7,7 +7,7 @@ WORK=build/web-tool OUT=build/web
 mkdir -p "$WORK" "$OUT/data"
 ln -sfn "$PWD/FlagData" "$WORK/FlagData"
 
-SRC="Hoist/Model/Atlas.swift Hoist/Model/FlagSearch.swift Hoist/Model/FlaggleRound.swift Hoist/Model/LookAlikes.swift Hoist/Model/Mixer.swift Hoist/Model/Progress.swift Hoist/Model/Stamps.swift Hoist/Rendering/FlagArt.swift Hoist/Rendering/PaintSheet.swift"
+SRC="Hoist/Model/Atlas.swift Hoist/Model/FlagSearch.swift Hoist/Model/FlaggleRound.swift Hoist/Model/LookAlikes.swift Hoist/Model/Mixer.swift Hoist/Model/Progress.swift Hoist/Model/Stamps.swift Hoist/Painting/Figure.swift Hoist/Rendering/FlagArt.swift Hoist/Rendering/PaintSheet.swift"
 if [ ! -x "$WORK/build_web" ] || [ -n "$(find $SRC Tools/build_web.swift FlagData/flags.json FlagData/kit.json -newer "$WORK/build_web")" ]; then
   cp Tools/build_web.swift "$WORK/main.swift"
   swiftc -O -o "$WORK/build_web" "$WORK/main.swift" $SRC
@@ -15,7 +15,7 @@ if [ ! -x "$WORK/build_web" ] || [ -n "$(find $SRC Tools/build_web.swift FlagDat
 fi
 
 rsync -a --delete --exclude /data --exclude /test --exclude /package.json --exclude .DS_Store web/ "$OUT/"
-rsync -a --delete FlagData/art FlagData/thumbs FlagData/levels FlagData/flags.json FlagData/kit.json FlagData/sources.json "$WORK/extra.json" "$OUT/data/"
+rsync -a --delete FlagData/art FlagData/thumbs FlagData/levels FlagData/globe FlagData/flags.json FlagData/kit.json FlagData/sources.json "$WORK/extra.json" "$OUT/data/"
 
 # The service worker keeps one copy of the site per version, so the version is a fingerprint of the files.
 V=$(cd "$OUT" && find . -type f ! -name sw.js | LC_ALL=C sort | xargs shasum | shasum | cut -c1-10)

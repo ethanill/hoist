@@ -4,7 +4,7 @@ import SwiftUI
 struct HoistApp: App {
     @State private var progress = Progress()
 
-    init() { Task { _ = await Painter.load() } }
+    init() { Task { if Opening.due { _ = await World.load() } else { _ = await Painter.load() } } }
 
     var body: some Scene {
         WindowGroup {
@@ -18,15 +18,17 @@ struct RootView: View {
     enum Tab: String { case flags, games, about }
 
     @State private var tab: Tab
-    // What is open on each tab. Launch with "-open jp" to start at a flag.
-    @State private var flag: [Country] = UserDefaults.standard.string(forKey: "open").flatMap(Atlas.shared.find).map { [$0] } ?? []
+    // What is open on each tab. Launch with "-open jp" to start at a flag, or "-open globe".
+    @State private var flag: [FlagStep] = UserDefaults.standard.string(forKey: "open").map { $0 == "globe" ? [.globe] : Atlas.shared.find($0).map { [.flag($0)] } ?? [] } ?? []
     @State private var game: [Game]
+    @State private var opening: Bool
 
     /// Launch with "-tab about", "-tab flaggle" or "-tab passport" to open straight on a tab or a game.
     init() {
         let start = UserDefaults.standard.string(forKey: "tab") ?? "", game = Game(rawValue: start)
         _tab = State(initialValue: game != nil ? .games : Tab(rawValue: start) ?? .flags)
         _game = State(initialValue: game.map { [$0] } ?? [])
+        _opening = State(initialValue: Opening.due && start.isEmpty && UserDefaults.standard.string(forKey: "open") == nil)
     }
 
     var body: some View {
@@ -39,6 +41,7 @@ struct RootView: View {
             GamesView(path: $game, browse: browse).tabItem { Label("Games", systemImage: "puzzlepiece") }.tag(Tab.games)
             AboutView().tabItem { Label("About", systemImage: "info.circle") }.tag(Tab.about)
         }
+        .overlay { if opening { Opening { opening = false }.ignoresSafeArea() } }
     }
 
     /// Goes to the Flags tab, at the list and not at a flag that was left open there.

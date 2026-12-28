@@ -89,8 +89,8 @@ main:focus, main:focus-visible { outline: 0; }
 .search input::-webkit-search-cancel-button { display: none; }
 .clear { width: 2.200rem; height: 2.200rem; display: grid; place-items: center; color: var(--haze); }
 .clear .icon { width: 1.100rem; height: 1.100rem; }
-.pick { position: relative; }
-.pick.on { background: var(--ink); color: var(--paper); }
+.search .pick { position: relative; flex: none; width: 36px; height: 32px; margin-left: 2px; border-radius: 8px; display: grid; place-items: center; color: var(--haze); }
+.search .pick.on { background: var(--ink); color: var(--paper); }
 .pick select { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
 .pick:focus-within { outline: 2.500px solid var(--ink); outline-offset: 2px; }
 .list { padding: 8px 40px 16px 16px; max-width: 1180px; }
@@ -502,6 +502,37 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .waiting { z-index: 45; background: none; pointer-events: none; }
 .waiting .bar { visibility: hidden; }
 
+/* The opening, and the globe */
+.opening { position: fixed; inset: 0; z-index: 60; overflow: hidden; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity .300s; }
+.opening.fading { opacity: 0; pointer-events: none; }
+.opening canvas, .sky, .sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.word { position: absolute; translate: -50% 0; width: max-content; font-family: var(--bodoni); line-height: 1; white-space: nowrap; }
+.word span, .word i { display: inline-block; }
+.orb { position: relative; }
+.orb img { display: block; width: 44px; height: 44px; margin: 0 -2px; transition: opacity .150s; }
+.away .orb img { opacity: 0; transition: none; }
+.globe { overflow: hidden; background: none; }
+.globe.homing { z-index: 5; pointer-events: none; }
+.sky { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; outline: 0; }
+.sky.on { cursor: pointer; }
+.sky.held { cursor: grabbing; }
+.sky canvas { animation: appear .300s; }
+.captions { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.globe .way { position: absolute; top: calc(var(--top) + 4px); left: 12px; }
+.globe .way .round { background: color-mix(in srgb, var(--paper) 78%, transparent); }
+.globe .empty { position: relative; }
+:is(.waiting, .homing) :is(.way, .captions) { visibility: hidden; }
+.hint { position: absolute; inset: auto 16px 26px; text-align: center; font-size: .940rem; color: var(--haze); opacity: 0; transition: opacity .250s; pointer-events: none; }
+.hint.on { opacity: 1; }
+.picked { position: absolute; inset: auto 16px 18px; margin: 0 auto; max-width: 420px; display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 18px; border-radius: 18px; background: var(--paper); box-shadow: 0 1px 2px rgb(20 40 70 / .18), 0 10px 28px rgb(20 40 70 / .18); translate: 0 16px; opacity: 0; pointer-events: none; transition: opacity .250s, translate .350s cubic-bezier(.2, .8, .2, 1); }
+.picked.on { translate: 0 0; opacity: 1; pointer-events: auto; }
+.picked div { flex: 1; min-width: 0; }
+.picked b { display: block; font: 400 1.560rem/1.08 var(--bodoni); text-wrap: balance; }
+.picked span { font-size: .880rem; color: var(--haze); }
+.picked .filled { flex: none; width: auto; min-height: 44px; padding: 8px 16px; }
+@keyframes appear { from { opacity: 0; } }
+@media (prefers-color-scheme: dark) { .picked { background: var(--cloud); } }
+
 /* Wide screens: the tabs go to the top, and things get more room. */
 @media (min-width: 760px) and (min-height: 500px) {
   body.tabbed { --tabs: 0px; }
@@ -509,6 +540,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
   #tabs { inset: 0 0 auto; padding: var(--top) 16px 0; border: 0; gap: 8px; }
   #tabs a { flex: none; flex-direction: row; gap: 8px; font-size: .940rem; padding: 0 16px; height: 3.600rem; max-width: none; }
   .search { width: min(560px, calc(100% - 32px)); margin: 2px auto 8px; }
+  .globe .way { top: 8px; }
   .list { margin: 0 auto; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(max(118px, 5rem), 1fr)); gap: 22px 18px; }
   .name { font-size: .850rem; }

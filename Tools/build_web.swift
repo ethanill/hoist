@@ -126,6 +126,9 @@ write([
                 "due": Stamp.due(d), "soFar": Stamp.all.map { Stamp.soFar($0.id, d) ?? NSNull() as Any }]
     },
     "aToZ": FlaggleRound.aToZ(atlas.countries),
+    "figure": [(-0.3, 0.0), (0.34, 0.5), (1.5, 1.2), (2.72, 3.1), (4.05, 4.4), (4.95, 5.0), (5.2, 6.3), (9, 8.8)].map { x, t -> [String: Any] in
+        ["x": x, "t": t, "raised": Figure.raised(x), "points": Figure.posed(x, t).map { $0.map { [$0.x, $0.y] } }]
+    },
     "days": (1...28).map { d -> String in day.day = d; return atlas.today(Calendar.current.date(from: day)!).code },
     "colours": Dictionary(uniqueKeysWithValues: Set(atlas.kit.values.flatMap(\.palette)).map { ($0.hex, $0.name) }),
 ] as [String: Any], CommandLine.arguments[2])

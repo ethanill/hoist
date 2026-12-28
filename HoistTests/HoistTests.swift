@@ -1,4 +1,5 @@
 import Metal
+import simd
 import XCTest
 @testable import Hoist
 
@@ -635,5 +636,140 @@ final class PaintingTests: XCTestCase {
         for _ in 0..<12 { _ = try pixels(p, paint, width: 804, height: 840); times.append(seconds) }
         let usual = times.sorted()[6]
         XCTAssertLessThan(usual, 1.0 / 120, "\(usual * 1000) ms leaves too little of a frame for the rest of the app")
+    }
+}
+
+@MainActor
+final class GlobeTests: XCTestCase {
+    private func world() async throws -> World {
+        guard let w = await World.load() else { throw XCTSkip("no Metal here") }
+        return w
+    }
+
+    func testEveryCountryHasAPlaceAndAQuarterStepAsideFromFarOff() {
+        let places = GlobePlace.all
+        XCTAssertEqual(places.map(\.code).sorted(), Atlas.shared.countries.map(\.code).sorted())
+        XCTAssertEqual(places.filter { $0.far == nil }.count, 49)
+        XCTAssertNotNil(places.first { $0.code == "ki" }?.far, "the opening ends with the flag it began with")
+        for p in places {
+            for v in [p.near, p.far ?? p.near] { XCTAssertEqual(simd_length(SIMD3(v)), 1, accuracy: 1e-3, p.code) }
+            XCTAssertEqual([p.inks.count, p.night.count], [4, 4], p.code)
+        }
+    }
+
+    func testTheNameStandsClearOfTheGlobeOnAnyScreen() throws {
+        let font = try XCTUnwrap(UIFont(name: "BodoniSvtyTwoITCTT-Book", size: 100)), wide = ("Hoist" as NSString).size(withAttributes: [.font: font]).width
+        for (w, h) in [(320, 568), (375, 667), (393, 852), (440, 956), (744, 1133), (1133, 744), (1024, 1366), (1366, 1024)] as [(CGFloat, CGFloat)] {
+            let p = World.Opening(CGSize(width: w, height: h)), size = 100 * p.word / wide
+            XCTAssertGreaterThan(p.base.y - size * font.ascender / 100, p.world.maxY, "\(w) × \(h)")
+            XCTAssertGreaterThanOrEqual(p.world.minY, 0)
+            XCTAssertLessThan(p.base.y + p.word * 0.08, h)
+            XCTAssertLessThan(p.word, w)
+        }
+    }
+
+    func testAFlagGoesUpHandOverHandAndNeverFallsFar() {
+        XCTAssertEqual([Figure.raised(-1), Figure.raised(Figure.pulls)], [0, 1])
+        var top = 0.0
+        for i in 0...500 {
+            let x = Double(i) / 100, up = Figure.raised(x), h = Figure.hands(x), pulling = h.pulling == 0 ? h.0 : h.1
+            XCTAssertGreaterThan(up, top - 0.02, "a slip of the grip, and no more")
+            top = max(top, up)
+            XCTAssertEqual(pulling.x, 0.455, accuracy: 1e-9, "the pulling hand is on the rope")
+        }
+    }
+
+    /// Draws the whole world without a screen, then touches it.
+    private func draw(_ w: World, _ held: World.Held, _ size: CGSize) throws {
+        let art = try XCTUnwrap(w.art(dark: false)), c = try XCTUnwrap(World.canvas(w.painter.device, Int(size.width * 2), Int(size.height * 2))), b = try XCTUnwrap(w.painter.queue.makeCommandBuffer())
+        w.draw(w.held(held, time: 1, size: size, scale: 2, dark: false, dock: .zero), art, paint: nil, in: World.pass(c), b)
+        b.commit()
+        b.waitUntilCompleted()
+        XCTAssertNil(b.error)
+    }
+
+    func testTouchingAFlagFindsItsCountry() async throws {
+        let w = try await world(), size = CGSize(width: 393, height: 852)
+        for code in ["br", "jp", "ke", "fr", "nz", "ca", "sm", "ki"] {
+            let i = try XCTUnwrap(GlobePlace.all.firstIndex { $0.code == code }), at = w.men[i].near
+            var h = World.Held(latitude: at.latitude, longitude: at.longitude, zoom: 1)
+            h.keep()
+            try draw(w, h, size)
+            let hit = try XCTUnwrap(w.hits.first { $0.man == i }, code), a = w.place(hit.hoist, in: size), b = w.place(hit.fly, in: size)
+            XCTAssertEqual(w.find(CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), in: size, slack: 24), i, code)
+        }
+        try draw(w, World.Held(), size)
+        XCTAssertTrue(w.hits.allSatisfy { !w.men[$0.man].shy }, "the ones that have stepped aside cannot be touched")
+        XCTAssertNil(w.find(CGPoint(x: 5, y: 840), in: size, slack: 24))
+    }
+
+    func testTheWholeGlobeIsClearOfTheTabBarOnAnIPad() async throws {
+        let w = try await world()
+        for size in [CGSize(width: 1133, height: 744), CGSize(width: 1366, height: 1024), CGSize(width: 744, height: 1133)] {
+            for turn in stride(from: -180.0, to: 180, by: 60) {
+                try draw(w, World.Held(longitude: turn), size)
+                let ys = w.hits.flatMap { [w.place($0.hoist, in: size).y, w.place($0.fly, in: size).y] }
+                XCTAssertGreaterThan(try XCTUnwrap(ys.min()), 80, "\(size), turned \(turn)")
+                XCTAssertLessThan(try XCTUnwrap(ys.max()), size.height - 70, "\(size), turned \(turn)")
+            }
+        }
+    }
+
+    func testTheGlobeStaysWhereThereAreFlags() {
+        var h = World.Held(latitude: 500, longitude: 725, zoom: 9)
+        h.keep()
+        XCTAssertEqual([h.zoom, h.latitude, h.longitude], [1, World.Held.north(1), 5])
+        let hand = GlobeHand()
+        hand.touch(true)
+        hand.drag(-100, 0)
+        XCTAssertGreaterThan(hand.held.longitude, World.home.longitude, "it follows the finger")
+        hand.touch(false)
+        hand.flick(9000, -9000)
+        for _ in 0..<600 { hand.step(1.0 / 60, still: false) }
+        XCTAssertGreaterThanOrEqual(hand.held.latitude, World.Held.south(0))
+        XCTAssertLessThanOrEqual(hand.held.latitude, World.Held.north(0))
+        XCTAssertFalse(hand.step(1.0 / 60, still: false), "and comes to rest")
+    }
+
+    func testVoiceOverGoesFromFlagToFlagInTheOrderOfTheIndex() {
+        let hand = GlobeHand(), globe = GlobeCanvas.Canvas(hand), names = Atlas.shared.countries.map(\.spokenName)
+        XCTAssertTrue(globe.isAccessibilityElement && globe.accessibilityTraits.contains(.adjustable))
+        XCTAssertEqual(globe.accessibilityValue, "No flag chosen")
+        globe.accessibilityIncrement()
+        XCTAssertEqual(globe.accessibilityValue, names[0])
+        globe.accessibilityIncrement()
+        XCTAssertEqual(globe.accessibilityValue, names[1])
+        globe.accessibilityDecrement()
+        globe.accessibilityDecrement()
+        XCTAssertEqual(globe.accessibilityValue, names.last)
+    }
+
+    func testWithReduceMotionAChosenFlagIsThereAtOnce() async throws {
+        _ = try await world()
+        _ = await Globe.shared.ready(dark: false)
+        let hand = GlobeHand(), man = try XCTUnwrap(GlobePlace.all.firstIndex { $0.code == "br" })
+        hand.choose(man, still: true)
+        hand.step(1.0 / 60, still: true)
+        XCTAssertEqual(hand.held.longitude, SIMD3(GlobePlace.all[man].near).longitude + 1, accuracy: 0.01)
+        XCTAssertEqual([hand.held.focus, hand.held.zoom], [1, 0.66])
+        hand.choose(nil, still: true)
+        hand.step(1.0 / 60, still: true)
+        XCTAssertNil(hand.held.star)
+        hand.reset()
+        XCTAssertTrue(hand.idle)
+    }
+
+    func testTheGlobeIsFastEnoughForEveryFrame() async throws {
+        let w = try await world(), art = try XCTUnwrap(w.art(dark: false)), size = CGSize(width: 393, height: 852), c = try XCTUnwrap(World.canvas(w.painter.device, 393 * 3, 852 * 3))
+        var times: [Double] = []
+        for i in 0..<14 {
+            let b = try XCTUnwrap(w.painter.queue.makeCommandBuffer()), from = CACurrentMediaTime()
+            w.draw(w.held(World.Held(longitude: Double(i) * 25), time: Double(i), size: size, scale: 3, dark: false, dock: .zero), art, paint: nil, in: World.pass(c), b)
+            times.append(CACurrentMediaTime() - from) // what it takes to say what to draw
+            b.commit()
+            b.waitUntilCompleted()
+        }
+        let usual = times.sorted()[7]
+        XCTAssertLessThan(usual, 1.0 / 90, "\(usual * 1000) ms leaves too little of a frame for the rest of the app")
     }
 }

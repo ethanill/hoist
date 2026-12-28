@@ -8,7 +8,9 @@ import { painter } from './painter.js';
 import { pick, Seeded } from './random.js';
 import { Stage, still } from './stage.js';
 
-const SWEEP = 0.5, HOLD = 0.42, LENGTH = HOLD + 0.54, EDGE = 190;
+const SWEEP = 0.5, HOLD = 0.42, LENGTH = HOLD + 0.54;
+/** How wide the edge of the paper is. */
+export const EDGE = 190;
 let busy = false, ended = -1e9, last = null;
 /** When the page being turned to can be seen in full. A game's clock waits for this. */
 export let clears = 0;
@@ -24,7 +26,7 @@ export const willPaint = () => !still() && !busy && performance.now() - ended > 
 
 /** The soft, uneven edge of a drying brush, as a mask. */
 let bristle;
-function edge() {
+export function edge() {
   if (bristle) return bristle;
   const c = document.createElement('canvas'), H = 520, rng = new Seeded(5);
   [c.width, c.height] = [EDGE, H];

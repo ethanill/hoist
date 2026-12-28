@@ -1,11 +1,17 @@
 import SwiftUI
 
+/// A page opened from the index.
+enum FlagStep: Hashable {
+    case globe, flag(Country)
+}
+
 struct IndexView: View {
-    @Binding var path: [Country]
+    @Binding var path: [FlagStep]
 
     @Environment(Progress.self) private var progress
     @State private var query = UserDefaults.standard.string(forKey: "search") ?? ""
     @State private var continent: String?
+    @State private var hand = GlobeHand()
 
     static let continents = ["Africa", "Asia", "Europe", "North America", "South America", "Oceania"]
 
@@ -22,7 +28,13 @@ struct IndexView: View {
     }
 
     private func open(_ c: Country) {
-        Passage.turn(.pageOwn, keepsTabs: true) { path.append(c) }
+        Passage.turn(.pageOwn, keepsTabs: true) { path.append(.flag(c)) }
+    }
+
+    private var orb: some View {
+        Button { Flight.out(hand) { path.append(.globe) } } label: { GlobeOrb().frame(width: 44, height: 44) }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Globe of flags")
     }
 
     var body: some View {
@@ -68,16 +80,25 @@ struct IndexView: View {
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Country, capital or symbol")
             .toolbar {
                 ToolbarItem(placement: .principal) { PageTitle(continent ?? "Flags of the world") }
-                ToolbarItem(placement: .topBarTrailing) { Menu {
+                ToolbarItem(placement: .topBarLeading) { Menu {
                     Picker("Continent", selection: $continent) {
                         Text("All continents").tag(String?.none)
                         ForEach(Self.continents, id: \.self) { Text($0).tag(Optional($0)) }
                     }
                 } label: {
-                    Label("Continent", systemImage: continent == nil ? "globe" : "globe.badge.chevron.backward")
+                    Label("Continent", systemImage: continent == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                 } }
+                // The globe is a picture, and needs no button drawn round it.
+                if #available(iOS 26.0, *) { ToolbarItem(placement: .topBarTrailing) { orb }.sharedBackgroundVisibility(.hidden) } else { ToolbarItem(placement: .topBarTrailing) { orb } }
             }
-            .navigationDestination(for: Country.self) { FlagDetail(country: $0) }
+            // Read quietly once the list is up, so that the globe is ready to fly when it is asked for.
+            .task { if (try? await Task.sleep(for: .seconds(1))) != nil { _ = await Globe.shared.ready(dark: UITraitCollection.current.userInterfaceStyle == .dark) } }
+            .navigationDestination(for: FlagStep.self) { step in
+                switch step {
+                case .globe: GlobeView(hand: hand, open: open) { Flight.home(hand) { path.removeAll() } }
+                case .flag(let c): FlagDetail(country: c)
+                }
+            }
         }
     }
 }

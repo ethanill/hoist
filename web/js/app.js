@@ -9,6 +9,7 @@ import { gamesPage } from './games.js';
 import { cardsPage, learnPage, pairsPage } from './learn.js';
 import { colourPage } from './colour.js';
 import { flaggleHome, gamePage } from './flaggle.js';
+import { able, curtain, globePage } from './globe.js';
 import { levels } from './round.js';
 import { generatorPage } from './generator.js';
 import { aboutPage } from './about.js';
@@ -18,10 +19,10 @@ import { onStamps, progress } from './progress.js';
 const app = document.getElementById('app'), nav = document.getElementById('tabs');
 const tabs = [['flags', 'Flags', 'flag'], ['games', 'Games', 'puzzle'], ['about', 'About', 'info']];
 /** The main pages, each with the tab it belongs to. */
-const mains = { flags: ['flags', indexPage], games: ['games', gamesPage], learn: ['games', learnPage], flaggle: ['games', flaggleHome], generator: ['games', generatorPage], passport: ['games', passportPage], about: ['about', aboutPage] };
+const mains = { flags: ['flags', indexPage], globe: ['flags', globePage], games: ['games', gamesPage], learn: ['games', learnPage], flaggle: ['games', flaggleHome], generator: ['games', generatorPage], passport: ['games', passportPage], about: ['about', aboutPage] };
 const known = code => atlas.byCode.has(code);
 
-/** A page is { el, title, tab?, shown?(painted), arriving?(), gone?(), leave?(), news?(stamps) }. One with a tab keeps the tab bar. */
+/** A page is { el, title, tab?, shown?(painted), arriving?(), enter?(swap), exit?(gone), gone?(), leave?(), news?(stamps) }. One with a tab keeps the tab bar. */
 const roots = {};
 function build(hash) {
   const [, id = 'flags', a, b] = hash.split('/');
@@ -30,7 +31,7 @@ function build(hash) {
   if (id === 'learn' && a === 'cards') return cardsPage();
   if (id === 'learn' && a === 'pairs') return pairsPage();
   if (id === 'flaggle' && levels.some(l => l.id === a)) return gamePage(a);
-  const main = Object.hasOwn(mains, id) ? id : 'flags', [tab, make] = mains[main];
+  const main = Object.hasOwn(mains, id) && (able || id !== 'globe') ? id : 'flags', [tab, make] = mains[main];
   // Main pages are made once, and stay as they were left.
   return roots[main] ??= Object.assign(make(), { tab });
 }
@@ -38,14 +39,14 @@ function build(hash) {
 let stack = [], at = -1, page = null;
 
 function reveal(next, painted = false) {
-  if (page && page !== next) {
-    page.top = page.el.querySelector('.scroll')?.scrollTop;
-    page.el.hidden = true;
-  }
+  const old = page !== next && page;
+  if (old) old.top = old.el.querySelector('.scroll')?.scrollTop;
   page = next;
   if (!next.el.isConnected) app.append(next.el);
   next.el.hidden = false;
   next.el.classList.remove('waiting');
+  // The globe goes back to its corner over the index, and gets out of the way by itself.
+  if (old && !(next === roots.flags && old.exit?.(() => { if (page !== old) old.el.hidden = true; }))) old.el.hidden = true;
   const scroll = next.el.querySelector('.scroll');
   if (scroll && next.top) scroll.scrollTop = next.top;
   frame(next);
@@ -67,12 +68,20 @@ function forget(pages) {
 /** Moves forward to a page. `flag` is what to paint on the way: any flag unless one is given, null for a page that paints its own. */
 export function go(hash, { flag, plain = false } = {}) {
   if (hash === location.hash) return;
+  if (hash === '#/flags' && page === roots.globe) return leave(hash);
   const next = build(hash), keepsTabs = !!next.tab && !!page?.tab;
   forget(stack.slice(at + 1));
   stack = [...stack.slice(0, at + 1), next];
   at++;
   history.pushState({ at }, '', hash);
   if (plain) { next.arriving?.(); return reveal(next); }
+  if (next.enter && page === roots.flags) {
+    // It makes its own way here, over the page that is being left.
+    next.el.classList.add('waiting');
+    if (!next.el.isConnected) app.append(next.el);
+    next.el.hidden = false;
+    return next.enter(() => { if (stack[at] === next) reveal(next); else next.el.hidden = true; });
+  }
   if (flag === null) {
     // The new page goes on top at once with only its painting showing, while the brush clears the old one away.
     let lifted = false;
@@ -159,8 +168,10 @@ onStamps(ids => {
 for (const [id, title, i] of tabs) nav.append(h('a', { href: `#/${id}`, 'data-tab': id }, icon(i), h('span', null, title)));
 
 async function start() {
+  const opening = curtain();
   try { await load(); } catch (e) {
     console.error(e);
+    opening?.lift();
     app.replaceChildren(h('div.page', null, h('div.empty', null, h('h2', null, 'The flags could not be loaded'), h('p', null, 'Check your connection, then try again.'), h('button.filled', { onclick: () => location.reload() }, 'Try again'))));
     return;
   }
@@ -171,15 +182,16 @@ async function start() {
   history.replaceState({ at }, '', location.hash || '#/flags');
   stack[at] = build(location.hash);
   reveal(stack[at]);
+  opening?.play();
   // Get the brush ready once the page is up, so the first turn of a page does not stutter.
-  setTimeout(painter, 400);
+  setTimeout(painter, opening ? 8000 : 400);
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.search.includes('offline'))) {
     await navigator.serviceWorker.register('sw.js').catch(() => {});
     if (matchMedia('(display-mode: standalone)').matches) {
       navigator.storage?.persist?.();
       const { active } = await navigator.serviceWorker.ready;
-      active.postMessage({ keep: atlas.countries.flatMap(c => [thumb(c.code), `data/art/${c.code}.json`]) });
+      active.postMessage({ keep: atlas.countries.flatMap(c => [thumb(c.code), `data/art/${c.code}.json`]).concat('data/globe/flags.webp', 'data/globe/flags-dark.webp') });
     }
   }
 }

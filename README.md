@@ -3,6 +3,7 @@
 An iOS app about the flags of the world, for adults and flag fans. SwiftUI, iOS 17 and later, iPhone and iPad. It works offline and has no third-party code.
 
 - **Flags**: 197 flags from A to Z, with a continent filter. Search by country, capital or what is on the flag: bird, green star, red white blue. Each has its date of adoption, official proportions, history and the meaning of its parts. Tap a part to pick it out on the flag. Tap the flag to zoom in.
+- **Globe**: a figure for each country hauls its flag up a pole, all round a painted world. It opens the app, then settles into the corner of the index, where a tap brings it back to spin, zoom and pick a flag from.
 - **Games**: the way in to the three games below and the passport. Each game has a panel that shows it in miniature, with today's flag, your best times and the last flag you made. The passport lies under them as what it is, a navy cover with a page past its edge that shows the top prize once you have won it, and the latest stamps.
 - **Learn**: colour flags from memory, flashcards that bring back the ones you miss, and a quiz on pairs that are easy to mix up.
 - **Flaggle**: flags in a scrolling column, and beside it every name at once, from A to Z. On the web, a wide window has room for every flag at once, with the names below. Drag each name to its flag, or tap one and then the other. The levels go by population: easy has 10 flags from the more populous half of all countries, medium has 25 spread across the most populous three quarters, and hard has 25 from the 50 least populous. The score is your time plus ten seconds for each mistake. Every flag on the results page opens its own page. A counter shows how many more mistakes you can make. The last one ends the round without a score: 5 on easy, 10 on the others.
@@ -16,7 +17,7 @@ An iOS app about the flags of the world, for adults and flag fans. SwiftUI, iOS 
 
 Moving forward in the app is painted: a brush crosses the page leaving a flag in ink and wash, and the wind carries it off to show the next page. Painted flags also flap at the head of some pages, though not the index, which is only the search box and the flags. They are drawn live in Metal from the same artwork as everything else, so every flag and every generated design has one.
 
-- They are only ever transitions and page headers. Wherever a flag is there to be learned, matched or looked at closely, it is the plain, accurate one.
+- They are only ever transitions, page headers and the globe. Wherever a flag is there to be learned, matched or looked at closely, it is the plain, accurate one.
 - They never give away an answer. Going to colour a flag from memory shows blank cloth, and the flag of the day is never picked at random.
 - Going back is not painted, except from the passport, and neither is a move made straight after another. Nothing blocks a tap while paint is moving, and a Flaggle clock starts once the board can be seen.
 - Touching the flag at the head of Games or About lets it go and paints another. That is a small secret: nothing on the page points to it.
@@ -24,13 +25,24 @@ Moving forward in the app is painted: a brush crosses the page leaving a flag in
 
 `Passage.turn` paints a move to another page. `PaintedFlag` is the view for a header.
 
+## The opening and the globe
+
+One figure raises the flag of Kiribati, one of the first countries to see each new day, on a long brushed line. The line bends into the edge of the world and everyone else is there, hauling. "Hoist" is set below the globe, clear of every flag, and then the globe flies to the corner of the index.
+
+- It plays in full once. After that it is about two seconds: the finished globe and the name, then the index. A tap skips it. With Reduce Motion on it is one still picture, the first time only, and with VoiceOver on it does not play.
+- From far off, a quarter of the figures step aside so that the flags can be made out. All 197 are there once you zoom in.
+- With VoiceOver, swipe up or down to go from flag to flag. In a browser, the arrow keys turn the globe, plus and minus zoom, and Enter picks the flag in the middle.
+- A browser without WebGL 2 goes straight to the index and does without the globe.
+
+`Tools/globe/places.txt` says where each figure stands and the inks it is painted in, and `Tools/globe/land.txt` is the map, drawn by hand. After changing either, a flag or the figure, run `Tools/build_globe.sh` to paint `FlagData/globe` again. `Hoist/Painting/World*.swift` and `web/js/world.js` are twins, so change them together.
+
 ## Run it
 
 Open `Hoist.xcodeproj` in Xcode 16 or later and run the `Hoist` scheme. To run on your own iPhone, add your Apple account in Xcode's settings, choose your team under Signing & Capabilities, and pick the phone as the destination. If Apple says the bundle identifier `com.hoistflags.Hoist` is taken, change it to one of your own.
 
 Tests: `xcodebuild test -project Hoist.xcodeproj -scheme Hoist -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`
 
-Launch arguments open a screen directly, which helps when checking layouts: `-tab flags -open ke`, `-tab flags -search bird`, `-tab about`, `-tab games`, `-tab passport`, `-tab learn -colour ke`, `-tab learn -activity cards` (or `pairs`), `-tab flaggle -play 3` (1 is easy, 3 is hard), `-tab generator`.
+Launch arguments open a screen directly, which helps when checking layouts: `-tab flags -open ke`, `-open globe`, `-opening full` (or `brief`, `none`), `-tab flags -search bird`, `-tab about`, `-tab games`, `-tab passport`, `-tab learn -colour ke`, `-tab learn -activity cards` (or `pairs`), `-tab flaggle -play 3` (1 is easy, 3 is hard), `-tab generator`.
 
 ## The web version
 
@@ -55,7 +67,7 @@ To look at it on this Mac, run `python3 -m http.server 4173 -d build/web` and op
 | --- | --- |
 | `Hoist/Model` | Countries, Flaggle rules, generator, saved progress. No drawing. |
 | `Hoist/Rendering` | Draws flags as vectors, picks out parts, handles colouring. |
-| `Hoist/Painting` | The painted flags: the brush, the live view, and the painted page turn. |
+| `Hoist/Painting` | The painted flags: the brush, the live view, the painted page turn, the opening and the globe. |
 | `Hoist/Views` | The screens. |
 | `FlagData` | Generated. Artwork, thumbnails and text that ship in the app, and the embroidered patches for Flaggle's levels (`Tools/make_patches.swift`). |
 | `web` | The web version: pages, styles, scripts and tests. |

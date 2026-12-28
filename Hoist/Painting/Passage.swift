@@ -67,7 +67,7 @@ enum Passage {
     }
 }
 
-private extension UIView {
+extension UIView {
     /// Where the tab bar begins, if there is one along the bottom.
     var tabBarTop: CGFloat? {
         if let bar = self as? UITabBar, !bar.isHidden, let window {

@@ -156,10 +156,11 @@ const DROPS = 34, uniforms = ['uView', 'uOrigin', 'uSize', 'uTime', 'uHead', 'uT
 export const FAR = 1.76;
 
 /** Draws every painted flag on one hidden canvas, since browsers allow only a few that can do this. */
-class Painter {
-  constructor() {
-    this.canvas = document.createElement('canvas');
-    const gl = this.gl = this.canvas.getContext('webgl2', { antialias: true, premultipliedAlpha: true, alpha: true });
+export class Painter {
+  /** The globe paints in a context of its own, and passes it in. */
+  constructor(gl) {
+    this.canvas = gl?.canvas ?? document.createElement('canvas');
+    gl = this.gl = gl ?? this.canvas.getContext('webgl2', { antialias: true, premultipliedAlpha: true, alpha: true });
     if (!gl) throw Error('no WebGL 2');
     this.programs = {};
     for (const [name, [vs, fs]] of Object.entries(programs)) {
