@@ -163,37 +163,7 @@ struct LookAlikeQuiz: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 20) {
-                Text(i < deck.count && !asked.isEmpty ? "Which one is \(Atlas.shared[asked].spokenName)?" : "")
-                    .font(.bodoni(38, relativeTo: .largeTitle))
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 16)
-                Spacer(minLength: 0)
-                ForEach(order, id: \.self) { code in
-                    Button { pick(code) } label: {
-                        VStack(spacing: 8) {
-                            FlagCanvas(drawing: Atlas.shared.drawing(code))
-                                .frame(maxHeight: 170)
-                                .opacity(picked == nil || code == asked ? 1 : 0.35)
-                            HStack(spacing: 6) {
-                                if picked != nil {
-                                    Image(systemName: code == asked ? "checkmark" : "xmark").accessibilityHidden(true)
-                                    Text(Atlas.shared[code].spokenName)
-                                }
-                            }
-                            .font(.headline)
-                            .foregroundStyle(code == asked ? Theme.right : Theme.haze)
-                            .frame(height: 22)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .allowsHitTesting(picked == nil) // .disabled would wash out the right answer
-                    .accessibilityLabel(picked == nil ? FlagWords.describe(code) : Atlas.shared[code].spokenName)
-                }
-                Text(picked == nil ? " " : (picked == asked ? "Yes! " : "Caught out. ") + pair.tell)
-                    .font(.body)
-                    .multilineTextAlignment(.center)
-                    .frame(minHeight: 72, alignment: .top)
-                Spacer(minLength: 0)
+                if !asked.isEmpty { Suspects(flags: order, asked: asked, picked: picked, pick: pick) } else { Spacer() }
                 Button("Next pair") { i = (i + 1) % deck.count; ask() }
                     .buttonStyle(FilledButton())
                     .disabled(picked == nil)
@@ -210,7 +180,6 @@ struct LookAlikeQuiz: View {
                     GameTitle("False Flag", "\(right) right, pair \(i + 1) of \(deck.count)")
                 }
             }
-            .sensoryFeedback(trigger: picked) { _, new in new == nil ? nil : new == asked ? .success : .error }
             .onAppear { if order.isEmpty { ask() } }
         }
     }
@@ -228,6 +197,49 @@ struct LookAlikeQuiz: View {
         right += 1
         run += 1
         progress.ran(run)
+    }
+}
+
+/// Two flags and one name. Once one of them is picked, it says how to tell them apart.
+struct Suspects: View {
+    let flags: [String], asked: String, picked: String?
+    let pick: (String) -> Void
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Text("Which one is \(Atlas.shared[asked].spokenName)?")
+                .font(.bodoni(38, relativeTo: .largeTitle))
+                .multilineTextAlignment(.center)
+                .padding(.top, 16)
+            Spacer(minLength: 0)
+            ForEach(flags, id: \.self) { code in
+                Button { pick(code) } label: {
+                    VStack(spacing: 8) {
+                        FlagCanvas(drawing: Atlas.shared.drawing(code))
+                            .frame(maxHeight: 170)
+                            .opacity(picked == nil || code == asked ? 1 : 0.35)
+                        HStack(spacing: 6) {
+                            if picked != nil {
+                                Image(systemName: code == asked ? "checkmark" : "xmark").accessibilityHidden(true)
+                                Text(Atlas.shared[code].spokenName)
+                            }
+                        }
+                        .font(.headline)
+                        .foregroundStyle(code == asked ? Theme.right : Theme.haze)
+                        .frame(height: 22)
+                    }
+                }
+                .buttonStyle(.plain)
+                .allowsHitTesting(picked == nil) // .disabled would wash out the right answer
+                .accessibilityLabel(picked == nil ? FlagWords.describe(code) : Atlas.shared[code].spokenName)
+            }
+            Text(picked == nil ? " " : (picked == asked ? "Yes! " : "Caught out. ") + (LookAlike.tell(flags[0], flags[1]) ?? ""))
+                .font(.body)
+                .multilineTextAlignment(.center)
+                .frame(minHeight: 72, alignment: .top)
+            Spacer(minLength: 0)
+        }
+        .sensoryFeedback(trigger: picked) { _, new in new == nil ? nil : new == asked ? .success : .error }
     }
 }
 

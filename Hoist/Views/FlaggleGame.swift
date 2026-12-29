@@ -34,15 +34,19 @@ private final class Fitted {
 /// Flags down one side, every name on the other. Match them against the clock.
 struct FlaggleGame: View {
     let difficulty: Difficulty
+    /// Set when this is one round of The Gauntlet.
+    let relay: Relay?
     /// Leaves the game for the Flags tab.
     let browse: () -> Void
 
     @Environment(Progress.self) private var progress
     @Environment(\.dismiss) private var dismiss
     @State private var round: FlaggleRound
-    @State private var start = max(.now, Passage.clears)
+    /// When the clock was at nothing.
+    @State private var start: Date
     /// There is no score for a round that too many mistakes ended.
     @State private var result: (score: Score?, best: Bool)?
+    @State private var opens = false
     /// Stamps that this round earned.
     @State private var stamps: [String] = []
     @State private var passport = false
@@ -65,17 +69,19 @@ struct FlaggleGame: View {
     /// No taller than the largest text the game uses.
     private var headerHeight: CGFloat { min(tall, 60) }
 
-    init(difficulty: Difficulty, browse: @escaping () -> Void) {
+    init(difficulty: Difficulty, relay: Relay? = nil, browse: @escaping () -> Void) {
         self.difficulty = difficulty
+        self.relay = relay
         self.browse = browse
-        _round = State(initialValue: FlaggleRound(difficulty, from: Atlas.shared.countries))
+        _round = State(initialValue: FlaggleRound(difficulty, from: Atlas.shared.countries, limit: relay?.left))
+        _start = State(initialValue: Relay.start(relay))
     }
 
     var body: some View {
         Group {
             if let result {
                 NavigationStack(path: $reading) {
-                    RoundResult(round: round, score: result.score, isBest: result.best, stamps: stamps, words: .init(done: "matched", said: "You said", fastest: "Your fastest \(difficulty.name.lowercased()) round yet."),
+                    RoundResult(round: round, score: result.score, isBest: result.best, stamps: stamps, opens: opens, words: .init(done: "matched", said: "You said", fastest: "Your fastest \(difficulty.name.lowercased()) round yet."),
                                 passport: { passport = true }, open: { c in Passage.turn(.pageOwn) { reading.append(.flag(c)) } }, browse: browse, again: restart) { dismiss() }
                         // Set here and not inside, or the sizes the page works out for itself would not keep to it.
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -166,11 +172,11 @@ struct FlaggleGame: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44) }
+            Button { if let relay { relay.leave() } else { dismiss() } } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44) }
                 .accessibilityLabel("Leave the game")
             VStack(alignment: .leading, spacing: -1) {
                 TimelineView(.periodic(from: start, by: 1)) { t in
-                    Text(max(0, t.date.timeIntervalSince(start)).clock).font(.title2.weight(.medium))
+                    Text(max(relay?.seconds ?? 0, t.date.timeIntervalSince(start)).clock).font(.title2.weight(.medium))
                 }
                 Text("\(round.matched.count) of \(round.flags.count)").font(.caption).foregroundStyle(Theme.haze)
                     .accessibilityLabel("\(round.matched.count) of \(round.flags.count) matched")
@@ -184,7 +190,7 @@ struct FlaggleGame: View {
                 .lineLimit(3)
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .center)
-            Chances(left: difficulty.limit - round.mistakes, of: difficulty.limit)
+            Chances(left: round.limit - round.mistakes, of: relay?.of ?? round.limit)
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, 16)
@@ -251,7 +257,7 @@ struct FlaggleGame: View {
                 withAnimation(.easeOut(duration: 0.22)) { _ = gone.insert(flag) }
             }
         } else {
-            let left = difficulty.limit - round.mistakes
+            let left = round.limit - round.mistakes
             note = left == 1 ? "Last chance, the next mistake ends the round." : "Not \(Atlas.shared[name].spokenName)." + (left > 0 ? " +10 seconds" : "")
             shaking = flag
             Task { try? await Task.sleep(for: .milliseconds(350)); shaking = nil }
@@ -261,15 +267,25 @@ struct FlaggleGame: View {
 
     /// No score, and no painting either: that is for a round that was won.
     private func lose() {
+        let seconds = Date.now.timeIntervalSince(start)
         Task {
             try? await Task.sleep(for: .milliseconds(900))
+            if let relay { return relay.end(round, seconds) }
             withAnimation { result = (nil, false) }
         }
     }
 
     private func finish(_ last: String) {
         let s = Score(seconds: Date.now.timeIntervalSince(start), mistakes: round.mistakes)
-        let best = progress.record(s, difficulty)
+        if let relay {
+            Task {
+                try? await Task.sleep(for: .milliseconds(600))
+                Passage.turn(.only(.country(last))) { relay.end(round, s.seconds) }
+            }
+            return
+        }
+        let shut = progress.gauntletLocked != nil, best = progress.record(s, difficulty)
+        opens = shut && progress.gauntletLocked == nil
         stamps = progress.news
         progress.sawNews()
         Task {
@@ -284,7 +300,7 @@ struct FlaggleGame: View {
             gone = []
             stamps = []
             note = ""
-            start = max(.now, Passage.clears)
+            start = Relay.start(nil)
             result = nil
         }
     }
@@ -327,10 +343,13 @@ private struct FlagPiece: View {
 struct Pips: View {
     let left: Int
     let of: Int
+    /// How much larger than in a game.
+    var scale: CGFloat = 1
 
-    @ScaledMetric(relativeTo: .subheadline) private var dot: CGFloat = 8
+    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 8
 
     var body: some View {
+        let dot = size * scale
         HStack(spacing: dot / 2) {
             ForEach(0..<of, id: \.self) { i in
                 ZStack {
@@ -350,7 +369,7 @@ struct Pips: View {
 }
 
 /// How many more mistakes the round will stand.
-private struct Chances: View {
+struct Chances: View {
     let left: Int
     let of: Int
 

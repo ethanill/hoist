@@ -4,13 +4,15 @@ import SwiftUI
 struct RoundResult: View {
     /// What the player did to a flag, what goes before the wrong answers, and what is said of a best time.
     struct Words { let done, said, fastest: String }
+    /// How the flags of a round went, and what goes before its wrong answers.
+    struct Sheet { let marks: [FlaggleRound.Marked], tried: String }
 
-    let round: FlaggleRound
-    /// Missing when too many mistakes ended the round.
-    let score: Score?
-    let isBest: Bool
+    let title: String
+    let how: Text
+    let sheets: [Sheet]
     var stamps: [String] = []
-    let words: Words
+    /// The Gauntlet has opened with this round.
+    var opens = false
     /// Something to show below the mistakes.
     var picture: AnyView?
     var passport: () -> Void = {}
@@ -27,12 +29,13 @@ struct RoundResult: View {
         let wide = width == .regular
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(score == nil ? "Out of chances" : isBest ? "New best time!" : "All \(round.flags.count) \(words.done)!").font(.bodoni(39)).accessibilityAddTraits(.isHeader)
+                Text(title).font(.bodoni(39)).accessibilityAddTraits(.isHeader)
                 how.font(.body).padding(.top, 8)
                 if !stamps.isEmpty { Button(action: passport) { StampNotice(ids: stamps) }.buttonStyle(.plain).padding(.top, 18) }
+                if opens { GauntletNotice().padding(.top, stamps.isEmpty ? 18 : 10) }
                 group(.mixed, "mixed up") { flags in
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24, alignment: .top), count: wide ? 2 : 1), alignment: .leading, spacing: 20) {
-                        ForEach(flags, id: \.flag) { m in link(m) { Mistake(marked: m, tried: words.said) } }
+                        ForEach(flags) { m in link(m) { Mistake(marked: m.marked, tried: m.tried) } }
                     }
                 }
                 if let picture { picture.padding(.top, 26) }
@@ -65,20 +68,29 @@ struct RoundResult: View {
         }
     }
 
-    private var how: Text {
-        guard let score else {
-            return Text("You \(words.done) \(round.matched.count) of \(round.flags.count) before your chances ran out. Go again?")
-        }
+    /// Says what a time is made of.
+    static func how(_ score: Score, then more: String) -> Text {
         let slips = score.mistakes == 0 ? " without a single mistake. Flawless." :
             ". That's \(score.seconds.clock) on the clock, plus \(score.mistakes * 10) seconds for \(score.mistakes == 1 ? "1 mistake" : "\(score.mistakes) mistakes")."
-        return Text(score.mistakes == 0 ? "" : "Your time: ") + Text(score.total.clock).bold() + Text(slips + (isBest ? " \(words.fastest)" : ""))
+        return Text(score.mistakes == 0 ? "" : "Your time: ") + Text(score.total.clock).bold() + Text(slips + more)
     }
 
-    /// The flags that went one way, in the order they were laid out. The heading is only worth having when there is another group to tell this one from.
-    @ViewBuilder private func group(_ mark: FlaggleRound.Mark, _ words: String, @ViewBuilder _ content: ([FlaggleRound.Marked]) -> some View) -> some View {
-        let sheet = round.sheet, flags = sheet.filter { $0.mark == mark }
+    private struct Entry: Identifiable { let id: String, marked: FlaggleRound.Marked, tried: String }
+
+    /// The flags that went one way, in the order they were laid out. One that was in several rounds is with its worst, and a mistake in each is worth seeing.
+    static func sorted(_ sheets: [Sheet], _ mark: FlaggleRound.Mark) -> [(sheet: Int, marked: FlaggleRound.Marked)] {
+        let all = sheets.enumerated().flatMap { i, s in s.marks.map { (sheet: i, marked: $0) } }
+        if mark == .mixed { return all.filter { $0.marked.mark == .mixed } }
+        var seen = Set(all.filter { $0.marked.mark == .mixed || mark == .right && $0.marked.mark == .missed }.map(\.marked.flag))
+        return all.filter { $0.marked.mark == mark && seen.insert($0.marked.flag).inserted }
+    }
+
+    /// The heading is only worth having when there is another group to tell this one from.
+    @ViewBuilder private func group(_ mark: FlaggleRound.Mark, _ words: String, @ViewBuilder _ content: ([Entry]) -> some View) -> some View {
+        let flags = Self.sorted(sheets, mark).map { Entry(id: "\($0.sheet)\($0.marked.flag)", marked: $0.marked, tried: sheets[$0.sheet].tried) }
+        let alone = !sheets.contains { $0.marks.contains { $0.mark != mark } }
         if !flags.isEmpty {
-            if flags.count < sheet.count {
+            if !alone {
                 HStack(spacing: 9) {
                     MarkBadge(mark: mark)
                     Text("\(flags.count) \(words)").font(.bodoni(26, relativeTo: .title2))
@@ -87,18 +99,18 @@ struct RoundResult: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, 26)
             }
-            content(flags).padding(.top, flags.count < sheet.count ? 14 : 22)
+            content(flags).padding(.top, alone ? 22 : 14)
         }
     }
 
-    private func plain(_ flags: [FlaggleRound.Marked]) -> some View {
+    private func plain(_ flags: [Entry]) -> some View {
         let wide = width == .regular
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? narrowest * 1.4 : narrowest), spacing: wide ? 20 : 14, alignment: .top)], spacing: wide ? 26 : 20) {
-            ForEach(flags, id: \.flag) { m in
+            ForEach(flags) { m in
                 link(m) {
                     VStack(alignment: .leading, spacing: 7) {
-                        Color.clear.aspectRatio(3 / 2, contentMode: .fit).overlay(alignment: .bottomLeading) { FlagThumb(code: m.flag) }
-                        Text(Atlas.shared[m.flag].spokenName).font(.system(size: wide ? text + 2 : text, weight: .semibold)).underline(color: Theme.haze)
+                        Color.clear.aspectRatio(3 / 2, contentMode: .fit).overlay(alignment: .bottomLeading) { FlagThumb(code: m.marked.flag) }
+                        Text(Atlas.shared[m.marked.flag].spokenName).font(.system(size: wide ? text + 2 : text, weight: .semibold)).underline(color: Theme.haze)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -106,8 +118,18 @@ struct RoundResult: View {
         }
     }
 
-    private func link(_ m: FlaggleRound.Marked, @ViewBuilder _ label: () -> some View) -> some View {
-        Button { open(Atlas.shared[m.flag]) } label: { label().contentShape(.rect) }.buttonStyle(.plain).accessibilityHint("Opens its page")
+    private func link(_ m: Entry, @ViewBuilder _ label: () -> some View) -> some View {
+        Button { open(Atlas.shared[m.marked.flag]) } label: { label().contentShape(.rect) }.buttonStyle(.plain).accessibilityHint("Opens its page")
+    }
+}
+
+extension RoundResult {
+    /// After a round of Flaggle or Orienteering. There is no score when too many mistakes ended it.
+    init(round: FlaggleRound, score: Score?, isBest: Bool, stamps: [String], opens: Bool, words: Words, picture: AnyView? = nil,
+         passport: @escaping () -> Void, open: @escaping (Country) -> Void, browse: @escaping () -> Void, again: @escaping () -> Void, done: @escaping () -> Void) {
+        self.init(title: score == nil ? "Out of chances" : isBest ? "New best time!" : "All \(round.flags.count) \(words.done)!",
+                  how: score.map { Self.how($0, then: isBest ? " \(words.fastest)" : "") } ?? Text("You \(words.done) \(round.matched.count) of \(round.flags.count) before your chances ran out. Go again?"),
+                  sheets: [Sheet(marks: round.sheet, tried: words.said)], stamps: stamps, opens: opens, picture: picture, passport: passport, open: open, browse: browse, again: again, done: done)
     }
 }
 

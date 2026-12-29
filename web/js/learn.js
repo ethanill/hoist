@@ -1,5 +1,5 @@
 // True Colours: the flag of the day, and any other to colour. Name That Flag: cards to turn. False Flag: pairs that are easy to mix up.
-import { atlas, country, today } from './atlas.js';
+import { atlas, country, tell, today } from './atlas.js';
 import { cloth, describe, drawing, PaintSheet } from './art.js';
 import { name } from './color.js';
 import { uncoloured } from './colour.js';
@@ -58,6 +58,29 @@ export function cardsPage() {
   return { el, title: 'Name That Flag', leave: () => leave('#/games') };
 }
 
+/** Two flags and one name. Once one of them is picked, it says how to tell them apart. `answer` may return what to call the way on. */
+export function suspects(flags, asked, answer, next) {
+  const words = h('p.tell', { role: 'status' }), on = h('button.filled', { disabled: true, onclick: next }, 'Next pair');
+  let picked = null;
+  const choices = flags.map(code => {
+    const label = h('span.label'), b = h('button.choice', { 'aria-label': describe(code, name), onclick() {
+      if (picked) return;
+      picked = code;
+      on.textContent = answer(code) ?? on.textContent;
+      for (const c of choices) {
+        const yes = c.code === asked;
+        c.b.classList.add(yes ? 'yes' : 'no');
+        c.b.setAttribute('aria-label', country(c.code).spokenName);
+        c.label.append(icon(yes ? 'check' : 'cross'), country(c.code).spokenName);
+      }
+      words.textContent = (picked === asked ? 'Yes! ' : 'Caught out. ') + tell(...flags);
+      on.disabled = false;
+    } }, h('span.fit', { style: { '--aspect': String(country(code).aspect) } }, flagCanvas(code, { 'aria-hidden': 'true' })), label);
+    return { code, b, label };
+  });
+  return [h('h1', null, `Which one is ${country(asked).spokenName}?`), h('div.choices', null, choices.map(c => c.b)), words, h('div.foot', null, on)];
+}
+
 /** Two flags that look alike, one name. The answer always comes with the way to tell them apart. */
 export function pairsPage() {
   const body = h('div.quiz'), tally = h('span.quiet'), deck = shuffled(atlas.pairs);
@@ -66,28 +89,12 @@ export function pairsPage() {
   const count = () => { tally.textContent = `${right} right, pair ${i + 1} of ${deck.length}`; };
 
   function ask() {
-    const pair = deck[i], order = shuffled([pair.a, pair.b]), asked = pick(order), tell = h('p.tell', { role: 'status' });
-    let picked = null;
+    const pair = deck[i], flags = shuffled([pair.a, pair.b]), asked = pick(flags);
     count();
-    const choices = order.map(code => {
-      const label = h('span.label'), b = h('button.choice', { 'aria-label': describe(code, name), onclick() {
-        if (picked) return;
-        picked = code;
-        if (code === asked) { right++; progress.ran(++run); } else run = 0;
-        count();
-        for (const c of choices) {
-          const yes = c.code === asked;
-          c.b.classList.add(yes ? 'yes' : 'no');
-          c.b.setAttribute('aria-label', country(c.code).spokenName);
-          c.label.append(icon(yes ? 'check' : 'cross'), country(c.code).spokenName);
-        }
-        tell.textContent = (picked === asked ? 'Yes! ' : 'Caught out. ') + pair.tell;
-        next.disabled = false;
-      } }, h('span.fit', { style: { '--aspect': String(country(code).aspect) } }, flagCanvas(code, { 'aria-hidden': 'true' })), label);
-      return { code, b, label };
-    });
-    const next = h('button.filled', { disabled: true, onclick() { i = (i + 1) % deck.length; ask(); } }, 'Next pair');
-    body.replaceChildren(h('h1', null, `Which one is ${country(asked).spokenName}?`), h('div.choices', null, choices.map(c => c.b)), tell, h('div.foot', null, next));
+    body.replaceChildren(...suspects(flags, asked, code => {
+      if (code === asked) { right++; progress.ran(++run); } else run = 0;
+      count();
+    }, () => { i = (i + 1) % deck.length; ask(); }));
   }
   ask();
   return { el, title: 'False Flag', leave: () => leave('#/games') };

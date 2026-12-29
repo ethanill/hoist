@@ -23,6 +23,8 @@ private final class Fitted {
 /// A map of neighbouring countries and ten of their flags. Drag each flag to where it belongs, against the clock.
 struct OrienteeringGame: View {
     let region: Region
+    /// Set when this is one round of The Gauntlet.
+    let relay: Relay?
     /// Leaves the game for the Flags tab.
     let browse: () -> Void
 
@@ -30,9 +32,11 @@ struct OrienteeringGame: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var width
     @State private var round: FlaggleRound
-    @State private var start = max(.now, Passage.clears)
+    /// When the clock was at nothing.
+    @State private var start: Date
     /// There is no score for a round that too many mistakes ended.
     @State private var result: (score: Score?, best: Bool)?
+    @State private var opens = false
     /// What the round has earned, and whether the passport is open over its results.
     @State private var stamps: [String] = []
     @State private var passport = false
@@ -52,18 +56,20 @@ struct OrienteeringGame: View {
 
     private let map: RegionMap
 
-    init(region: Region, browse: @escaping () -> Void) {
+    init(region: Region, relay: Relay? = nil, browse: @escaping () -> Void) {
         self.region = region
+        self.relay = relay
         self.browse = browse
         map = Atlas.load("maps/\(region.id)", RegionMap.self)
-        _round = State(initialValue: FlaggleRound(region))
+        _round = State(initialValue: FlaggleRound(region, limit: relay?.left))
+        _start = State(initialValue: Relay.start(relay))
     }
 
     var body: some View {
         Group {
             if let result {
                 NavigationStack(path: $reading) {
-                    RoundResult(round: round, score: result.score, isBest: result.best, stamps: stamps, words: .init(done: "planted", said: "You tried", fastest: "Your fastest on this map yet."), picture: AnyView(finished),
+                    RoundResult(round: round, score: result.score, isBest: result.best, stamps: stamps, opens: opens, words: .init(done: "planted", said: "You tried", fastest: "Your fastest on this map yet."), picture: AnyView(FinishedMap(region: region, sheet: round.sheet)),
                                 passport: { passport = true }, open: { c in Passage.turn(.pageOwn) { reading.append(.flag(c)) } }, browse: browse, again: restart) { dismiss() }
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .paperPage()
@@ -102,14 +108,15 @@ struct OrienteeringGame: View {
     private func header(low: Bool, roomy: Bool) -> some View {
         let words = low ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 14)) : AnyLayout(VStackLayout(spacing: 1))
         return HStack(spacing: 4) {
-            Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44) }
+            Button { if let relay { relay.leave() } else { dismiss() } } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44) }
                 .accessibilityLabel("Leave the game")
                 .frame(minWidth: 70, alignment: .leading)
             words {
                 Text(region.name).font(.bodoni(roomy ? 32 : 24, relativeTo: .title2)).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
                 HStack(spacing: 9) {
-                    Text("\(round.matched.count) of \(round.flags.count) planted").font(roomy ? .body : .footnote).foregroundStyle(Theme.haze).monospacedDigit().lineLimit(1)
-                    Pips(left: round.limit - round.mistakes, of: round.limit)
+                    // Ten chances take the room of the last word.
+                    Text("\(round.matched.count) of \(round.flags.count)" + (relay == nil || roomy ? " planted" : "")).font(roomy ? .body : .footnote).foregroundStyle(Theme.haze).monospacedDigit().lineLimit(1)
+                    Pips(left: round.limit - round.mistakes, of: relay?.of ?? round.limit)
                 }
                 .fixedSize()
                 .accessibilityElement(children: .ignore)
@@ -117,7 +124,7 @@ struct OrienteeringGame: View {
             }
             .frame(maxWidth: .infinity)
             TimelineView(.periodic(from: start, by: 1)) { t in
-                Text(max(0, t.date.timeIntervalSince(start)).clock).font(.title2.weight(.medium)).monospacedDigit().fixedSize()
+                Text(max(relay?.seconds ?? 0, t.date.timeIntervalSince(start)).clock).font(.title2.weight(.medium)).monospacedDigit().fixedSize()
             }
             .frame(minWidth: 70, alignment: .trailing)
         }
@@ -267,14 +274,25 @@ struct OrienteeringGame: View {
 
     /// No score, and no painting either: that is for a round that was won.
     private func lose() {
+        let seconds = Date.now.timeIntervalSince(start)
         Task {
             try? await Task.sleep(for: .milliseconds(900))
+            if let relay { return relay.end(round, seconds) }
             withAnimation { result = (nil, false) }
         }
     }
 
     private func finish(_ last: String) {
-        let s = Score(seconds: Date.now.timeIntervalSince(start), mistakes: round.mistakes), best = progress.record(s, region)
+        let s = Score(seconds: Date.now.timeIntervalSince(start), mistakes: round.mistakes)
+        if let relay {
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                Passage.turn(.only(.country(last))) { relay.end(round, s.seconds) }
+            }
+            return
+        }
+        let shut = progress.gauntletLocked != nil, best = progress.record(s, region)
+        opens = shut && progress.gauntletLocked == nil
         stamps = progress.news
         progress.sawNews()
         Task {
@@ -288,15 +306,23 @@ struct OrienteeringGame: View {
             round = FlaggleRound(region)
             stamps = []
             note = ""
-            start = max(.now, Passage.clears)
+            start = Relay.start(nil)
             result = nil
         }
     }
+}
 
-    /// Every flag in its place, those that were never reached as well.
-    private var finished: some View {
+/// The map after a round, with every flag in its place, those that were never reached as well.
+struct FinishedMap: View {
+    let region: Region, sheet: [FlaggleRound.Marked]
+
+    @Environment(\.horizontalSizeClass) private var width
+    @ScaledMetric(relativeTo: .headline) private var type: CGFloat = 15.5
+
+    var body: some View {
+        let map = Atlas.load("maps/\(region.id)", RegionMap.self)
         GeometryReader { room in
-            ChartView(laid: LaidChart(map, round.flags, in: room.size, type: min(type, 19)), done: Set(round.flags), mixed: Set(round.sheet.filter { $0.mark == .mixed }.map(\.flag)))
+            ChartView(laid: LaidChart(map, sheet.map(\.flag), in: room.size, type: min(type, 19)), done: Set(sheet.map(\.flag)), mixed: Set(sheet.filter { $0.mark == .mixed }.map(\.flag)))
         }
         // Always as wide as the page, so on a large screen a tall map is given a wider shape.
         .aspectRatio(min(max(map.w / map.h, width == .regular ? 1.25 : 0.9), 1.7), contentMode: .fit)

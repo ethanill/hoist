@@ -32,20 +32,24 @@ export function flaggleHome() {
 /** Room to have every flag on show at a good size. */
 const roomy = matchMedia('(min-width: 900px) and (min-height: 600px)');
 
-export function gamePage(id) {
-  const el = h('main.page.game', { tabindex: '-1' });
-  const level = levels.find(l => l.id === id), out = () => leave('#/flaggle');
-  let stop = () => {}, news = [];
+/**
+ * One round. As one of several, in The Gauntlet, `relay` has the page to play on, what the clock says as it begins, the chances left of how many,
+ * a way out, and `end` for when it is over, won or lost.
+ */
+export function gamePage(id, relay) {
+  const el = relay?.el ?? h('main.page.game', { tabindex: '-1' });
+  const level = levels.find(l => l.id === id), out = relay?.leave ?? (() => leave('#/flaggle'));
+  let stop = () => {}, news = [], opens = false;
 
   function play() {
-    const round = new Round(level);
-    let start = Math.max(performance.now(), clears), held = null, finished = false;
+    const round = new Round(relay ? { ...level, limit: relay.left } : level), before = (relay?.seconds ?? 0) * 1000;
+    let start = Math.max(performance.now(), clears) - before, held = null, finished = false;
     news = [];
-    const time = h('span.time', { role: 'timer', 'aria-label': 'Time' }, '0:00'), note = h('span.note', { role: 'status' });
-    const done = h('span.done-count'), left = h('b', { 'aria-live': 'polite' }), dots = pips(round.limit);
+    const time = h('span.time', { role: 'timer', 'aria-label': 'Time' }, clock(before / 1000)), note = h('span.note', { role: 'status' });
+    const done = h('span.done-count'), left = h('b', { 'aria-live': 'polite' }), dots = pips(relay?.of ?? round.limit);
     const wide = () => el.classList.contains('wide');
     const flags = h('div.lane.flags', { role: 'group', 'aria-label': 'Flags' }), names = h('div.lane.names', { role: 'group', 'aria-label': 'Names, A to Z' });
-    const ticker = setInterval(() => { time.textContent = clock(Math.max(0, performance.now() - start) / 1000); }, 200);
+    const ticker = setInterval(() => { time.textContent = clock(Math.max(before, performance.now() - start) / 1000); }, 200);
     stop = () => clearInterval(ticker);
 
     function score() {
@@ -250,21 +254,24 @@ export function gamePage(id) {
     /** No score, and no painting either: that is for a round that was won. */
     async function lose() {
       finished = true;
+      const seconds = (performance.now() - start) / 1000;
       stop();
       await wait(0.9);
-      result(round);
+      if (relay) relay.end(round, seconds); else result(round);
     }
     async function finish(code) {
       finished = true;
-      const s = { seconds: (performance.now() - start) / 1000, mistakes: round.mixups.length }, best = progress.record(s, id);
+      const s = { seconds: (performance.now() - start) / 1000, mistakes: round.mixups.length }, shut = progress.locked, best = !relay && progress.record(s, id);
+      opens = shut && !progress.locked;
       stop();
       await wait(0.6);
+      if (relay) return relay.end(round, s.seconds, cloth.country(code));
       if (el.isConnected && !el.hidden) turn({ flag: cloth.country(code), swap: () => result(round, s, best) }); else result(round, s, best);
     }
 
     flags.append(...round.flags.map(c => piece(true, c)));
     names.append(...round.names.map(c => piece(false, c)));
-    const arrow = h('i', { style: `animation-delay: ${Math.round(Math.max(0, start - performance.now()) + 300)}ms` });
+    const arrow = h('i', { style: `animation-delay: ${Math.round(Math.max(0, start + before - performance.now()) + 300)}ms` });
     const sides = h('div.sides', null, flags, h('span.cue', { 'aria-hidden': 'true' }, arrow), names);
     el.replaceChildren(h('header.play', null, iconButton('close', 'Leave the game', out), h('span.clock', null, time, done), note, h('span.chances', null, left, dots)), sides);
     flags.addEventListener('scroll', cue, { passive: true });
@@ -274,7 +281,7 @@ export function gamePage(id) {
     score();
   }
 
-  const result = (round, s, best) => el.replaceChildren(...results({ round, s, best, news, out, again: play, done: 'matched', said: 'You said', fastest: `Your fastest ${level.name.toLowerCase()} round yet.` }));
+  const result = (round, s, best) => el.replaceChildren(...results({ round, s, best, news, opens, out, again: play, done: 'matched', said: 'You said', fastest: `Your fastest ${level.name.toLowerCase()} round yet.` }));
 
   let begun = false;
   return { el, news: ids => { news = ids; }, title: `Flaggle, ${level.name.toLowerCase()}`, leave: out, shown() { if (!begun) { begun = true; play(); } }, gone: () => stop() };

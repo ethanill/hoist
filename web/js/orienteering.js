@@ -127,19 +127,31 @@ class Chart {
   }
 }
 
-export function routePage(id) {
-  const el = h('main.page.game.route', { tabindex: '-1' });
-  const region = atlas.regions.find(g => g.id === id), level = route(region), out = () => leave('#/orienteering');
-  let stop = () => {}, map = null, news = [];
-  last = id;
+/** A map after a round, with every flag in its place, those that were never reached as well. The mistakes can be found on it by their crosses. */
+export function finishedMap(region, map, sheet) {
+  const chart = new Chart(map, sheet.map(m => m.flag));
+  for (const m of sheet) {
+    chart.plant(m.flag);
+    if (m.mark === 'mixed') chart.pins[m.flag].append(mark('mixed'));
+  }
+  const el = h('div.finished', { role: 'img', 'aria-label': `${region.name}, with every flag in its place`, style: { '--shape': String(Math.min(Math.max(map.w / map.h, 0.9), 1.7)) } }, chart.el);
+  return Object.assign(el, { lay: () => chart.lay() });
+}
+
+/** One round. For `relay`, see `gamePage`. */
+export function routePage(id, relay) {
+  const el = relay?.el ?? h('main.page.game.route', { tabindex: '-1' });
+  const region = atlas.regions.find(g => g.id === id), level = route(region), out = relay?.leave ?? (() => leave('#/orienteering'));
+  let stop = () => {}, map = null, news = [], opens = false;
+  if (!relay) last = id;
 
   function play() {
     news = [];
-    const round = new Round(level), chart = new Chart(map, round.flags);
-    let start = Math.max(performance.now(), clears), held = null, finished = false, quiet = 0;
-    const time = h('span.time', { role: 'timer', 'aria-label': 'Time' }, '0:00'), tally = h('span.tally'), left = h('span.unseen', { 'aria-live': 'polite' }), dots = pips(round.limit);
+    const round = new Round(relay ? { ...level, limit: relay.left } : level), chart = new Chart(map, round.flags), before = (relay?.seconds ?? 0) * 1000;
+    let start = Math.max(performance.now(), clears) - before, held = null, finished = false, quiet = 0;
+    const time = h('span.time', { role: 'timer', 'aria-label': 'Time' }, clock(before / 1000)), tally = h('span.tally'), left = h('span.unseen', { 'aria-live': 'polite' }), dots = pips(relay?.of ?? round.limit);
     const note = h('p.told', { role: 'status' }), tray = h('div.tray', { role: 'group', 'aria-label': 'Flags' }), lands = h('div.lands', { role: 'group', 'aria-label': 'Countries, A to Z' });
-    const ticker = setInterval(() => { time.textContent = clock(Math.max(0, performance.now() - start) / 1000); }, 200);
+    const ticker = setInterval(() => { time.textContent = clock(Math.max(before, performance.now() - start) / 1000); }, 200);
     stop = () => clearInterval(ticker);
 
     function score() {
@@ -245,15 +257,18 @@ export function routePage(id) {
     }
     async function lose() {
       finished = true;
+      const seconds = (performance.now() - start) / 1000;
       stop();
       await wait(0.9);
-      result(round);
+      if (relay) relay.end(round, seconds, null, map); else result(round);
     }
     async function finish(code) {
       finished = true;
-      const s = { seconds: (performance.now() - start) / 1000, mistakes: round.mixups.length }, best = progress.recordRoute(s, id);
+      const s = { seconds: (performance.now() - start) / 1000, mistakes: round.mixups.length }, shut = progress.locked, best = !relay && progress.recordRoute(s, id);
+      opens = shut && !progress.locked;
       stop();
       await wait(1);
+      if (relay) return relay.end(round, s.seconds, cloth.country(code), map);
       if (el.isConnected && !el.hidden) turn({ flag: cloth.country(code), swap: () => result(round, s, best) }); else result(round, s, best);
     }
 
@@ -274,14 +289,9 @@ export function routePage(id) {
   }
 
   function result(round, s, best) {
-    // Every flag in its place, those that were never reached as well.
-    const chart = new Chart(map, round.flags);
-    round.flags.forEach(c => chart.plant(c));
-    // The mistakes can be found on it by their crosses.
-    for (const m of round.sheet) if (m.mark === 'mixed') chart.pins[m.flag].append(mark('mixed'));
-    el.replaceChildren(...results({ round, s, best, news, out, again: play, done: 'planted', said: 'You tried', fastest: 'Your fastest on this map yet.',
-      picture: h('div.finished', { role: 'img', 'aria-label': `${region.name}, with every flag in its place`, style: { '--shape': String(Math.min(Math.max(map.w / map.h, 0.9), 1.7)) } }, chart.el) }));
-    chart.lay();
+    const picture = finishedMap(region, map, round.sheet);
+    el.replaceChildren(...results({ round, s, best, news, opens, out, again: play, done: 'planted', said: 'You tried', fastest: 'Your fastest on this map yet.', picture }));
+    picture.lay();
   }
 
   async function begin() {

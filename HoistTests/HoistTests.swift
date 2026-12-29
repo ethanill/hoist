@@ -458,25 +458,111 @@ final class StampTests: XCTestCase {
         XCTAssertEqual(Difficulty.allCases.map(q.flawless), [false, true, false])
     }
 
-    func testTheTopPrizeIsForFinishingHardAtAll() {
+    func testTheTopPrizeIsForFinishingTheGauntlet() {
         let p = Progress(store: store())
-        p.record(Score(seconds: 80, mistakes: 0), .medium)
-        XCTAssertNil(p.stamps["prize"])
-        p.sawNews()
         p.record(Score(seconds: 3000, mistakes: 9), .hard)
-        XCTAssertEqual(p.news, ["prize", "hard", "close"], "slow and full of mistakes still counts")
-        XCTAssertEqual(Stamp.heading(p.news), "Top prize")
-        let day = p.stamps["prize"]
+        XCTAssertEqual(p.news, ["hard", "close"], "it used to be for this")
         p.sawNews()
-        p.record(Score(seconds: 100, mistakes: 1), .hard)
-        XCTAssertEqual([p.news, [p.stamps["prize"]!]], [["hard"], [day!]], "it is won once, and only the time is stamped again")
-        // Someone who finished Hard before there was a top prize has it waiting for them.
-        let kept = store(#"{"painted":[],"boxes":{},"best":{"3":{"seconds":300,"mistakes":2}},"designs":[],"stamps":{"hard":"2026-12-20"},"fresh":["hard"]}"#)
+        XCTAssertTrue(p.record(gauntlet: Score(seconds: 4000, mistakes: 9)))
+        XCTAssertEqual(p.news, ["prize"], "slow and full of mistakes still counts")
+        XCTAssertEqual([Stamp.heading(p.news), Stamp.soFar("prize", p.done)], ["Top prize", "Your best time gets stamped here."])
+        XCTAssertEqual(p.best(Stamp.find("prize")!)?.total, 4090)
+        // It shows the best time, so a better one is stamped again, and a worse one changes nothing.
+        p.sawNews()
+        XCTAssertFalse(p.record(gauntlet: Score(seconds: 4080, mistakes: 1)), "as fast is not faster")
+        XCTAssertEqual(p.news, [])
+        XCTAssertTrue(p.record(gauntlet: Score(seconds: 900, mistakes: 0)))
+        XCTAssertEqual([p.news, [p.best(Stamp.find("prize")!)!.total.clock]], [["prize"], ["15:00"]])
+        XCTAssertEqual(p.best(.hard)?.seconds, 3000, "none of it counts for the games it is made of")
+    }
+
+    func testTheTopPrizeIsTakenBackFromThoseWhoWonItOnHard() {
+        let kept = store(#"{"painted":[],"boxes":{},"best":{"3":{"seconds":300,"mistakes":2}},"designs":[],"stamps":{"hard":"2026-12-20","prize":"2026-12-20"},"fresh":["hard","prize"]}"#)
         for _ in 0..<2 {
-            let q = Progress(store: kept)
-            XCTAssertEqual(q.stamps, ["hard": "2026-12-20", "prize": ""])
-            XCTAssertEqual([q.freshStamps, q.news], [["hard", "prize"], []])
+            let p = Progress(store: kept)
+            XCTAssertEqual(p.stamps, ["hard": "2026-12-20"], "all but that one stays")
+            XCTAssertEqual([p.freshStamps, p.news], [["hard"], []])
+            XCTAssertEqual(p.best(.hard)?.total, 320)
         }
+        let p = Progress(store: kept)
+        p.record(gauntlet: Score(seconds: 900, mistakes: 3))
+        XCTAssertNotNil(Progress(store: kept).stamps["prize"], "won in The Gauntlet, it is there for good")
+    }
+
+    // MARK: The Gauntlet
+
+    func testTheGauntletOpensAfterHardAndHalfTheMaps() {
+        XCTAssertEqual([Gauntlet.maps, Gauntlet.chances, Gauntlet.flags, PairRound.count], [12, 10, 45, 10])
+        let p = Progress(store: store()), quick = Score(seconds: 60, mistakes: 0)
+        XCTAssertEqual(p.gauntletLocked, "Locked. Finish Flaggle on Hard and 12 maps.")
+        for r in Region.all.prefix(11) { p.record(quick, r) }
+        p.record(quick, Region.all[0])
+        XCTAssertEqual(p.gauntletLocked, "Locked. Finish Flaggle on Hard and 1 more map.", "the same map again is no further")
+        p.record(quick, .medium)
+        p.record(quick, .hard)
+        XCTAssertEqual(p.gauntletLocked, "Locked. Finish 1 more map to open it.")
+        XCTAssertEqual(p.gauntletBadge, "padlock")
+        p.record(quick, Region.all[11])
+        XCTAssertNil(p.gauntletLocked)
+        XCTAssertNil(p.gauntletBadge, "the padlock comes off")
+        p.record(gauntlet: Score(seconds: 900, mistakes: 3))
+        XCTAssertEqual(p.gauntletBadge, "cleared")
+        XCTAssertEqual(Gauntlet.locked(hard: false, maps: 23), "Locked. Finish Flaggle on Hard to open it.")
+    }
+
+    func testOneLotOfChancesForAllThreeRounds() {
+        func ended(_ got: Int, _ mistakes: Int) -> Gauntlet.Ended { .init(sheet: [], got: got, mistakes: mistakes) }
+        var run = Gauntlet(on: Region.all[0])
+        XCTAssertEqual([run.next, run.last], [.flaggle, nil])
+        run.end(ended(25, 4), at: 300)
+        XCTAssertEqual([run.next, run.last], [.map, .flaggle])
+        XCTAssertEqual(run.left, 6)
+        run.end(ended(10, 5), at: 380)
+        XCTAssertEqual([run.next, run.last], [.pairs, .map])
+        XCTAssertNil(run.score, "not over yet")
+        var lost = run
+        lost.end(ended(3, 1), at: 400)
+        XCTAssertTrue(lost.isLost)
+        XCTAssertNil(lost.next)
+        XCTAssertNil(lost.score, "the tenth mistake ends it, even on the last pair")
+        XCTAssertEqual([lost.got, lost.left], [38, 0])
+        run.end(ended(10, 0), at: 420)
+        XCTAssertEqual(run.score?.total, 510)
+        XCTAssertNil(run.next)
+        // The rounds themselves are dealt with what is left.
+        XCTAssertEqual([FlaggleRound(.hard, from: Atlas.shared.countries, limit: 3).limit, FlaggleRound(Region.all[0], limit: 9).limit, FlaggleRound(Region.all[0]).limit], [3, 9, 5])
+    }
+
+    func testTenOfTheClosestPairs() {
+        XCTAssertEqual(LookAlike.close.count, 24)
+        for _ in 0..<200 {
+            var r = PairRound(limit: 2)
+            XCTAssertEqual([r.questions.count, Set(r.questions.map(\.asked)).count], [10, 10], "nobody's flag is asked for twice")
+            for q in r.questions {
+                XCTAssertTrue(q.flags.contains(q.asked) && Set(q.flags).count == 2)
+                XCTAssertTrue(LookAlike.close.contains { Set([$0.a, $0.b]) == Set(q.flags) })
+            }
+            let wrong = r.questions[1].flags.first { $0 != r.questions[1].asked }!
+            r.pick(r.questions[0].asked)
+            r.pick("nowhere")
+            r.pick(wrong)
+            XCTAssertEqual([r.got, r.mistakes, r.picked.count], [1, 1, 2])
+            XCTAssertEqual(r.sheet.prefix(3), [.init(flag: r.questions[0].asked, mark: .right, said: []), .init(flag: r.questions[1].asked, mark: .mixed, said: [wrong]), .init(flag: r.questions[2].asked, mark: .missed, said: [])])
+            r.pick(r.questions[2].flags.first { $0 != r.questions[2].asked }!)
+            XCTAssertTrue(r.isLost && !r.isOver)
+            r.pick(r.questions[3].asked)
+            XCTAssertEqual(r.picked.count, 3, "it is over")
+        }
+    }
+
+    /// A flag may come up in more than one round. It is listed once, with the worst it did, but every mistake is shown.
+    func testResultsOfSeveralRoundsAreGroupedTogether() {
+        func m(_ flag: String, _ mark: FlaggleRound.Mark, _ said: [String] = []) -> FlaggleRound.Marked { .init(flag: flag, mark: mark, said: said) }
+        let sheets = [RoundResult.Sheet(marks: [m("ki", .right), m("lc", .mixed, ["vc"]), m("to", .right), m("ws", .right)], tried: "You said"),
+                      .init(marks: [m("ki", .mixed, ["to"]), m("lc", .mixed, ["gd"]), m("ws", .right)], tried: "You tried"), .init(marks: [m("to", .missed), m("ki", .missed)], tried: "You picked")]
+        XCTAssertEqual(RoundResult.sorted(sheets, .mixed).map { "\($0.sheet)\($0.marked.flag)" }, ["0lc", "1ki", "1lc"])
+        XCTAssertEqual(RoundResult.sorted(sheets, .missed).map(\.marked.flag), ["to"])
+        XCTAssertEqual(RoundResult.sorted(sheets, .right).map(\.marked.flag), ["ws"])
     }
 
     func testStampsForLearningAndMaking() {
@@ -505,12 +591,12 @@ final class StampTests: XCTestCase {
 
     /// The games were renamed. The stamps must say what the games are called now, and old addresses and launch arguments must still find them.
     func testGamesAreCalledTheSameEverywhere() {
-        for (id, name) in ["cards": "Name That Flag", "pairs": "False Flag", "maker": "New Nation"] { XCTAssertTrue(Stamp.find(id)!.task.contains(name), id) }
-        XCTAssertEqual(Stamp.pages, ["Flaggle", "Orienteering: Europe", "Orienteering: Asia", "Orienteering: Africa", "Orienteering: Americas and oceans", "The other games"])
+        for (id, name) in ["cards": "Name That Flag", "pairs": "False Flag", "maker": "New Nation", "prize": "The Gauntlet"] { XCTAssertTrue(Stamp.find(id)!.task.contains(name), id) }
+        XCTAssertEqual(Stamp.pages, ["Flaggle and The Gauntlet", "Orienteering: Europe", "Orienteering: Asia", "Orienteering: Africa", "Orienteering: Americas and oceans", "The other games"])
         XCTAssertEqual(Set(Stamp.all.filter { Stamp.pages[$0.page].hasPrefix("Orienteering") }.map(\.id)), Set(Region.all.map(\.id) + ["straight", "world"]), "a stamp for every map")
-        XCTAssertEqual(["flaggle", "orienteering", "learn", "cards", "pairs", "generator", "passport"].compactMap(Game.init).count, 7)
+        XCTAssertEqual(["flaggle", "orienteering", "learn", "cards", "pairs", "generator", "gauntlet", "passport"].compactMap(Game.init).count, 8)
         XCTAssertEqual(["learn", "cards", "pairs"].compactMap(Game.init).map(\.fillsScreen), [false, true, true])
-        for g in ["flaggle", "orienteering", "learn", "cards", "pairs", "generator"] { XCTAssertNotNil(Atlas.url("games/\(g)", "png").flatMap { UIImage(contentsOfFile: $0.path) }, "no patch for \(g)") }
+        for g in ["flaggle", "orienteering", "learn", "cards", "pairs", "generator", "gauntlet", "padlock", "cleared"] { XCTAssertNotNil(Atlas.url("games/\(g)", "png").flatMap { UIImage(contentsOfFile: $0.path) }, "no patch for \(g)") }
     }
 
     /// At rest two pages lie flat and the rest are out of sight. Halfway over, a page stands on its edge.

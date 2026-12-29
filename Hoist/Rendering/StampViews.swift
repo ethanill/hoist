@@ -15,17 +15,22 @@ extension Stamp {
         cg.setLineJoin(.round)
         for m in marks {
             switch m {
-            case .line(let d, let w):
+            case .line(let d, let w, let out):
+                if out, entry == nil { continue }
                 cg.setLineWidth(entry == nil ? 1 : w)
                 cg.setLineDash(phase: 0, lengths: entry == nil ? [2.5, 3] : [])
                 cg.addPath(.flag(d))
-                cg.strokePath()
-            case .solid(let d, let out):
-                if out, entry == nil { continue }
-                cg.addPath(.flag(d))
                 cg.setBlendMode(out ? .destinationOut : .normal)
-                defer { cg.setBlendMode(.normal) }
-                if entry != nil { cg.fillPath(); continue }
+                cg.strokePath()
+                cg.setBlendMode(.normal)
+            case .solid(let d, let out):
+                // In an outline it hides what is behind it.
+                cg.addPath(.flag(d))
+                cg.setBlendMode(out || entry == nil ? .destinationOut : .normal)
+                cg.fillPath()
+                cg.setBlendMode(.normal)
+                if out || entry != nil { continue }
+                cg.addPath(.flag(d))
                 cg.setLineWidth(1)
                 cg.setLineDash(phase: 0, lengths: [2.5, 3])
                 cg.strokePath()
@@ -131,7 +136,7 @@ struct PassportCrest: View {
             cg.setLineJoin(.round)
             for m in Stamp.crest {
                 switch m {
-                case .line(let d, let w): cg.addPath(.flag(d)); cg.setLineWidth(w); cg.strokePath()
+                case .line(let d, let w, _): cg.addPath(.flag(d)); cg.setLineWidth(w); cg.strokePath()
                 case .solid(let d, _): cg.addPath(.flag(d)); cg.fillPath()
                 default: break
                 }

@@ -42,6 +42,9 @@ export function icon(name, className = '') {
   return el;
 }
 export const iconButton = (name, label, onclick, className = '') => h(`button.round${className}`, { 'aria-label': label, title: label, onclick }, icon(name));
+const sewn = (tag, name, alt = '') => h(tag, { src: `data/games/${name}.png`, alt, width: 94, height: 94 });
+/** An embroidered patch, from Tools/make_patches.swift. Something else can be sewn over it, which has the room of a whole patch round it. */
+export const patch = (name, over) => over ? h('span.patch', null, sewn('img', name), sewn('img', over, over === 'cleared' ? 'Cleared' : '')) : sewn('img.patch', name);
 /** A dot for each chance. `left(n)` turns those that are gone into crosses. */
 export function pips(n) {
   const el = h('span.pips', { 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i')));

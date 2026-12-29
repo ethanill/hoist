@@ -36,6 +36,8 @@ final class Progress {
         /// The best score on each map of Orienteering, and the maps that have been finished without a mistake.
         var routes: [String: Score]?
         var cleanRoutes: Set<String>?
+        /// The best score in The Gauntlet.
+        var gauntlet: Score?
     }
 
     private static let key = "progress"
@@ -45,6 +47,13 @@ final class Progress {
     init(store: UserDefaults = .standard) {
         self.store = store
         saved = store.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
+        // The top prize was once for finishing Flaggle on Hard. It is for The Gauntlet now, and has to be won there.
+        if saved.gauntlet == nil, saved.stamps?[Stamp.prize] != nil || saved.fresh?.contains(Stamp.prize) == true {
+            var s = saved
+            s.stamps?[Stamp.prize] = nil
+            s.fresh?.removeAll { $0 == Stamp.prize }
+            saved = s
+        }
         // What was done before there was a passport, or a stamp for it, counts too, but nobody knows the day.
         let due = Stamp.due(done).filter { stamps[$0] == nil }
         if saved.stamps == nil || !due.isEmpty {
@@ -104,6 +113,22 @@ final class Progress {
         return isBest
     }
 
+    // The Gauntlet
+    var gauntlet: Score? { saved.gauntlet }
+    /// What is still to be done before it opens, or nil once it is open.
+    var gauntletLocked: String? { Gauntlet.locked(hard: best(.hard) != nil, maps: saved.routes?.count ?? 0) }
+    /// What goes over its patch: a padlock until it is open, and a ribbon once it has been finished.
+    var gauntletBadge: String? { gauntletLocked != nil ? "padlock" : gauntlet != nil ? "cleared" : nil }
+    /// Returns true when this is a new best.
+    @discardableResult
+    func record(gauntlet score: Score) -> Bool {
+        let old = saved.gauntlet, isBest = old.map { score.total < $0.total } ?? true
+        if isBest { saved.gauntlet = score }
+        // Its stamp shows the best time, as that of a level does.
+        stampWhatIsDue(again: isBest && old != nil ? [Stamp.prize] : [])
+        return isBest
+    }
+
     // Generator
     var designs: [Recipe] { saved.designs }
     func save(_ r: Recipe) { if !saved.designs.contains(r) { saved.designs.insert(r, at: 0); stampWhatIsDue() } }
@@ -112,10 +137,10 @@ final class Progress {
     // The passport
     var done: Stamp.Done {
         Stamp.Done(painted: saved.painted, known: knownCount, designs: saved.designs.count,
-                   best: Dictionary(uniqueKeysWithValues: Difficulty.allCases.compactMap { d in best(d).map { (d, $0) } }), routes: Set((saved.routes ?? [:]).keys), cleanRoutes: saved.cleanRoutes ?? [])
+                   best: Dictionary(uniqueKeysWithValues: Difficulty.allCases.compactMap { d in best(d).map { (d, $0) } }), routes: Set((saved.routes ?? [:]).keys), cleanRoutes: saved.cleanRoutes ?? [], gauntlet: saved.gauntlet != nil)
     }
     /// The time to go on a stamp, if it is one that shows a best time.
-    func best(_ s: Stamp) -> Score? { Difficulty.allCases.first { $0.stamp == s.id }.flatMap { best($0) } ?? saved.routes?[s.id] }
+    func best(_ s: Stamp) -> Score? { s.id == Stamp.prize ? gauntlet : Difficulty.allCases.first { $0.stamp == s.id }.flatMap { best($0) } ?? saved.routes?[s.id] }
     /// The day each stamp was earned. See `Saved.stamps`.
     var stamps: [String: String] { saved.stamps ?? [:] }
     var freshStamps: [String] { saved.fresh ?? [] }

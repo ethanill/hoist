@@ -50,9 +50,10 @@ struct FlaggleRound {
     var isOver: Bool { names.isEmpty }
     var isLost: Bool { mistakes >= limit }
 
-    init(_ difficulty: Difficulty, from all: [Country]) {
+    /// `limit` is for a round that is one of several, which share their chances.
+    init(_ difficulty: Difficulty, from all: [Country], limit: Int? = nil) {
         var rng = SystemRandomNumberGenerator()
-        self.init(difficulty, from: all, using: &rng)
+        self.init(difficulty.groups(of: all), count: difficulty.count, limit: limit ?? difficulty.limit, using: &rng)
     }
 
     init<R: RandomNumberGenerator>(_ difficulty: Difficulty, from all: [Country], using rng: inout R) {
@@ -60,9 +61,9 @@ struct FlaggleRound {
     }
 
     /// A round of Orienteering, on one of its maps. It plays by the rules of an easy round of Flaggle.
-    init(_ region: Region) {
+    init(_ region: Region, limit: Int? = nil) {
         var rng = SystemRandomNumberGenerator()
-        self.init([region.codes], count: Difficulty.easy.count, limit: Difficulty.easy.limit, using: &rng)
+        self.init([region.codes], count: Difficulty.easy.count, limit: limit ?? Difficulty.easy.limit, using: &rng)
     }
 
     private init<R: RandomNumberGenerator>(_ groups: [[String]], count: Int, limit: Int, using rng: inout R) {

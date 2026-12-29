@@ -619,6 +619,50 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 }
 @media (max-height: 480px) { .route .play { min-height: 0; padding-block: calc(var(--top) + 2px) 4px; } .where { display: flex; align-items: baseline; gap: 14px; } .tray { padding-block: 8px; } }
 
+/* The Gauntlet */
+.panels > .lead { grid-column: 1 / -1; }
+.entry.locked { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.locked .what { color: var(--haze); }
+.locked .now { color: var(--ink); }
+.gauntlet .column { display: flex; flex-direction: column; align-items: flex-start; padding-top: 0; }
+.gauntlet .column > .patch { --patch: 210px; width: var(--patch); height: var(--patch); margin: calc(var(--patch) * -.042) calc(var(--patch) * -.053) 4px; }
+.gauntlet h1 { font-size: min(3.700rem, 15.500vw); margin-bottom: 8px; }
+.gauntlet .quiet { margin-top: 6px; }
+.gauntlet .filled { margin-top: 18px; max-width: 420px; }
+@media (max-width: 639px) { .gauntlet .column > .patch { --patch: 170px; } }
+@media (max-height: 480px) { .gauntlet .column > .patch { --patch: 110px; } }
+/* The rounds, joined by a running stitch. */
+.legs { position: relative; display: grid; gap: 26px; margin: 24px 0 0; padding: 0; list-style: none; width: 100%; }
+.legs:not(.keys)::before { content: ""; position: absolute; left: 35.500px; top: 40px; bottom: 40px; width: 3px; background: repeating-linear-gradient(color-mix(in srgb, var(--haze) 70%, var(--paper)) 0 6px, transparent 6px 10px); }
+.leg { position: relative; display: flex; align-items: center; gap: 16px; font-size: .940rem; font-variant-numeric: tabular-nums; }
+.leg b { display: block; font: 400 1.700rem/1.100 var(--bodoni); }
+.leg .sewn { position: relative; flex: none; display: block; border-radius: 50%; background: var(--paper); }
+.leg .patch { display: block; --patch: 82px; width: var(--patch); height: var(--patch); margin: calc(var(--patch) * -.042) calc(var(--patch) * -.053) calc(var(--patch) * -.064); }
+.leg .mark { position: absolute; right: -3px; bottom: -1px; width: 26px; height: 26px; }
+.leg .mark i { width: 21px; height: 21px; }
+.leg.is-later { color: var(--haze); }
+.leg.is-later .patch { opacity: .4; }
+.run .play .time:last-child { margin-left: auto; }
+.breather { padding: 14px 24px; }
+.breather h1 { font-size: min(3rem, 12.500vw); }
+.breather > p { margin-top: 10px; }
+.breather .chances { flex-direction: row; align-items: center; gap: 16px; margin: 26px 0; }
+.breather .chances b { font-size: 1.060rem; }
+.breather .pips { --pip: 15px; gap: 7px; }
+.breather .used { animation: none; }
+.breather .legs { margin: 0; }
+.run .foot { max-width: 680px; }
+.opened { margin-top: 18px; }
+.opened .patch { --patch: 62px; width: var(--patch); height: var(--patch); margin: calc(var(--patch) * -.042) calc(var(--patch) * -.053) calc(var(--patch) * -.064); }
+.opened b { font-weight: 600; }
+/* Ten chances take the room of the last word. */
+@media (max-width: 639px) { .run.route .tally span { position: absolute; clip-path: inset(50%); } }
+dialog { width: min(360px, calc(100vw - 40px)); margin: auto; padding: 22px 20px 20px; border: 0; border-radius: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 12px 50px rgb(0 0 0 / .35); }
+dialog::backdrop { background: rgb(10 20 35 / .45); }
+dialog h2 { font-size: min(1.900rem, 8vw); }
+dialog p { margin: 6px 0 18px; }
+dialog div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
 /* New Nation */
 .showing { padding: 8px 28px 6px; flex: none; text-align: center; }
 .showing h2 { font-size: min(2.600rem, 12vw); margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

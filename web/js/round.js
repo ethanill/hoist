@@ -1,6 +1,6 @@
-// The rules of one round of Flaggle or Orienteering, with no drawing in it.
+// The rules of one round of Flaggle or Orienteering, and of The Gauntlet, with no drawing in them.
 import { atlas } from './atlas.js';
-import { chance, shuffled } from './random.js';
+import { chance, pick, shuffled } from './random.js';
 
 /** `limit` is how many mistakes end a round early, so that guessing at everything gets nowhere. */
 export const levels = [
@@ -60,6 +60,70 @@ export class Round {
     return this.flags.map(flag => {
       const said = [...new Set(this.mixups.filter(m => m.flag === flag).map(m => m.name))];
       return { flag, said, mark: said.length ? 'mixed' : this.matched.has(flag) ? 'right' : 'missed' };
+    });
+  }
+}
+
+/**
+ * The Gauntlet: Flaggle on Hard, a map of Orienteering and ten False Flags, one after another, with one clock and one lot of chances.
+ * `chances` is how many mistakes end it, `flags` how many there are to get right in all of it, and `maps` how many have to be finished before
+ * it opens: half of them. Flaggle on Hard has to be finished as well.
+ */
+export const gauntlet = { chances: 10, pairs: 10, flags: 45, get maps() { return Math.ceil(atlas.regions.length / 2); } };
+
+/** What is still to be done before The Gauntlet opens, or null once it is open. */
+export function locked(hard, done) {
+  const left = Math.max(0, gauntlet.maps - done), some = done === 0 ? `${left} maps` : left === 1 ? '1 more map' : `${left} more maps`;
+  if (hard) return left ? `Locked. Finish ${some} to open it.` : null;
+  return left ? `Locked. Finish Flaggle on Hard and ${some}.` : 'Locked. Finish Flaggle on Hard to open it.';
+}
+
+/** One run through it. A round ends with { sheet, got, mistakes }: how each flag went, how many were got in the end, and how many mistakes that took. */
+export class Run {
+  rounds = [];
+  /** What the clock says. It runs on from round to round, and stops between them. */
+  seconds = 0;
+  /** Any map, whether or not it has been finished before. */
+  constructor(region = pick(atlas.regions)) { this.region = region; }
+  get mistakes() { return this.rounds.reduce((n, r) => n + r.mistakes, 0); }
+  get got() { return this.rounds.reduce((n, r) => n + r.got, 0); }
+  get left() { return Math.max(0, gauntlet.chances - this.mistakes); }
+  get isLost() { return !this.left; }
+  /** The round to play next, 0 to 2. There is none after the last, or once the chances have run out. */
+  get next() { return this.isLost || this.rounds.length === 3 ? null : this.rounds.length; }
+  /** Only for all three rounds. */
+  get score() { return !this.isLost && this.rounds.length === 3 ? { seconds: this.seconds, mistakes: this.mistakes } : null; }
+  end(round, seconds) {
+    if (this.next === null) return;
+    this.rounds.push(round);
+    this.seconds = seconds;
+  }
+}
+
+/** Ten of the closest look-alikes, one pair at a time: two flags and one name. */
+export class PairRound {
+  constructor(limit, rng = chance) {
+    this.limit = limit;
+    this.picked = [];
+    /** { flags, asked }: the two in the order they are shown, and whose is asked for. */
+    this.questions = [];
+    // Some flags are in more than one pair, but nobody's is asked for twice.
+    for (const { a, b } of shuffled(atlas.pairs.filter(p => p.close), rng)) {
+      const fresh = [a, b].filter(c => !this.questions.some(q => q.asked === c));
+      if (this.questions.length < gauntlet.pairs && fresh.length) this.questions.push({ asked: pick(fresh, rng), flags: shuffled([a, b], rng) });
+    }
+  }
+  get mistakes() { return this.picked.filter((c, i) => c !== this.questions[i].asked).length; }
+  get got() { return this.picked.length - this.mistakes; }
+  get isLost() { return this.mistakes >= this.limit; }
+  get isOver() { return this.picked.length === this.questions.length; }
+  /** Answers the next question. */
+  pick(flag) { if (!this.isLost && !this.isOver && this.questions[this.picked.length].flags.includes(flag)) this.picked.push(flag); }
+  /** How each question went, marked against the flag that was asked for. */
+  get sheet() {
+    return this.questions.map(({ asked }, i) => {
+      const said = i < this.picked.length && this.picked[i] !== asked ? [this.picked[i]] : [];
+      return { flag: asked, said, mark: said.length ? 'mixed' : i < this.picked.length ? 'right' : 'missed' };
     });
   }
 }

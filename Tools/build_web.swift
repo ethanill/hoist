@@ -61,7 +61,7 @@ func wide(_ text: String, _ size: Double) -> Double {
 
 func mark(_ m: Stamp.Mark) -> [String: Any] {
     switch m {
-    case .line(let d, let w): ["d": d, "w": w]
+    case .line(let d, let w, let out): out ? ["d": d, "w": w, "out": true] : ["d": d, "w": w]
     case .solid(let d, let out): out ? ["d": d, "out": true] : ["d": d]
     case .words(let t, let x, let y, let size, let out): ["t": t, "x": x, "y": y, "size": size, "out": out, "wide": wide(t, size)]
     case .bent(let t, let r, let size, let top, let out): ["t": t, "r": r, "size": size, "top": top, "out": out, "wide": wide(t, size) + Double(t.count) * size * 0.1]
@@ -74,7 +74,7 @@ func write(_ o: Any, _ path: String) {
 
 write([
     "order": codes,
-    "pairs": LookAlike.all.map { ["a": $0.a, "b": $0.b, "tell": $0.tell] },
+    "pairs": LookAlike.all.map { ["a": $0.a, "b": $0.b, "tell": $0.tell, "close": $0.close] },
     "twins": LookAlike.twins.map { $0.sorted() },
     "fields": Dictionary(uniqueKeysWithValues: codes.map { ($0, field($0)) }),
     "passport": ["pages": Stamp.pages, "width": Stamp.pageWidth, "low": Stamp.lowHeight, "tall": Stamp.tallHeight, "scale": Stamp.tallScale, "crest": Stamp.crest.map(mark)] as [String: Any],
@@ -104,7 +104,7 @@ let feats: [Stamp.Done] = [.init(), .init(painted: ["fr"]), .init(painted: some(
     + [.init(best: [.easy: Score(seconds: 59.9, mistakes: 0)]), .init(painted: some(12), known: 3, designs: 2, best: [.easy: Score(seconds: 36, mistakes: 3), .hard: Score(seconds: 200, mistakes: 0)], round: (.medium, Score(seconds: 80, mistakes: 9)), run: 4)]
 var day = DateComponents(); day.year = 2026; day.month = 12; day.hour = 12
 let maps = Region.all.map(\.id)
-let roads: [Stamp.Done] = [.init(routes: ["levant"]), .init(routes: ["levant", "pacific"], cleanRoutes: ["pacific"]), .init(routes: Set(maps.dropLast())), .init(routes: Set(maps), cleanRoutes: Set(maps))]
+let roads: [Stamp.Done] = [.init(routes: ["levant"]), .init(routes: ["levant", "pacific"], cleanRoutes: ["pacific"]), .init(routes: Set(maps.dropLast())), .init(routes: Set(maps), cleanRoutes: Set(maps)), .init(gauntlet: true)]
 write([
     "searches": asked.map { q -> [String: Any] in
         let r = FlagSearch.shared.find(q)
@@ -122,11 +122,13 @@ write([
     "levels": Difficulty.allCases.map { ["name": $0.name, "count": $0.count, "limit": $0.limit, "note": $0.note, "pool": $0.pool, "groups": $0.groups(of: atlas.countries)] as [String: Any] },
     "stamps": (feats + roads).map { d -> [String: Any] in
         func score(_ s: Score) -> [String: Any] { ["seconds": s.seconds, "mistakes": s.mistakes] }
-        return ["painted": d.painted.sorted(), "known": d.known, "designs": d.designs, "run": d.run, "routes": d.routes.sorted(), "cleanRoutes": d.cleanRoutes.sorted(),
+        return ["painted": d.painted.sorted(), "known": d.known, "designs": d.designs, "run": d.run, "routes": d.routes.sorted(), "cleanRoutes": d.cleanRoutes.sorted(), "gauntlet": d.gauntlet,
                 "best": Dictionary(uniqueKeysWithValues: d.best.map { ($0.key.stamp, score($0.value)) }),
                 "round": d.round.map { ["level": $0.level.stamp, "score": score($0.score)] as [String: Any] } ?? NSNull(),
                 "due": Stamp.due(d), "soFar": Stamp.all.map { Stamp.soFar($0.id, d) ?? NSNull() as Any }]
     },
+    "gauntlet": ["chances": Gauntlet.chances, "flags": Gauntlet.flags, "maps": Gauntlet.maps, "pairs": PairRound.count,
+                 "locked": [false, true].map { hard in (0...Region.all.count).map { Gauntlet.locked(hard: hard, maps: $0) ?? NSNull() as Any } }] as [String: Any],
     "aToZ": FlaggleRound.aToZ(atlas.countries),
     "figure": [(-0.3, 0.0), (0.34, 0.5), (1.5, 1.2), (2.72, 3.1), (4.05, 4.4), (4.95, 5.0), (5.2, 6.3), (9, 8.8)].map { x, t -> [String: Any] in
         ["x": x, "t": t, "raised": Figure.raised(x), "points": Figure.posed(x, t).map { $0.map { [$0.x, $0.y] } }]

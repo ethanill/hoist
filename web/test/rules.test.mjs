@@ -7,7 +7,7 @@ import { name } from '../js/color.js';
 import { posed, raised, strokes } from '../js/figure.js';
 import { deal, dye, meanings, nameOf, realFlag, shuffle } from '../js/mixer.js';
 import { Seeded } from '../js/random.js';
-import { boardFrames, aToZ, clock, groups, levels, Round, route } from '../js/round.js';
+import { boardFrames, aToZ, clock, gauntlet, groups, levels, locked, PairRound, Round, route, Run } from '../js/round.js';
 import { aimed, arranged, fitted, lines, outlines, placed } from '../js/chart.js';
 import { find } from '../js/search.js';
 import { due, soFar } from '../js/stamps.js';
@@ -188,18 +188,18 @@ test('stamps are earned for the same things as in the app', () => {
 
 test('the games are called the same on the Games page, on their own pages and on the stamps', () => {
   const code = f => readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), games = code('games'), said = JSON.stringify(atlas.passport);
-  assert.deepEqual(atlas.passport.pages, ['Flaggle', 'Orienteering: Europe', 'Orienteering: Asia', 'Orienteering: Africa', 'Orienteering: Americas and oceans', 'The other games']);
+  assert.deepEqual(atlas.passport.pages, ['Flaggle and The Gauntlet', 'Orienteering: Europe', 'Orienteering: Asia', 'Orienteering: Africa', 'Orienteering: Americas and oceans', 'The other games']);
   assert.deepEqual(atlas.stamps.filter(s => atlas.passport.pages[s.page].startsWith('Orienteering')).map(s => s.id).sort(), [...atlas.regions.map(g => g.id), 'straight', 'world'].sort(), 'a stamp for every map');
-  for (const [name, hash, page] of [['Flaggle', '#/flaggle', 'flaggle'], ['True Colours', '#/learn', 'learn'], ['Name That Flag', '#/learn/cards', 'learn'], ['False Flag', '#/learn/pairs', 'learn'], ['New Nation', '#/generator', 'generator']]) {
+  for (const [name, hash, page] of [['Flaggle', '#/flaggle', 'flaggle'], ['True Colours', '#/learn', 'learn'], ['Name That Flag', '#/learn/cards', 'learn'], ['False Flag', '#/learn/pairs', 'learn'], ['New Nation', '#/generator', 'generator'], ['The Gauntlet', '#/gauntlet', 'gauntlet']]) {
     assert.ok(games.includes(`entry('${hash}', '${name}'`), name);
     assert.ok(code(page).includes(`title: '${name}'`), name);
     const id = hash.split('/').pop();
-    assert.ok(games.includes(`, '${id}')`), `${name} does not ask for its patch`);
+    assert.ok(games.includes(`, '${id}')`) || games.includes(`, '${id}', `), `${name} does not ask for its patch`);
     assert.ok(readFileSync(new URL(`../../FlagData/games/${id}.png`, import.meta.url)).length > 1e4, `no patch for ${name}`);
     assert.ok(readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes(`'${id}'`), `the patch for ${name} is not kept for use without a connection`);
   }
   const tasks = JSON.stringify(atlas.stamps ?? atlas.passport.stamps ?? said);
-  for (const name of ['Name That Flag', 'False Flag', 'New Nation']) assert.ok(tasks.includes(name), name);
+  for (const name of ['Name That Flag', 'False Flag', 'New Nation', 'The Gauntlet']) assert.ok(tasks.includes(name), name);
   assert.ok(!/flashcard|generator|look-alike/i.test(tasks), 'an old name is left on a stamp');
 });
 
@@ -246,12 +246,12 @@ test('stamps keep to their page and clear of each other and of its title', () =>
 });
 
 test('a stamp that is new to the passport is there for those who had already earned it', async () => {
-  globalThis.localStorage = { getItem: () => JSON.stringify({ best: { hard: { seconds: 300, mistakes: 2 } }, stamps: { hard: '2026-12-20' }, fresh: [] }), setItem() {} };
+  globalThis.localStorage = { getItem: () => JSON.stringify({ best: { hard: { seconds: 300, mistakes: 2 } }, designs: [{ layout: 'fr', colours: 'ie', emblem: null, turn: 0 }], stamps: { hard: '2026-12-20' }, fresh: [] }), setItem() {} };
   const { progress, onStamps } = await import('../js/progress.js'), heard = [];
   onStamps(ids => heard.push(ids));
   progress.openPassport();
   progress.openPassport();
-  assert.deepEqual([progress.stamps, progress.fresh, heard], [{ hard: '2026-12-20', prize: '' }, ['prize'], []]);
+  assert.deepEqual([progress.stamps, progress.fresh, heard], [{ hard: '2026-12-20', maker: '' }, ['maker'], []]);
   progress.record({ seconds: 40, mistakes: 1 }, 'easy');
   assert.deepEqual(heard, [['easy', 'minute']]);
   assert.match(progress.stamps.easy, /^\d{4}-\d\d-\d\d$/, 'one earned now has its day');
@@ -271,6 +271,86 @@ test('a stamp that is new to the passport is there for those who had already ear
   delete globalThis.localStorage;
 });
 
+test('the patch of The Gauntlet has a padlock until it is open, and a ribbon once it is cleared', async () => {
+  const routes = Object.fromEntries(atlas.regions.slice(0, gauntlet.maps).map(g => [g.id, { seconds: 60, mistakes: 0 }])), hard = { seconds: 300, mistakes: 2 };
+  const badge = async (here, n) => {
+    globalThis.localStorage = { getItem: () => JSON.stringify(here), setItem() {} };
+    return (await import(`../js/progress.js?badge${n}`)).progress;
+  };
+  assert.deepEqual([(await badge({}, 1)).badge, (await badge({ best: { hard } }, 2)).badge, (await badge({ routes }, 3)).badge], ['padlock', 'padlock', 'padlock']);
+  const open = await badge({ best: { hard }, routes }, 4);
+  assert.equal(open.badge, null);
+  open.recordGauntlet({ seconds: 900, mistakes: 3 });
+  assert.equal(open.badge, 'cleared');
+  delete globalThis.localStorage;
+  const kept = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const id of ['padlock', 'cleared']) {
+    assert.ok(readFileSync(new URL(`../../FlagData/games/${id}.png`, import.meta.url)).length > 1e4, `no picture of ${id}`);
+    assert.ok(kept.includes(`'${id}'`), `${id} is not kept for use without a connection`);
+  }
+});
+
+test('the top prize is for The Gauntlet, and is taken back from those who won it on Hard', async () => {
+  const start = async (here, n) => {
+    globalThis.localStorage = { getItem: () => JSON.stringify(here), setItem(k, v) { this.last = JSON.parse(v); } };
+    return import(`../js/progress.js?prize${n}`);
+  };
+  const old = { best: { hard: { seconds: 300, mistakes: 2 } }, stamps: { hard: '2026-12-20', prize: '2026-12-20' }, fresh: ['hard', 'prize'] };
+  const { progress, onStamps } = await start(old, 1), heard = [];
+  onStamps(ids => heard.push(ids));
+  progress.openPassport();
+  assert.deepEqual([progress.stamps, progress.fresh, progress.best('hard').seconds], [{ hard: '2026-12-20' }, ['hard'], 300], 'all but that one stays');
+  assert.deepEqual([localStorage.last.stamps, localStorage.last.fresh], [{ hard: '2026-12-20' }, ['hard']]);
+  assert.equal(progress.recordGauntlet({ seconds: 4000, mistakes: 9 }), true);
+  assert.deepEqual([heard, progress.stamped('prize')], [[['prize']], { seconds: 4000, mistakes: 9 }]);
+  assert.equal(progress.recordGauntlet({ seconds: 4080, mistakes: 1 }), false, 'as fast is not faster');
+  assert.equal(heard.length, 1);
+  assert.equal(progress.recordGauntlet({ seconds: 900, mistakes: 0 }), true);
+  assert.deepEqual([heard.at(-1), progress.best('hard').seconds], [['prize'], 300], 'stamped again, and none of it counts for the games it is made of');
+  // Won there, it is there for good.
+  const after = (await start(localStorage.last, 2)).progress;
+  after.openPassport();
+  assert.ok('prize' in after.stamps);
+  // One brought along from the old address is no good either.
+  const moved = (await start({}, 3)).progress;
+  moved.receive({ ...old, gauntlet: { seconds: 1, mistakes: 0 } });
+  moved.openPassport();
+  assert.deepEqual([moved.stamps, moved.fresh, moved.gauntlet], [{ hard: '2026-12-20' }, ['hard'], null]);
+  delete globalThis.localStorage;
+});
+
+test('The Gauntlet opens and plays by the same rules as in the app', () => {
+  const g = app.gauntlet;
+  assert.deepEqual([gauntlet.chances, gauntlet.flags, gauntlet.maps, gauntlet.pairs], [g.chances, g.flags, g.maps, g.pairs]);
+  assert.deepEqual([false, true].map(hard => g.locked[0].map((_, n) => locked(hard, n))), g.locked);
+  const run = new Run(atlas.regions[0]), ended = (got, mistakes) => ({ sheet: [], got, mistakes });
+  assert.equal(run.next, 0);
+  run.end(ended(25, 4), 300);
+  run.end(ended(10, 5), 380);
+  assert.deepEqual([run.next, run.left, run.score], [2, 1, null]);
+  const lost = Object.assign(new Run(atlas.regions[0]), { rounds: [...run.rounds] });
+  lost.end(ended(3, 1), 400);
+  assert.deepEqual([lost.isLost, lost.next, lost.score, lost.got], [true, null, null, 38], 'the tenth mistake ends it, even on the last pair');
+  run.end(ended(10, 0), 420);
+  assert.deepEqual([run.score, run.next], [{ seconds: 420, mistakes: 9 }, null]);
+});
+
+test('ten of the closest pairs, and nobody is asked for twice', () => {
+  const close = atlas.pairs.filter(p => p.close).map(p => [p.a, p.b].sort().join());
+  assert.equal(close.length, 24);
+  for (let i = 0; i < 200; i++) {
+    const r = new PairRound(2), other = n => r.questions[n].flags.find(c => c !== r.questions[n].asked), [a, b, c] = r.questions.map(q => q.asked);
+    assert.deepEqual([r.questions.length, new Set(r.questions.map(q => q.asked)).size], [10, 10]);
+    for (const q of r.questions) assert.ok(q.flags.includes(q.asked) && close.includes([...q.flags].sort().join()));
+    for (const f of [a, 'nowhere', other(1)]) r.pick(f);
+    assert.deepEqual([r.got, r.mistakes, r.picked.length], [1, 1, 2]);
+    assert.deepEqual(r.sheet.slice(0, 3), [{ flag: a, said: [], mark: 'right' }, { flag: b, said: [other(1)], mark: 'mixed' }, { flag: c, said: [], mark: 'missed' }]);
+    r.pick(other(2));
+    r.pick(r.questions[3].asked);
+    assert.deepEqual([r.isLost, r.isOver, r.picked.length], [true, false, 3], 'it is over');
+  }
+});
+
 test('progress brought from the old address adds to what is here, and nothing else gets in', async () => {
   const start = async (here, n) => {
     globalThis.localStorage = { getItem: () => JSON.stringify(here), setItem(k, v) { this.last = JSON.parse(v); } };
@@ -283,9 +363,9 @@ test('progress brought from the old address adds to what is here, and nothing el
   const empty = await start({}, 1);
   empty.receive(old);
   const { came, ...rest } = localStorage.last;
-  assert.deepEqual(rest, { ...old, flawless: ['easy'], routes: {}, cleanRoutes: [] });
+  assert.deepEqual(rest, { ...old, flawless: ['easy'], routes: {}, cleanRoutes: [], gauntlet: null });
   empty.openPassport();
-  assert.deepEqual([empty.stamps.hard, empty.stamps.prize, empty.stamps.easy], ['', '', '2026-12-20']);
+  assert.deepEqual([empty.stamps.hard, 'prize' in empty.stamps, empty.stamps.easy], ['', false, '2026-12-20']);
 
   // Where there is progress already, the better of the two stays, and what has been seen is not new again.
   const some = await start({ painted: ['ke', 'jp'], boxes: { de: 1, jp: 2 }, best: { easy: { seconds: 50, mistakes: 0 }, hard: { seconds: 200, mistakes: 0 } }, designs: [design], stamps: { easy: '2026-12-26', hard: '2026-12-26', clean: '2026-12-26' }, fresh: [] }, 2);

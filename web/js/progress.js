@@ -1,6 +1,6 @@
 // Everything the site remembers between visits, kept on this device only.
 import { atlas } from './atlas.js';
-import { levels } from './round.js';
+import { levels, locked } from './round.js';
 import { due } from './stamps.js';
 
 const KEY = 'progress';
@@ -8,8 +8,9 @@ const KEY = 'progress';
 // fresh: stamps that have not been seen in the passport yet.
 // flawless: the levels that have been finished without a mistake, whether or not that was the best time.
 // routes: the best score on each map of Orienteering. cleanRoutes: the maps that have been finished without a mistake.
+// gauntlet: the best score in The Gauntlet.
 // came: a fingerprint of the progress last brought from the old address, which may be handed over again and again.
-let saved = { painted: [], boxes: {}, best: {}, designs: [], stamps: null, fresh: [], flawless: [], routes: {}, cleanRoutes: [] };
+let saved = { painted: [], boxes: {}, best: {}, designs: [], stamps: null, fresh: [], flawless: [], routes: {}, cleanRoutes: [], gauntlet: null };
 try { saved = { ...saved, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* no storage, or damaged */ }
 
 function keep() {
@@ -60,6 +61,21 @@ export const progress = {
     return isBest;
   },
 
+  // The Gauntlet
+  get gauntlet() { return saved.gauntlet; },
+  /** What is still to be done before it opens, or null once it is open. */
+  get locked() { return locked(!!saved.best.hard, Object.keys(saved.routes).length); },
+  /** What goes over its patch: a padlock until it is open, and a ribbon once it has been finished. */
+  get badge() { return this.locked ? 'padlock' : saved.gauntlet && 'cleared'; },
+  /** True when this is a new best. */
+  recordGauntlet(score) {
+    const old = saved.gauntlet, isBest = !old || total(score) < total(old);
+    if (isBest) { saved.gauntlet = score; keep(); }
+    // Its stamp shows the best time, as that of a level does.
+    stampWhatIsDue({}, isBest && old ? ['prize'] : []);
+    return isBest;
+  },
+
   get designs() { return saved.designs; },
   hasDesign: r => saved.designs.some(d => same(d, r)),
   toggleDesign(r) {
@@ -69,10 +85,10 @@ export const progress = {
   },
 
   // The passport
-  get done() { return { painted: saved.painted, known: this.known, designs: saved.designs.length, best: saved.best, routes: Object.keys(saved.routes), cleanRoutes: saved.cleanRoutes }; },
+  get done() { return { painted: saved.painted, known: this.known, designs: saved.designs.length, best: saved.best, routes: Object.keys(saved.routes), cleanRoutes: saved.cleanRoutes, gauntlet: !!saved.gauntlet }; },
   get stamps() { return saved.stamps ?? {}; },
   /** The time to go on a stamp, if it is one that shows a best time. */
-  stamped: id => saved.best[id] ?? saved.routes[id] ?? null,
+  stamped: id => (id === 'prize' ? saved.gauntlet : saved.best[id] ?? saved.routes[id]) ?? null,
   get fresh() { return saved.fresh; },
   sawPassport() { if (saved.fresh.length) { saved.fresh = []; keep(); } },
   /** Look-alikes told apart since the last miss. */
@@ -113,6 +129,12 @@ export const progress = {
   },
   /** Call once the flags are loaded. What was done before there was a passport, or a stamp for it, counts too, but nobody knows the day. */
   openPassport() {
+    // The top prize was once for finishing Flaggle on Hard. It is for The Gauntlet now, and has to be won there.
+    if (!saved.gauntlet && (saved.fresh.includes('prize') || 'prize' in this.stamps)) {
+      delete saved.stamps?.prize;
+      saved.fresh = saved.fresh.filter(id => id !== 'prize');
+      keep();
+    }
     const ids = due(this.done).filter(id => !(id in this.stamps));
     if (saved.stamps && !ids.length) return;
     Object.assign(saved, { stamps: { ...saved.stamps, ...Object.fromEntries(ids.map(id => [id, ''])) }, fresh: [...saved.fresh, ...ids] });

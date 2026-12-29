@@ -298,7 +298,7 @@ struct PassportView: View {
         try? await Task.sleep(for: .seconds(0.5))
         withAnimation(.easeOut(duration: 0.25)) { opened = true }
         // The top prize comes down last.
-        for id in fresh.filter({ $0 != "prize" }) + fresh.filter({ $0 == "prize" }) where !landed.contains(id) {
+        for id in fresh.filter({ $0 != Stamp.prize }) + fresh.filter({ $0 == Stamp.prize }) where !landed.contains(id) {
             withAnimation(.timingCurve(0.5, 0, 0.9, 0.5, duration: 0.17)) { _ = landed.insert(id) }
             thumps += 1
             try? await Task.sleep(for: .seconds(0.2))

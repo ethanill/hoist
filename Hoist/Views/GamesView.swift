@@ -1,15 +1,16 @@
 import SwiftUI
 
 /// What the Games tab leads to: the games, and the passport with a stamp for everything achieved in them.
-/// On the page they are Flaggle, Orienteering, True Colours (`learn`), Name That Flag (`cards`), False Flag (`pairs`) and New Nation (`generator`).
+/// On the page they are Flaggle, Orienteering, True Colours (`learn`), Name That Flag (`cards`), False Flag (`pairs`), New Nation (`generator`) and The Gauntlet.
 enum Game: String, Hashable, Identifiable {
-    case flaggle, orienteering, learn, cards, pairs, generator, passport
+    case flaggle, orienteering, learn, cards, pairs, generator, gauntlet, passport
     var id: Game { self }
     /// These two are played over the whole screen, without the tabs.
     var fillsScreen: Bool { self == .cards || self == .pairs }
 }
 
 /// The way in to the games. Each has a panel with its embroidered patch, and under them is a passport to fill. Flaggle and Orienteering lead, as equals.
+/// The Gauntlet comes last, as it opens only to those who have come far enough in both.
 struct GamesView: View {
     @Binding var path: [Game]
     /// Goes to the Flags tab.
@@ -64,6 +65,7 @@ struct GamesView: View {
                 case .flaggle: FlaggleHome(browse: browse)
                 case .orienteering: OrienteeringHome(browse: browse)
                 case .generator: GeneratorView(recipe: $recipe, locked: $locked)
+                case .gauntlet: GauntletHome(browse: browse) { game in Passage.turn(keepsTabs: true) { path.append(game) } }
                 case .passport: PassportView { path.removeAll { $0 == .passport } }
                 case .cards, .pairs: EmptyView()
                 }
@@ -78,6 +80,7 @@ struct GamesView: View {
     }
 
     /// Flaggle and Orienteering across the top, alike in every size, and the others in pairs. With more room, those two are side by side and the other four are below.
+    /// The Gauntlet is at the end, the whole way across.
     private func panels(width: CGFloat) -> some View {
         let wide = width >= 700, gap: CGFloat = width >= 480 ? 18 : 12
         // Large text needs the whole width.
@@ -87,7 +90,7 @@ struct GamesView: View {
         func line(_ row: [Game]) -> some View {
             HStack(spacing: gap) {
                 ForEach(row) { game in
-                    entry(game, width: (width - gap * CGFloat(row.count - 1)) / CGFloat(row.count), stacked: textSize.isAccessibilitySize || !single && !leads.contains(game))
+                    entry(game, width: (width - gap * CGFloat(row.count - 1)) / CGFloat(row.count), stacked: textSize.isAccessibilitySize || !single && !leads.contains(game) && game != .gauntlet)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -95,12 +98,13 @@ struct GamesView: View {
         return VStack(spacing: gap) {
             if wide { line(leads) } else { AsHighAsEachOther(gap: gap) { ForEach(leads) { entry($0, width: width, stacked: textSize.isAccessibilitySize) } } }
             ForEach(rows, id: \.self) { line($0) }
+            line([.gauntlet])
         }
     }
 
     /// `stacked` is with the patch over the words, and not beside them.
     private func entry(_ game: Game, width: CGFloat, stacked: Bool) -> some View {
-        let (title, text, now) = words(game), lead = game == .flaggle || game == .orienteering
+        let (title, text, now) = words(game), lead = [.flaggle, .orienteering, .gauntlet].contains(game), shut = game == .gauntlet && progress.gauntletLocked != nil
         let edge: CGFloat = width < 200 ? 14 : width < 360 && stacked ? 20 : lead && width > 440 ? 24 : 16
         let inside = width - 2 * edge, small = inside < 200
         let patch: CGFloat = lead && !stacked ? (width > 440 ? 156 : 112) : small ? 92 : 108
@@ -115,8 +119,9 @@ struct GamesView: View {
                     Text(title).font(.bodoni(name)).lineLimit(1).minimumScaleFactor(0.6)
                     Text(text).fixedSize(horizontal: false, vertical: true)
                     if stacked { Spacer(minLength: 0) }
-                    Text(now).foregroundStyle(Theme.haze).padding(.top, 3).fixedSize(horizontal: false, vertical: true)
+                    Text(now).foregroundStyle(shut ? Theme.ink : Theme.haze).padding(.top, 3).fixedSize(horizontal: false, vertical: true)
                 }
+                .foregroundStyle(shut ? Theme.haze : Theme.ink)
                 .font(small ? .footnote : lead && width > 440 ? .body : .subheadline)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -126,12 +131,13 @@ struct GamesView: View {
             .padding(.vertical, small ? 14 : 18)
             .frame(width: width)
             .frame(maxHeight: .infinity)
-            .background(Theme.cloud, in: .rect(cornerRadius: 14))
+            // Still shut, it is only an outline, like a stamp that has not been earned.
+            .background { if shut { RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line) } else { RoundedRectangle(cornerRadius: 14).fill(Theme.cloud) } }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title). \(text) \(now)")
+        .accessibilityLabel("\(title). \(text) \(now)" + (game == .gauntlet && progress.gauntletBadge == "cleared" ? ". Cleared" : ""))
         .accessibilityAddTraits(.isButton)
     }
 
@@ -145,7 +151,7 @@ struct GamesView: View {
         let got = progress.stamps, new = progress.freshStamps.count, room = min(width, 1120) - 40, large = textSize.isAccessibilitySize
         let title = "Passport", text = "Earn stamps for maps you finish, fast times and flags you know by heart."
         let now = "\(got.count) of \(Stamp.all.count) stamps" + (new > 0 ? ", \(new) new" : "")
-        func when(_ s: Stamp) -> String { s.id == "prize" ? "9" : got[s.id]! }
+        func when(_ s: Stamp) -> String { s.id == Stamp.prize ? "9" : got[s.id]! }
         let latest = Stamp.all.filter { got[$0.id] != nil }.enumerated().sorted { (when($1.element), $0.offset) < (when($0.element), $1.offset) }.map(\.element)
         let shown = (latest + Stamp.all.filter { got[$0.id] == nil }).prefix(room >= 900 ? 4 : room >= 660 ? 3 : 2)
         // Each stamp fits a box, as some are much wider than others.
@@ -227,6 +233,8 @@ struct GamesView: View {
             return ("Name That Flag", "One flag at a time. Say whose it is, then turn the card.", "\(progress.knownCount) of \(Atlas.shared.countries.count) known")
         case .pairs:
             return ("False Flag", "Two flags that could be twins. Don't pick the impostor.", "\(LookAlike.all.count) pairs")
+        case .gauntlet:
+            return ("The Gauntlet", "Flaggle on Hard, a mystery map and ten False Flags. Ten chances for the lot.", progress.gauntletLocked ?? progress.gauntlet.map { "Best: \($0.total.clock)" } ?? "It's open. Good luck.")
         case .passport:
             return ("", "", "")
         }
@@ -234,16 +242,29 @@ struct GamesView: View {
 
     /// The patch of a game. The picture has room round it for its shadow, which the padding takes back, so that the edge of the patch lines up with the title.
     private func picture(_ game: Game, _ size: CGFloat) -> some View {
-        Image(uiImage: Self.patches[game] ?? UIImage()).resizable().interpolation(.high)
-            .frame(width: size, height: size)
-            .padding(.horizontal, -0.053 * size)
-            .padding(.top, -0.042 * size)
-            .padding(.bottom, -0.064 * size)
+        Patch(name: game.rawValue, over: game == .gauntlet ? progress.gauntletBadge : nil, size: size)
+    }
+}
+
+/// An embroidered patch, from Tools/make_patches.swift. Something else can be sewn over it, which has the room of a whole patch round it.
+struct Patch: View {
+    let name: String
+    var over: String?
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            ForEach([name, over].compactMap { $0 }, id: \.self) { Image(uiImage: Self.all[$0] ?? UIImage()).resizable().interpolation(.high) }
+        }
+        .frame(width: size, height: size)
+        .padding(.horizontal, -0.053 * size)
+        .padding(.top, -0.042 * size)
+        .padding(.bottom, -0.064 * size)
+        .accessibilityHidden(true)
     }
 
-    /// From Tools/make_patches.swift.
-    private static let patches = Dictionary(uniqueKeysWithValues: [Game.flaggle, .orienteering, .learn, .cards, .pairs, .generator].map { g in
-        (g, Atlas.url("games/\(g.rawValue)", "png").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage())
+    private static let all = Dictionary(uniqueKeysWithValues: ["flaggle", "orienteering", "learn", "cards", "pairs", "generator", "gauntlet", "padlock", "cleared"].map { name in
+        (name, Atlas.url("games/\(name)", "png").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage())
     })
 }
 

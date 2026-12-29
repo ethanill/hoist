@@ -7,7 +7,7 @@ const total = s => s.seconds + s.mistakes * 10;
 const continents = d => new Set(d.painted.map(c => atlas.byCode.get(c)?.continent).filter(Boolean)).size;
 
 const rules = {
-  prize: (d, rounds) => rounds.some(r => r.level === 'hard'),
+  prize: d => !!d.gauntlet,
   easy: (d, rounds) => rounds.some(r => r.level === 'easy'),
   medium: (d, rounds) => rounds.some(r => r.level === 'medium'),
   hard: (d, rounds) => rounds.some(r => r.level === 'hard'),
@@ -27,7 +27,7 @@ const rules = {
 /**
  * The stamps that have been earned, in the order of the passport. A round of Flaggle and a run of look-alikes leave nothing
  * behind but their stamps, so they are passed in as they end.
- * d = { painted: [code], known, designs, best: { easy: score }, routes: [map], cleanRoutes: [map], round?: { level, score }, run? }
+ * d = { painted: [code], known, designs, best: { easy: score }, routes: [map], cleanRoutes: [map], gauntlet: bool, round?: { level, score }, run? }
  */
 export function due(d) {
   const rounds = levels.filter(l => d.best[l.id]).map(l => ({ level: l.id, score: d.best[l.id] }));
@@ -38,7 +38,7 @@ export function due(d) {
 
 /** How far along the reader is with a stamp that takes a while. */
 export function soFar(id, d) {
-  if ([...levels, ...atlas.regions].some(l => l.id === id)) return 'Your best time gets stamped here.';
+  if (id === 'prize' || [...levels, ...atlas.regions].some(l => l.id === id)) return 'Your best time gets stamped here.';
   const n = { continents: [continents(d), 6], fifty: [d.painted.length, 50], cards: [d.known, 25], world: [d.routes.length, atlas.regions.length] }[id];
   return n ? `${Math.min(...n)} of ${n[1]} so far.` : null;
 }

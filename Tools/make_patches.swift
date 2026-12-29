@@ -1,6 +1,7 @@
 // Draws the embroidered patches. The levels of Flaggle have a flag on a hill, on a mountain and on a jagged summit, on cloth in the colours
 // of their stamps in the passport. The games have a flag each, with what is done to it, and all of them are on the same slate cloth.
-// A ribbon to go over a level's patch is for finishing that level without a mistake. Every thread is lit from the top left.
+// The Gauntlet has a beast with a flag between its teeth. Until that is open a padlock goes over it, and once it is beaten a ribbon does.
+// Another ribbon, over a level's patch, is for finishing that level without a mistake. Every thread is lit from the top left.
 // usage: swiftc -O -o /tmp/make_patches Tools/make_patches.swift && /tmp/make_patches FlagData
 import AppKit
 import simd
@@ -64,7 +65,25 @@ func poly(_ p: V2, _ v: [V2]) -> Double { // positive inside
     return inside ? d : -d
 }
 
-enum Motif { case hill, mountain, summit, stopwatch, brush, question, twins, seam, map }
+extension Scene {
+    /// Thread laid side by side in one direction, in rows of stitches that start at different places.
+    mutating func sew(_ shape: [V2], _ colour: V3, along dir: V2, edge: Double = 1.5, row: Double = 6.5, lift: Double = 0.34, within: @escaping (V2) -> Bool = { _ in true }) {
+        let g = simd_normalize(dir), x = V2(-g.y, g.x), gap = 0.72
+        add(shadow: lift, offset: V2(0.6, 0.9), blur: 0.8) { p in
+            guard within(p) else { return .zero }
+            let d = poly(p, shape), a = simd_dot(p, x), i = floor(a / gap); guard d > (hash(i, 3) - 0.5) * 0.3 else { return .zero }
+            let e = 0.06, gx = (poly(p + V2(e, 0), shape) - poly(p - V2(e, 0), shape)) / (2 * e), gy = (poly(p + V2(0, e), shape) - poly(p - V2(0, e), shape)) / (2 * e)
+            let round = smooth(edge, 0, d), k = (a / gap - i) * 2 - 1, l = simd_dot(p, g) / row + hash(i, 7), end = min(l - floor(l), 1 - l + floor(l)) * row
+            let nick = row < 40 ? smooth(0.55, 0, end) : 0
+            let tip: Double = (l - floor(l) < 0.5 ? -0.5 : 0.5) * nick
+            var n2: V2 = V2(-gx, -gy) * (round * 0.85); n2 += x * (k * 0.55); n2 += g * tip
+            let shade: Double = 1 - 0.3 * k * k - 0.22 * nick + 0.12 * (hash(i, 11) - 0.5)
+            return V4(lit(colour * shade, simd_normalize(V3(n2.x, n2.y, 1)), gloss: 0.16, shine: 12, ambient: 0.34), 1)
+        }
+    }
+}
+
+enum Motif { case hill, mountain, summit, stopwatch, brush, question, twins, seam, map, jaws }
 
 /// One patch, on cloth of the given colour.
 func patch(_ motif: Motif, dye: V3, scale: Double = 3) -> Scene {
@@ -76,20 +95,9 @@ func patch(_ motif: Motif, dye: V3, scale: Double = 3) -> Scene {
         let t = (p.x + p.y) * 4.6, n3 = simd_normalize(V3(0.2 * cos(t) + q.x / R * 0.2, 0.2 * cos(t) + q.y / R * 0.2, 1))
         return V4(lit(dye * (0.88 + 0.14 * sin(t) + 0.06 * sin((p.x - p.y) * 9) + 0.08 * (noise(p.x * 0.3, p.y * 0.3) - 0.5)), n3, gloss: 0.04, shine: 8), 1)
     }
-    /// Thread laid side by side in one direction, in rows of stitches that start at different places.
+    /// Thread, on the cloth and no further.
     func sew(_ shape: [V2], _ colour: V3, along dir: V2, edge: Double = 1.5, row: Double = 6.5, lift: Double = 0.34) {
-        let g = simd_normalize(dir), x = V2(-g.y, g.x), gap = 0.72
-        s.add(shadow: lift, offset: V2(0.6, 0.9), blur: 0.8) { p in
-            guard simd_length(p - c) < R - 1 else { return .zero }
-            let d = poly(p, shape), a = simd_dot(p, x), i = floor(a / gap); guard d > (hash(i, 3) - 0.5) * 0.3 else { return .zero }
-            let e = 0.06, gx = (poly(p + V2(e, 0), shape) - poly(p - V2(e, 0), shape)) / (2 * e), gy = (poly(p + V2(0, e), shape) - poly(p - V2(0, e), shape)) / (2 * e)
-            let round = smooth(edge, 0, d), k = (a / gap - i) * 2 - 1, l = simd_dot(p, g) / row + hash(i, 7), end = min(l - floor(l), 1 - l + floor(l)) * row
-            let nick = row < 40 ? smooth(0.55, 0, end) : 0
-            let tip: Double = (l - floor(l) < 0.5 ? -0.5 : 0.5) * nick
-            var n2: V2 = V2(-gx, -gy) * (round * 0.85); n2 += x * (k * 0.55); n2 += g * tip
-            let shade: Double = 1 - 0.3 * k * k - 0.22 * nick + 0.12 * (hash(i, 11) - 0.5)
-            return V4(lit(colour * shade, simd_normalize(V3(n2.x, n2.y, 1)), gloss: 0.16, shine: 12, ambient: 0.34), 1)
-        }
+        s.sew(shape, colour, along: dir, edge: edge, row: row, lift: lift) { simd_length($0 - c) < R - 1 }
     }
     func flag(_ foot: V2, pole: Double, _ w: Double, _ h: Double) {
         let top = foot.y - pole, x = foot.x
@@ -111,6 +119,17 @@ func patch(_ motif: Motif, dye: V3, scale: Double = 3) -> Scene {
     }
     func pole(_ x: Double, _ y0: Double, _ y1: Double) { sew([V2(x - 1.1, y0), V2(x + 1.1, y0), V2(x + 1.1, y1), V2(x - 1.1, y1)], cream, along: V2(1, 0.25), edge: 0.9, row: 99) }
     let down = V2(0.06, 1)
+    /// A closed curve through some points.
+    func loop(_ v: [V2], _ k: Double) -> [V2] {
+        var out: [V2] = []; let n = v.count
+        for i in v.indices { let a = v[(i + n - 1) % n], b = v[i], c = v[(i + 1) % n], d = v[(i + 2) % n], p = b + (c - a) * k, q = c - (d - b) * k
+            for j in 0..<8 { let t = Double(j) / 8, u = 1 - t; out.append(b * (u * u * u) + p * (3 * u * u * t) + q * (3 * u * t * t) + c * (t * t * t)) } }
+        return out
+    }
+    /// A shaggy outline.
+    func spiky(_ m: V2, _ a: Double, _ b: Double, _ count: Int, _ long: Double) -> [V2] {
+        (0..<count * 2).map { i in let t = Double(i) / Double(count) * .pi, o = i % 2 == 0 ? 0 : long * (0.5 + hash(Double(i), 5)); return m + V2(cos(t) * (a - 3 + o), sin(t) * (b - 3 + o) + (i % 2 == 0 ? 0 : 1.5)) }
+    }
     switch motif {
     case .hill:
         func hill(_ cx: Double, _ top: Double, _ w: Double) -> [V2] {
@@ -190,6 +209,24 @@ func patch(_ motif: Motif, dye: V3, scale: Double = 3) -> Scene {
         sew([on(76.1, 23.8), on(61.5, 23.8), on(60, 19), on(64.5, 14.5), on(70, 14), on(76.1, 8.5)], pale, along: V2(0.3, 1), edge: 1, row: 99, lift: 0.12)
         for (a, b) in [(V2(21, 18.6), V2(25.4, 16.8)), (V2(29, 16), V2(33.4, 16.2)), (V2(38.6, 16.2), V2(43, 14.6))] { sew(bar(on(a.x, a.y), on(b.x, b.y), 2.4), deep, along: V2(0.1, 1), edge: 0.7, row: 99, lift: 0.2) }
         flag(on(47.5, 12.5), pole: 42, 25, 16.5)
+    case .jaws: // the flag is the bait
+        let gum = dye * 0.07
+        sew(spiky(V2(47, 47), 34, 35, 40, 5.5), dye * 0.3, along: V2(0.05, 1), edge: 1.6, row: 9, lift: 0.4)
+        for f in [-1.0, 1.0] {
+            func at(_ x: Double, _ y: Double) -> V2 { V2(47 + f * x, y) }
+            sew(loop([at(5, 36), at(12, 29.5), at(24.5, 24.5), at(22, 33.5), at(14, 38)], 0.12), cream, along: V2(0.3 * f, 1), edge: 1, row: 99, lift: 0.25)
+            sew(loop([at(12.6, 28.8), at(15.2, 32), at(14.4, 38), at(11.8, 34)], 0.16), dye * 0.06, along: V2(0.1, 1), edge: 0.6, row: 99, lift: 0)
+        }
+        sew(loop([V2(15.5, 44), V2(31, 47), V2(47, 47.5), V2(63, 47), V2(78.5, 44), V2(74, 62), V2(62, 75.5), V2(47, 79.5), V2(32, 75.5), V2(20, 62)], 0.16), gum, along: V2(1, 0.1), edge: 1, row: 99, lift: 0)
+        flag(V2(42.5, 71.5), pole: 18.5, 14.5, 9)
+        for (x, w, h) in [(18.5, 5.5, 7.5), (25.5, 7, 14.5), (33, 6, 9), (40, 6, 7), (47, 6.4, 8), (54, 6, 7), (61, 6, 9), (68.5, 7, 14.5), (75.5, 5.5, 7.5)] {
+            let y = 46.2 + (1 - pow((x - 47) / 31, 2)) * 1.6 - abs(x - 47) / 31 * 1.6
+            sew(loop([V2(x - w / 2, y), V2(x + w / 2, y), V2(x + w * 0.16, y + h * 0.7), V2(x, y + h), V2(x - w * 0.3, y + h * 0.55)], 0.05), cream, along: V2(0.08, 1), edge: 1.3, row: 99, lift: 0.5)
+        }
+        for (x, w, h) in [(24.5, 5.5, 8.0), (30.5, 6.5, 12.5), (37, 6, 7.5), (57, 6, 7.5), (63.5, 6.5, 12.5), (69.5, 5.5, 8.0), (50.5, 6, 6.5), (43.5, 6, 6.5)] {
+            let y = 79 - pow(abs(x - 47) / 28, 2.4) * 15
+            sew(loop([V2(x - w / 2, y), V2(x - w * 0.2, y - h * 0.6), V2(x, y - h), V2(x + w * 0.25, y - h * 0.55), V2(x + w / 2, y)], 0.05), cream, along: V2(0.08, 1), edge: 1.3, row: 99, lift: 0.5)
+        }
     }
     // The overlocked rim, sewn on last.
     s.add(shadow: 0.34, offset: V2(0.5, 0.9), blur: 1) { p in
@@ -256,11 +293,42 @@ func ribbon(_ text: String, middle: V2 = V2(47, 74), long: Double = 43, tall: Do
     }
     return s
 }
+/// A padlock to sew over the lower right of a patch, in the place it has there. It is on dark cloth cut to its shape, to stand out from cream thread.
+func padlock(middle m: V2 = V2(74.6, 70.4), size k: Double = 1.05, scale: Double = 3) -> Scene {
+    var s = Scene(V2(94, 94), scale: scale); let cream = hex(0xF3ECDD), ink = hex(0x1B2431)
+    func arc(_ o: V2, _ r: Double, _ from: Double, _ to: Double) -> [V2] {
+        (0...20).map { i -> V2 in let turn: Double = from + (to - from) * Double(i) / 20, a: Double = turn * .pi / 180; return o + V2(cos(a), sin(a)) * r }
+    }
+    func body(_ grow: Double) -> [V2] {
+        let w = 11.5 * k + grow, h = 9 * k + grow, r = 2.6 * k + grow * 0.7, o = m + V2(0, 6.5 * k)
+        let corners: [(V2, Double)] = [(V2(1, -1), -90), (V2(1, 1), 0), (V2(-1, 1), 90), (V2(-1, -1), 180)]
+        return corners.flatMap { c, a in arc(o + c * V2(w - r, h - r), r, a, a + 90) }
+    }
+    func shackle(_ grow: Double) -> [V2] {
+        let o = m - V2(0, 6.5 * k), big = 8.3 * k + grow, little = 4.4 * k - grow, foot = m.y + k
+        let outside = [V2(m.x + big, foot)] + arc(o, big, 0, -180) + [V2(m.x - big, foot)]
+        let inside = [V2(m.x - little, foot)] + arc(o, little, -180, 0) + [V2(m.x + little, foot)]
+        return outside + inside
+    }
+    let cloth = [body(2.4), shackle(2.4)], hole = m + V2(0, 5 * k)
+    s.add(shadow: 0.5, offset: V2(0.9, 1.9), blur: 2) { p in
+        let d = cloth.map { poly(p, $0) }.max()!; guard d > 0 else { return .zero }
+        let t = (p.x + p.y) * 4.6, weave = 0.9 + 0.12 * sin(t) + 0.06 * sin((p.x - p.y) * 9), hem = 1 + 0.5 * smooth(0.9, 0, d)
+        return V4(lit(ink * (weave * hem), simd_normalize(V3(0.2 * cos(t), 0.2 * cos(t), 1)), gloss: 0.04, shine: 8), 1)
+    }
+    s.sew(shackle(0), cream, along: V2(1, 0.25), edge: 1.2, row: 99, lift: 0.4)
+    s.sew(body(0), cream, along: V2(0.08, 1), edge: 1.4, row: 99, lift: 0.5)
+    s.sew(arc(hole, 2.7 * k, 130, 410) + [hole + V2(2.1, 6) * k, hole + V2(-2.1, 6) * k], ink, along: V2(1, 0.2), edge: 0.7, row: 99, lift: 0.1)
+    return s
+}
 let out = URL(filePath: CommandLine.arguments[1]), slate = 0x35506B
 // The games are under the names they have in the code. Flaggle is the headline, so its patch is shown larger.
 let all: [(String, Motif, Int, Double)] = [
     ("levels/easy", .hill, 0x2C5499, 3), ("levels/medium", .mountain, 0x23784F, 3), ("levels/hard", .summit, 0xB23A33, 3),
-    ("games/flaggle", .stopwatch, slate, 4), ("games/learn", .brush, slate, 3), ("games/cards", .question, slate, 3), ("games/pairs", .twins, slate, 3), ("games/generator", .seam, slate, 3), ("games/orienteering", .map, slate, 3)]
+    ("games/flaggle", .stopwatch, slate, 4), ("games/learn", .brush, slate, 3), ("games/cards", .question, slate, 3), ("games/pairs", .twins, slate, 3), ("games/generator", .seam, slate, 3), ("games/orienteering", .map, slate, 3),
+    ("games/gauntlet", .jaws, slate, 3)]
 for folder in ["levels", "games"] { try FileManager.default.createDirectory(at: out.appending(path: folder), withIntermediateDirectories: true) }
 for (name, motif, dye, scale) in all { try patch(motif, dye: hex(dye), scale: scale).png().write(to: out.appending(path: name + ".png")) }
 try ribbon("FLAWLESS").png().write(to: out.appending(path: "levels/flawless.png"))
+try ribbon("CLEARED", long: 40).png().write(to: out.appending(path: "games/cleared.png"))
+try padlock().png().write(to: out.appending(path: "games/padlock.png"))

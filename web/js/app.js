@@ -13,6 +13,7 @@ import { flaggleHome, gamePage } from './flaggle.js';
 import { able, curtain, globePage } from './globe.js';
 import { levels } from './round.js';
 import { orienteeringHome, routePage } from './orienteering.js';
+import { gauntletHome, gauntletPage } from './gauntlet.js';
 import { generatorPage } from './generator.js';
 import { aboutPage } from './about.js';
 import { passportPage, stampNews } from './passport.js';
@@ -20,7 +21,7 @@ import { onStamps, progress } from './progress.js';
 
 const app = document.getElementById('app');
 /** The main pages, each with the tab it belongs to. */
-const mains = { flags: ['flags', indexPage], globe: ['flags', globePage], games: ['games', gamesPage], learn: ['games', learnPage], flaggle: ['games', flaggleHome], orienteering: ['games', orienteeringHome], generator: ['games', generatorPage], passport: ['games', passportPage], about: ['about', aboutPage] };
+const mains = { flags: ['flags', indexPage], globe: ['flags', globePage], games: ['games', gamesPage], learn: ['games', learnPage], flaggle: ['games', flaggleHome], orienteering: ['games', orienteeringHome], generator: ['games', generatorPage], gauntlet: ['games', gauntletHome], passport: ['games', passportPage], about: ['about', aboutPage] };
 const known = code => atlas.byCode.has(code);
 
 /** A page is { el, title, tab?, shown?(painted), arriving?(), enter?(swap), exit?(gone), gone?(), leave?(), news?(stamps) }. One with a tab keeps the tab bar. */
@@ -33,6 +34,7 @@ function build(hash) {
   if (id === 'learn' && a === 'pairs') return pairsPage();
   if (id === 'flaggle' && levels.some(l => l.id === a)) return gamePage(a);
   if (id === 'orienteering' && atlas.regions.some(r => r.id === a)) return routePage(a);
+  if (id === 'gauntlet' && a === 'play' && !progress.locked) return gauntletPage();
   const main = Object.hasOwn(mains, id) && (able || id !== 'globe') ? id : 'flags', [tab, make] = mains[main];
   // Main pages are made once, and stay as they were left.
   return roots[main] ??= Object.assign(make(), { tab });

@@ -50,10 +50,12 @@ function drawStamp(ctx, s, colour, earned) {
   for (const m of s.marks) {
     ctx.globalCompositeOperation = 'source-over';
     if (m.d) {
-      if (m.out && !earned) continue;
-      if (m.out) ctx.globalCompositeOperation = 'destination-out';
       const path = new Path2D(m.d);
-      if (earned && !m.w) { ctx.fill(path); continue; }
+      // In an outline, something solid hides what is behind it.
+      if (m.out || !earned && !m.w) ctx.globalCompositeOperation = 'destination-out';
+      if (!m.w) ctx.fill(path);
+      if (earned ? !m.w : m.out) continue;
+      if (!earned) ctx.globalCompositeOperation = 'source-over';
       ctx.lineWidth = earned ? m.w : 1;
       ctx.setLineDash(earned ? [] : [2.5, 3]);
       ctx.stroke(path);
