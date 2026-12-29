@@ -1,29 +1,37 @@
 // Flaggle: match the names to the flags, against the clock. In a wide window every flag is on show, with the names below.
 // Anywhere smaller the flags would be tiny, so they scroll down one side, with every name on the other.
-import { atlas, country } from './atlas.js';
-import { cloth, describe } from './art.js';
-import { name as colourName } from './color.js';
-import { count, h, icon, iconButton, pips, wait } from './dom.js';
+import { country } from './atlas.js';
+import { describe } from './art.js';
+import { backButton, bar, chancesLeft, h, icon, pips } from './dom.js';
 import { go, leave } from './app.js';
 import { flagImage } from './flags.js';
-import { anyFlag, clears, turn } from './passage.js';
-import { progress, total } from './progress.js';
+import { below, beside } from './nameboxes.js';
+import { anyFlag, clears } from './passage.js';
+import { conclude, playBar, stopwatch } from './playing.js';
+import { progress } from './progress.js';
 import { results } from './results.js';
-import { boardFrames, clock, levels, Round } from './round.js';
+import { levels, Round, timed } from './round.js';
 import { Stage } from './stage.js';
 
 export function flaggleHome() {
   const stage = new Stage({ className: 'header' }), cards = h('div.levels');
-  const el = h('main.page.flaggle', { tabindex: '-1' }, h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('span'), h('span')), h('div.scroll', null, h('div.column', null, stage.el, h('h1', null, 'Flaggle'),
-    h('p', null, 'Race the clock to match every name to its flag. Get one wrong and it costs you ten seconds and a chance.'), cards)));
+  const el = h('main.page.flaggle', { tabindex: '-1' }, bar(backButton(() => leave('#/games'))),
+    h('div.scroll', null, h('div.column', null, stage.el, h('h1', null, 'Flaggle'),
+      h('p', null, 'Race the clock to match every name to its flag. Get one wrong and it costs you ten seconds and a chance.'), cards)));
+
+  const sewn = name => h('img', { src: `data/levels/${name}.webp`, alt: '', width: 94, height: 94 });
+  function card(l) {
+    const best = progress.best(l.id), text = best && `Best ${timed(best)}`, facts = `${l.count} flags, ${l.limit} chances`;
+    const flawless = progress.flawless(l.id);
+    const says = [`${l.name}, ${facts}. ${l.note}`, text, flawless && 'Flawless run'].filter(Boolean).join('. ');
+    return h('button.level', { 'aria-label': says, onclick: () => go(`#/flaggle/${l.id}`) },
+      h('span.patch', null, sewn(l.id), flawless && sewn('flawless')),
+      // A phone has less room, so it has one short sentence, and the game itself says how many chances there are.
+      h('span.brief', null, h('b', null, l.name), h('span.short', null, `${l.count} flags from ${l.pool}`),
+        h('span.facts', null, facts), h('span.dealt', null, l.note), text && h('span.best', null, text)));
+  }
   return { el, title: 'Flaggle', leave: () => leave('#/games'), shown() {
-    cards.replaceChildren(...levels.map(l => {
-      const best = progress.best(l.id), text = best && `Best ${clock(total(best))}`, facts = `${l.count} flags, ${l.limit} chances`, flawless = progress.flawless(l.id);
-      return h('button.level', { 'aria-label': [`${l.name}, ${facts}. ${l.note}`, text, flawless && 'Flawless run'].filter(Boolean).join('. '), onclick: () => go(`#/flaggle/${l.id}`) },
-        h('span.patch', null, [l.id, flawless && 'flawless'].filter(Boolean).map(p => h('img', { src: `data/levels/${p}.png`, alt: '', width: 94, height: 94 }))),
-        // A phone has less room, so it has one short sentence, and the game itself says how many chances there are.
-        h('span.brief', null, h('b', null, l.name), h('span.short', null, `${l.count} flags from ${l.pool}`), h('span.facts', null, facts), h('span.dealt', null, l.note), text && h('span.best', null, text)));
-    }));
+    cards.replaceChildren(...levels.map(card));
     stage.show(stage.wanted ?? anyFlag());
     stage.wake();
   } };
@@ -39,23 +47,22 @@ const roomy = matchMedia('(min-width: 900px) and (min-height: 600px)');
 export function gamePage(id, relay) {
   const el = relay?.el ?? h('main.page.game', { tabindex: '-1' });
   const level = levels.find(l => l.id === id), out = relay?.leave ?? (() => leave('#/flaggle'));
-  let stop = () => {}, news = [], opens = false;
+  let stop = () => {}, news = [];
 
   function play() {
-    const round = new Round(relay ? { ...level, limit: relay.left } : level), before = (relay?.seconds ?? 0) * 1000;
-    let start = Math.max(performance.now(), clears) - before, held = null, finished = false;
+    const round = new Round(relay ? { ...level, limit: relay.left } : level), watch = stopwatch(relay?.seconds);
+    let held = null, finished = false;
     news = [];
-    const time = h('span.time', { role: 'timer', 'aria-label': 'Time' }, clock(before / 1000)), note = h('span.note', { role: 'status' });
-    const done = h('span.done-count'), left = h('b', { 'aria-live': 'polite' }), dots = pips(relay?.of ?? round.limit);
+    const done = h('span.done-count'), note = h('span.note', { role: 'status' }), left = h('b', { 'aria-live': 'polite' });
+    const dots = pips(relay?.of ?? round.limit);
     const wide = () => el.classList.contains('wide');
-    const flags = h('div.lane.flags', { role: 'group', 'aria-label': 'Flags' }), names = h('div.lane.names', { role: 'group', 'aria-label': 'Names, A to Z' });
-    const ticker = setInterval(() => { time.textContent = clock(Math.max(before, performance.now() - start) / 1000); }, 200);
-    stop = () => clearInterval(ticker);
+    const flags = h('div.lane.flags', { role: 'group', 'aria-label': 'Flags' });
+    const names = h('div.lane.names', { role: 'group', 'aria-label': 'Names, A to Z' });
 
     function score() {
       const chances = round.limit - round.mixups.length;
       done.replaceChildren(`${round.matched.size} of ${round.flags.length}`, h('span', null, ' matched'));
-      left.textContent = `${chances ? count(chances, 'chance') : 'No chances'} left`;
+      left.textContent = chancesLeft(chances);
       left.classList.toggle('near', chances <= 2);
       dots.left(chances);
     }
@@ -71,7 +78,9 @@ export function gamePage(id, relay) {
     /** A flag or a name. It can be dragged to the other side, or tapped and then its partner tapped. */
     function piece(isFlag, code) {
       const label = country(code).spokenName;
-      const b = isFlag ? h('button.spot', { 'aria-label': describe(code, colourName), 'aria-pressed': 'false' }, flagImage(code)) : h('button.tag', { 'aria-pressed': 'false' }, label);
+      const b = isFlag
+        ? h('button.spot', { 'aria-label': describe(code), 'aria-pressed': 'false' }, flagImage(code))
+        : h('button.tag', { 'aria-pressed': 'false' }, label);
       const other = isFlag ? names : flags;
       let from = null, at = null, way = null, ghost = null, over = null, moved = false, press = 0, edge = 0, last = 0;
 
@@ -81,7 +90,8 @@ export function gamePage(id, relay) {
         let best = null, near = Infinity;
         for (const x of other.children) {
           const q = x.getBoundingClientRect(), d = Math.hypot(q.x + q.width / 2 - at[0], q.y + q.height / 2 - at[1]);
-          if (d < near && live(x) && at[0] >= q.left - slack && at[0] <= q.right + slack && at[1] >= q.top - tall && at[1] <= q.bottom + tall) [best, near] = [x, d];
+          const inside = at[0] >= q.left - slack && at[0] <= q.right + slack && at[1] >= q.top - tall && at[1] <= q.bottom + tall;
+          if (inside && d < near && live(x)) [best, near] = [x, d];
         }
         return best;
       };
@@ -89,8 +99,11 @@ export function gamePage(id, relay) {
       // Held near the top or bottom of the flags for a moment, they scroll along.
       const carry = now => {
         if (!ghost || !el.isConnected) return;
-        const r = other.getBoundingClientRect(), inside = at[0] >= r.left && at[0] <= r.right, to = !inside ? 0 : at[1] < r.top + 60 ? -1 : at[1] > r.bottom - 60 ? 1 : 0;
-        if (!to) edge = 0; else if (!edge) edge = now; else if (now - edge > 300) other.scrollTop += Math.round(to * 420 * Math.min(now - last, 50) / 1000);
+        const r = other.getBoundingClientRect(), inside = at[0] >= r.left && at[0] <= r.right;
+        const to = !inside ? 0 : at[1] < r.top + 60 ? -1 : at[1] > r.bottom - 60 ? 1 : 0;
+        if (!to) edge = 0;
+        else if (!edge) edge = now;
+        else if (now - edge > 300) other.scrollTop += Math.round(to * 420 * Math.min(now - last, 50) / 1000);
         last = now;
         mark(target());
         requestAnimationFrame(carry);
@@ -132,7 +145,8 @@ export function gamePage(id, relay) {
         moved = false;
         clearTimeout(press);
         // A short press picks it up whichever way it then goes.
-        if (e.pointerType === 'mouse') b.setPointerCapture(e.pointerId); else press = setTimeout(() => { if (from && !way && live(b)) lift(true); }, 220);
+        if (e.pointerType === 'mouse') b.setPointerCapture(e.pointerId);
+        else press = setTimeout(() => { if (from && !way && live(b)) lift(true); }, 220);
       });
       b.addEventListener('pointermove', e => {
         if (!from || !e.isPrimary) return;
@@ -144,7 +158,10 @@ export function gamePage(id, relay) {
         }
         if (ghost) follow(touch);
       });
-      b.addEventListener('touchmove', e => { if (from && e.cancelable && (ghost || steer(e.touches[0].clientX, e.touches[0].clientY) !== 'scroll')) e.preventDefault(); }, { passive: false });
+      b.addEventListener('touchmove', e => {
+        const { clientX, clientY } = e.touches[0];
+        if (from && e.cancelable && (ghost || steer(clientX, clientY) !== 'scroll')) e.preventDefault();
+      }, { passive: false });
       b.addEventListener('pointerup', () => end(moved));
       b.addEventListener('pointercancel', () => end(false));
       b.addEventListener('click', () => {
@@ -156,7 +173,8 @@ export function gamePage(id, relay) {
       return b;
     }
 
-    /** Takes a piece away and passes the keyboard on to its neighbour. Flags in the column close up. Nothing else moves, so that no other piece slips under a finger. */
+    /** Takes a piece away and passes the keyboard on to its neighbour. Flags in the column close up. Nothing else moves, so that no other piece
+        slips under a finger. */
     function close(b) {
       if (b.matches(':focus-visible')) {
         const all = [...b.parentNode.children], i = all.indexOf(b);
@@ -171,24 +189,6 @@ export function gamePage(id, relay) {
     }
     /** Shows that there are more flags below. */
     const cue = () => flags.classList.toggle('more', flags.scrollHeight - flags.scrollTop - flags.clientHeight > 20);
-    /** Every flag at once, as large as they go, over as many rows of names as it takes. */
-    function spread() {
-      let size = Math.min(parseFloat(getComputedStyle(document.documentElement).fontSize), 20), gap = 7;
-      const part = by => el.style.setProperty('--gap', `${by}px`);
-      names.classList.remove('alone');
-      part(gap);
-      do {
-        el.style.setProperty('--size', `${size}px`);
-        el.style.setProperty('--tall', `${Math.round(size * 2.2)}px`);
-      } while (names.offsetHeight > sides.clientHeight * 0.4 && (size -= 0.5) > 12);
-      // Room left over on the rows goes between the names.
-      const deep = names.offsetHeight;
-      while (gap < 24 && (part(gap + 1), names.offsetHeight === deep)) gap++;
-      part(gap);
-      const box = getComputedStyle(flags), x = parseFloat(box.paddingLeft), y = parseFloat(box.paddingTop);
-      const frames = boardFrames(round.flags.length, flags.clientWidth - x * 2, flags.clientHeight - y * 2);
-      [...flags.children].forEach((b, i) => { const f = frames[i]; Object.assign(b.style, { left: `${x + f.x}px`, top: `${y + f.y}px`, width: `${f.w}px`, height: `${f.h}px` }); });
-    }
     /** Lays the round out for the size of the window, which may change halfway through. */
     function arrange() {
       const now = roomy.matches;
@@ -196,37 +196,9 @@ export function gamePage(id, relay) {
         el.classList.toggle('wide', now);
         for (const b of flags.children) b.removeAttribute('style');
       }
-      if (now) spread(); else { fit(); cue(); }
-    }
-    /** Finds the largest text, and then the tallest boxes, that let every name be seen at once. Before the text gets small, the flags give up some width. Room left over goes between the names. */
-    function fit() {
-      const room = names.getBoundingClientRect().bottom - parseFloat(getComputedStyle(names).paddingBottom);
-      if (!names.clientHeight) return;
-      const fits = (share, size, tall, gap = 5) => {
-        el.style.setProperty('--gap', `${gap}px`);
-        el.style.setProperty('--share', `${share}%`);
-        el.style.setProperty('--size', `${size}px`);
-        el.style.setProperty('--tall', `${tall}px`);
-        return names.lastChild.getBoundingClientRect().bottom <= room + 0.5;
-      };
-      const most = Math.min(parseFloat(getComputedStyle(document.documentElement).fontSize), 20), snug = size => Math.round(size * 1.15 + 10);
-      let share = 52, size = most, tall = 46;
-      names.classList.remove('alone');
-      while (!fits(share, size, snug(size)) && size > 9) {
-        if (size > 14 || share <= 43) size -= 0.5; else { share -= 3; size = Math.min(most, size + 1); }
-      }
-      while (!fits(share, size, tall) && tall > snug(size)) tall--;
-      names.classList.add('alone');
-      for (let t = 46; t >= Math.max(40, snug(size)); t--) if (fits(share, size, t, 8)) {
-        const [a, b] = [...names.children].map(x => x.getBoundingClientRect());
-        reach = Math.min((b.top - a.bottom) / 2, 20);
-        return;
-      }
-      names.classList.remove('alone');
-      let gap = 5;
-      if (tall === 46) while (gap < 16 && fits(share, size, tall, gap + 1)) gap++;
-      fits(share, size, tall, gap);
-      reach = gap / 2;
+      if (now) return below(el, flags, names, sides.clientHeight);
+      reach = beside(el, names) ?? reach;
+      cue();
     }
     function match(a, b) {
       if (finished) return;
@@ -238,7 +210,7 @@ export function gamePage(id, relay) {
         flag.setAttribute('aria-label', `${label}, matched`);
         flag.append(h('span.tick', null, icon('check'), h('span', null, label)));
         close(name);
-        if (round.isOver) finish(flag.code); else setTimeout(() => close(flag), 650);
+        if (round.isOver) over(flag.code); else setTimeout(() => close(flag), 650);
       } else {
         const left = round.limit - round.mixups.length;
         note.textContent = left === 1 ? 'Last chance, the next mistake ends the round.' : `Not ${label}.${left ? ' +10 seconds' : ''}`;
@@ -247,42 +219,37 @@ export function gamePage(id, relay) {
         flag.classList.remove('shake');
         flag.getBoundingClientRect();
         flag.classList.add('shake');
-        if (round.isLost) lose();
+        if (round.isLost) over();
       }
       score();
     }
-    /** No score, and no painting either: that is for a round that was won. */
-    async function lose() {
+    /** It is over, with this as the last flag, or with none when it was lost. */
+    function over(code) {
       finished = true;
-      const seconds = (performance.now() - start) / 1000;
-      stop();
-      await wait(0.9);
-      if (relay) relay.end(round, seconds); else result(round);
-    }
-    async function finish(code) {
-      finished = true;
-      const s = { seconds: (performance.now() - start) / 1000, mistakes: round.mixups.length }, shut = progress.locked, best = !relay && progress.record(s, id);
-      opens = shut && !progress.locked;
-      stop();
-      await wait(0.6);
-      if (relay) return relay.end(round, s.seconds, cloth.country(code));
-      if (el.isConnected && !el.hidden) turn({ flag: cloth.country(code), swap: () => result(round, s, best) }); else result(round, s, best);
+      conclude({ el, relay, round, watch, stop, pause: 0.6, record: s => progress.record(s, id), show: result }, code);
     }
 
     flags.append(...round.flags.map(c => piece(true, c)));
     names.append(...round.names.map(c => piece(false, c)));
-    const arrow = h('i', { style: `animation-delay: ${Math.round(Math.max(0, start + before - performance.now()) + 300)}ms` });
+    // The arrow waits until the round can be seen.
+    const arrow = h('i', { style: { 'animation-delay': `${Math.round(Math.max(0, clears - performance.now()) + 300)}ms` } });
     const sides = h('div.sides', null, flags, h('span.cue', { 'aria-hidden': 'true' }, arrow), names);
-    el.replaceChildren(h('header.play', null, iconButton('close', 'Leave the game', out), h('span.clock', null, time, done), note, h('span.chances', null, left, dots)), sides);
+    el.replaceChildren(playBar(out, h('span.clock', null, watch.el, done), note, h('span.chances', null, left, dots)), sides);
     flags.addEventListener('scroll', cue, { passive: true });
     const sizes = new ResizeObserver(arrange);
     sizes.observe(sides);
-    stop = () => { clearInterval(ticker); sizes.disconnect(); };
+    stop = () => { watch.stop(); sizes.disconnect(); };
     score();
   }
 
-  const result = (round, s, best) => el.replaceChildren(...results({ round, s, best, news, opens, out, again: play, done: 'matched', said: 'You said', fastest: `Your fastest ${level.name.toLowerCase()} round yet.` }));
+  const called = level.name.toLowerCase(), words = { done: 'matched', said: 'You said', fastest: `Your fastest ${called} round yet.` };
+  const result = (round, how) => el.replaceChildren(...results({ round, ...how, ...words, news, out, again: play }));
 
   let begun = false;
-  return { el, news: ids => { news = ids; }, title: `Flaggle, ${level.name.toLowerCase()}`, leave: out, shown() { if (!begun) { begun = true; play(); } }, gone: () => stop() };
+  return {
+    el, title: `Flaggle, ${called}`, leave: out,
+    news(ids) { news = ids; },
+    shown() { if (!begun) { begun = true; play(); } },
+    gone: () => stop(),
+  };
 }

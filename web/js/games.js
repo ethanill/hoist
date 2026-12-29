@@ -6,8 +6,8 @@ import { design } from './generator.js';
 import { nameOf } from './mixer.js';
 import { anyFlag } from './passage.js';
 import { passportPanel } from './passport.js';
-import { progress, total } from './progress.js';
-import { clock, levels } from './round.js';
+import { progress } from './progress.js';
+import { levels, timed } from './round.js';
 import { Stage } from './stage.js';
 
 export function gamesPage() {
@@ -19,22 +19,41 @@ export function gamesPage() {
   } });
   stage.changes(anyFlag);
   const games = h('div.panels'), pass = h('div.pass');
-  const el = h('main.page.arcade', { tabindex: '-1' }, h('div.scroll', null, h('div.column', null, h('header.masthead', null, stage.el, title), h('div.games', null, games), pass)));
-  // Still locked, a game is only an outline, like a stamp that has not been earned, and a sign, not a link.
-  const entry = (hash, title, text, now, id, over) => h(`${over === 'padlock' ? 'div.locked' : 'a'}.entry${['flaggle', 'orienteering', 'gauntlet'].includes(id) ? '.lead' : ''}`, over === 'padlock' ? null : { href: hash },
-    h('span.what', null, h('b', null, title), h('span', null, text), h('span.now', null, now)), patch(id, over));
+  const el = h('main.page.arcade', { tabindex: '-1' },
+    h('div.scroll', null, h('div.column', null, h('header.masthead', null, stage.el, title), h('div.games', null, games), pass)));
+
+  function entry(hash, title, text, id, now, over) {
+    // Still locked, a game is only an outline, like a stamp that has not been earned, and a sign, not a link.
+    const locked = over === 'padlock', lead = ['flaggle', 'orienteering', 'gauntlet'].includes(id);
+    return h(`${locked ? 'div.locked' : 'a'}.entry${lead ? '.lead' : ''}`, locked ? null : { href: hash },
+      h('span.what', null, h('b', null, title), h('span', null, text), h('span.now', null, now)), patch(id, over));
+  }
+  /** Where the reader has got to in each game. */
+  function standings() {
+    const done = levels.filter(l => progress.best(l.id)).map(l => `${l.name.toLowerCase()} ${timed(progress.best(l.id))}`);
+    const maps = atlas.regions.length, finished = atlas.regions.filter(g => progress.route(g.id)).length, daily = today();
+    return {
+      flaggle: done.length ? `Best: ${done.join(', ')}` : 'Easy, medium or hard',
+      orienteering: finished ? `${finished} of ${maps} maps finished` : `${maps} maps to explore`,
+      learn: `Today's flag${progress.painted(daily.code) ? ' is done' : ''}: ${daily.spokenName}`,
+      cards: `${progress.known} of ${atlas.countries.length} known`,
+      pairs: `${atlas.pairs.length} pairs`,
+      generator: `Latest: ${nameOf(design())}`,
+      gauntlet: progress.locked ?? (progress.gauntlet ? `Best: ${timed(progress.gauntlet)}` : "It's open. Good luck."),
+    };
+  }
 
   return { el, title: 'Games', shown() {
-    const c = today(), r = design(), done = levels.filter(l => progress.best(l.id)), routes = atlas.regions.filter(g => progress.route(g.id)).length;
+    const now = standings();
     games.replaceChildren(
       h('div.leads', null,
-        entry('#/flaggle', 'Flaggle', 'Jumbled flags, a list of names and a ticking clock. Match them all.', done.length ? `Best: ${done.map(l => `${l.name.toLowerCase()} ${clock(total(progress.best(l.id)))}`).join(', ')}` : 'Easy, medium or hard', 'flaggle'),
-        entry('#/orienteering', 'Orienteering', 'Ten flags, one map. Plant each flag where it belongs.', routes ? `${routes} of ${atlas.regions.length} maps finished` : `${atlas.regions.length} maps to explore`, 'orienteering')),
-      entry('#/learn', 'True Colours', "Colour a flag from memory. There's a new one every day.", progress.painted(c.code) ? `Today's flag is done: ${c.spokenName}` : `Today's flag: ${c.spokenName}`, 'learn'),
-      entry('#/learn/cards', 'Name That Flag', 'One flag at a time. Say whose it is, then turn the card.', `${progress.known} of ${atlas.countries.length} known`, 'cards'),
-      entry('#/learn/pairs', 'False Flag', "Two flags that could be twins. Don't pick the impostor.", `${atlas.pairs.length} pairs`, 'pairs'),
-      entry('#/generator', 'New Nation', 'Mash up real flags and invent your own country.', `Latest: ${nameOf(r)}`, 'generator'),
-      entry('#/gauntlet', 'The Gauntlet', 'Ten chances, no mercy and something that bites.', progress.locked ?? (progress.gauntlet ? `Best: ${clock(total(progress.gauntlet))}` : "It's open. Good luck."), 'gauntlet', progress.badge));
+        entry('#/flaggle', 'Flaggle', 'Jumbled flags, a list of names and a ticking clock. Match them all.', 'flaggle', now.flaggle),
+        entry('#/orienteering', 'Orienteering', 'Ten flags, one map. Plant each flag where it belongs.', 'orienteering', now.orienteering)),
+      entry('#/learn', 'True Colours', "Colour a flag from memory. There's a new one every day.", 'learn', now.learn),
+      entry('#/learn/cards', 'Name That Flag', 'One flag at a time. Say whose it is, then turn the card.', 'cards', now.cards),
+      entry('#/learn/pairs', 'False Flag', "Two flags that could be twins. Don't pick the impostor.", 'pairs', now.pairs),
+      entry('#/generator', 'New Nation', 'Mash up real flags and invent your own country.', 'generator', now.generator),
+      entry('#/gauntlet', 'The Gauntlet', 'Ten chances, no mercy and something that bites.', 'gauntlet', now.gauntlet, progress.badge));
     pass.replaceChildren(passportPanel());
     stage.show(stage.wanted ?? anyFlag());
     stage.wake();

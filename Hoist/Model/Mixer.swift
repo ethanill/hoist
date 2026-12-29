@@ -108,10 +108,12 @@ enum Mixer {
         if atlas.kit[code]!.motif == 1 {
             let used = Set(dye.map(\.to))
             let options = atlas.kit[r.colours]!.palette.sorted { a, b in
-                let x = a.contrast(with: ground) * (used.contains(a) ? 1 : 1.15), y = b.contrast(with: ground) * (used.contains(b) ? 1 : 1.15)
+                let x = a.contrast(with: ground) * (used.contains(a) ? 1 : 1.15),
+                    y = b.contrast(with: ground) * (used.contains(b) ? 1 : 1.15)
                 return x > y
             }
-            tint = options.first.flatMap { $0.contrast(with: ground) >= 1.7 ? $0 : nil }
+            tint =
+                options.first.flatMap { $0.contrast(with: ground) >= 1.7 ? $0 : nil }
                 ?? (ground.luminance > 0.35 ? RGB(0, 0, 0) : RGB(1, 1, 1))
         }
         return { ctx in
@@ -141,7 +143,8 @@ enum Mixer {
         }
         let spots: [(CGRect, Double)] = [
             (centred(0.5, 0.5, 0.52), 0.12), (centred(0.5, 0.5, 0.32), 0.10), (centred(0.2, 0.5, 0.32), 0.06),
-            (centred(0.22, 0.24, 0.34), 0.04), (centred(0.72, 0.5, 0.42), 0.02), (centred(0.74, 0.26, 0.3), 0), (centred(0.74, 0.74, 0.3), 0),
+            (centred(0.22, 0.24, 0.34), 0.04), (centred(0.72, 0.5, 0.42), 0.02), (centred(0.74, 0.26, 0.3), 0),
+            (centred(0.74, 0.74, 0.3), 0)
         ]
         let best = spots.map { s in (s.0, map.main(in: s.0), s.1) }.max { $0.1.share + $0.2 < $1.1.share + $1.2 }!
         return (best.0, best.1.color)
@@ -155,13 +158,17 @@ enum Mixer {
         return pairs.lazy.map { blend($0, $1) }.first { !realNames.contains($0) } ?? stem(r.layout) + "land"
     }
 
-    private static let realNames = Set(atlas.countries.flatMap { [$0.name, $0.spokenName] + $0.spokenName.split(whereSeparator: { " -".contains($0) }).map(String.init) })
+    private static let realNames = Set(
+        atlas.countries.flatMap { [$0.name, $0.spokenName] + $0.spokenName.split(whereSeparator: { " -".contains($0) }).map(String.init) })
 
     /// The one telling word of a country's name.
     private static func stem(_ code: String) -> String {
         // These endings join up into words nobody wants on a flag.
         if let safe = ["me": "Montene", "cv": "Verde", "tm": "Turkmen"][code] { return safe }
-        let skip: Set<String> = ["the", "of", "and", "saint", "north", "south", "new", "united", "republic", "dr", "côte", "d'ivoire", "central", "san", "el", "são", "states", "city", "arab"]
+        let skip: Set<String> = [
+            "the", "of", "and", "saint", "north", "south", "new", "united", "republic", "dr", "côte", "d'ivoire", "central", "san", "el",
+            "são", "states", "city", "arab"
+        ]
         let words = atlas[code].spokenName.split { " -".contains($0) }.map(String.init)
         return words.first { !skip.contains($0.lowercased()) && $0.count > 3 } ?? words.last!
     }
@@ -197,7 +204,9 @@ enum Mixer {
 
 private extension CGRect {
     func kept(inside o: CGRect) -> CGRect {
-        CGRect(x: min(max(minX, o.minX), max(o.minX, o.maxX - width)), y: min(max(minY, o.minY), max(o.minY, o.maxY - height)), width: width, height: height)
+        CGRect(
+            x: min(max(minX, o.minX), max(o.minX, o.maxX - width)), y: min(max(minY, o.minY), max(o.minY, o.maxY - height)), width: width,
+            height: height)
     }
 }
 
@@ -210,8 +219,11 @@ private struct Swatch {
     init(size: CGSize, draw: (CGContext) -> Void) {
         self.size = size
         px.withUnsafeMutableBytes { buf in
-            guard let c = CGContext(data: buf.baseAddress, width: 96, height: 64, bitsPerComponent: 8, bytesPerRow: 96 * 4,
-                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            guard
+                let c = CGContext(
+                    data: buf.baseAddress, width: 96, height: 64, bitsPerComponent: 8, bytesPerRow: 96 * 4,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return }
             c.setShouldAntialias(false)
             c.translateBy(x: 0, y: 64)
             c.scaleBy(x: 96 / size.width, y: -64 / size.height)
@@ -245,13 +257,17 @@ private struct Swatch {
         let y0 = max(0, Int(r.minY / size.height * 64)), y1 = min(h - 1, Int(r.maxY / size.height * 64))
         guard x0 <= x1, y0 <= y1 else { return (RGB(1, 1, 1), 0) }
         var tally: [UInt32: Int] = [:]
-        for y in y0...y1 { for x in x0...x1 {
-            let i = (y * w + x) * 4
-            if px[i + 3] > 127 { tally[UInt32(px[i]) << 16 | UInt32(px[i + 1]) << 8 | UInt32(px[i + 2]), default: 0] += 1 }
-        } }
+        for y in y0...y1 {
+            for x in x0...x1 {
+                let i = (y * w + x) * 4
+                if px[i + 3] > 127 { tally[UInt32(px[i]) << 16 | UInt32(px[i + 1]) << 8 | UInt32(px[i + 2]), default: 0] += 1 }
+            }
+        }
         guard let top = tally.max(by: { ($0.value, $0.key) < ($1.value, $1.key) }) else { return (RGB(1, 1, 1), 0) }
         let v = top.key
-        return (RGB(Double(v >> 16 & 255) / 255, Double(v >> 8 & 255) / 255, Double(v & 255) / 255),
-                Double(top.value) / Double((x1 - x0 + 1) * (y1 - y0 + 1)))
+        return (
+            RGB(Double(v >> 16 & 255) / 255, Double(v >> 8 & 255) / 255, Double(v & 255) / 255),
+            Double(top.value) / Double((x1 - x0 + 1) * (y1 - y0 + 1))
+        )
     }
 }

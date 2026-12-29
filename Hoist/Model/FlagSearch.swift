@@ -54,12 +54,13 @@ final class FlagSearch: Sendable {
     init(_ countries: [Country]) {
         var cut: [String: [String]] = [:]
         func words(_ phrases: [String]) -> Set<String> {
-            Set(phrases.flatMap { p in
-                if let done = cut[p] { return done }
-                let w = Self.split(p).filter { !Self.filler.contains($0) }
-                cut[p] = w
-                return w
-            })
+            Set(
+                phrases.flatMap { p in
+                    if let done = cut[p] { return done }
+                    let w = Self.split(p).filter { !Self.filler.contains($0) }
+                    cut[p] = w
+                    return w
+                })
         }
         var describing: Set<String> = [], colours: Set<String> = [], known: [String: Int] = [:]
         entries = countries.map { c in
@@ -88,7 +89,8 @@ final class FlagSearch: Sendable {
         // Nothing starts like this. Look inside names, then for the nearest spelling of a name or a thing.
         let whole = text.trimmingCharacters(in: .whitespaces)
         found.named = entries.map(\.country).filter {
-            $0.name.localizedStandardContains(whole) || $0.spokenName.localizedStandardContains(whole) || $0.capital.localizedStandardContains(whole)
+            $0.name.localizedStandardContains(whole) || $0.spokenName.localizedStandardContains(whole)
+                || $0.capital.localizedStandardContains(whole)
         }
         guard found.isEmpty else { return found }
         let near = nearNames(typed), thing = showing(text, guess: true)
@@ -114,7 +116,9 @@ final class FlagSearch: Sendable {
             if !shade.isEmpty { asks.append(shade) }
             waiting = []
         }
-        let pieces = text.split(whereSeparator: { ",;+&/".contains($0) }).map { Self.split(String($0)).filter { !Self.filler.contains($0) } }
+        let pieces = text.split(whereSeparator: { ",;+&/".contains($0) }).map {
+            Self.split(String($0)).filter { !Self.filler.contains($0) }
+        }
         for (p, piece) in pieces.enumerated() {
             for (i, w) in piece.enumerated() {
                 if Self.breaks.contains(w) { flush(); continue }
@@ -149,7 +153,9 @@ final class FlagSearch: Sendable {
             for ask in asks {
                 let met = e.items.filter { i in ask.allSatisfy { !$0.words.isDisjoint(with: i.words) } }
                 if met.contains(where: { $0.caption == nil }) { continue }
-                if met.isEmpty || (!details && ask.allSatisfy(\.describes) && ask.contains { !$0.words.isDisjoint(with: colours) }) { return nil }
+                if met.isEmpty || (!details && ask.allSatisfy(\.describes) && ask.contains { !$0.words.isDisjoint(with: colours) }) {
+                    return nil
+                }
                 for c in met.compactMap(\.caption).prefix(2) where !why.contains(c) { why.append(c) }
             }
             return Hit(country: e.country, why: why)
@@ -168,12 +174,14 @@ final class FlagSearch: Sendable {
         guard guess else { return nil }
         // The commonest of the nearest words, preferring those that begin alike.
         let near = known.compactMap { k, n in Self.slips(w, k).map { (word: k, slips: $0, alike: k.first == w.first, flags: n) } }
-        guard let best = near.min(by: { a, b in
-            if a.slips != b.slips { return a.slips < b.slips }
-            if a.alike != b.alike { return a.alike }
-            if a.flags != b.flags { return a.flags > b.flags }
-            return a.word < b.word
-        }) else { return nil }
+        guard
+            let best = near.min(by: { a, b in
+                if a.slips != b.slips { return a.slips < b.slips }
+                if a.alike != b.alike { return a.alike }
+                if a.flags != b.flags { return a.flags > b.flags }
+                return a.word < b.word
+            })
+        else { return nil }
         return (term([best.word], as: best.word), best.slips)
     }
 
@@ -197,7 +205,8 @@ final class FlagSearch: Sendable {
 
     /// Lower case, no accents, singular. "Six-pointed" stays one word, so that its six is not a count.
     static func split(_ text: String, plain: Bool = false) -> [String] {
-        let low = text.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en")).lowercased()
+        let low = text.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en"))
+            .lowercased()
             .replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "'s\\b", with: "", options: .regularExpression)
         if plain { return low.split { !$0.isLetter && !$0.isNumber }.map(String.init) }
         return low.replacingOccurrences(of: "[- ]point(ed|s)?\\b", with: "pointed", options: .regularExpression)

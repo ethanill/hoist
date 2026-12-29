@@ -122,12 +122,14 @@ function look(w, guess) {
   }
   if (!guess) return null;
   // The commonest of the nearest words, preferring those that begin alike.
+  const nearer = (a, b) => a.slips !== b.slips ? a.slips < b.slips : a.alike !== b.alike ? a.alike
+    : a.flags !== b.flags ? a.flags > b.flags : a.word < b.word;
   let best = null;
   for (const [word, flags] of known) {
     const n = slipsBetween(w, word);
     if (n === null) continue;
     const c = { word, slips: n, alike: word[0] === w[0], flags };
-    if (!best || c.slips - best.slips < 0 || (c.slips === best.slips && (c.alike !== best.alike ? c.alike : c.flags !== best.flags ? c.flags > best.flags : c.word < best.word))) best = c;
+    if (!best || nearer(c, best)) best = c;
   }
   return best && { term: term([best.word], best.word), slips: best.slips };
 }

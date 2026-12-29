@@ -133,7 +133,8 @@ struct SidewaysDrag: UIViewRepresentable {
                 if link.timestamp - since > 0.3 {
                     let inset = column.adjustedContentInset
                     let last = max(-inset.top, column.contentSize.height + inset.bottom - column.bounds.height)
-                    column.contentOffset.y = min(max(column.contentOffset.y + way * 420 * (link.targetTimestamp - link.timestamp), -inset.top), last)
+                    column.contentOffset.y = min(
+                        max(column.contentOffset.y + way * 420 * (link.targetTimestamp - link.timestamp), -inset.top), last)
                     parent.handle(.move(at))
                 }
                 return

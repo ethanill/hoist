@@ -1,6 +1,13 @@
 import SwiftUI
 import UIKit
 
+extension UIImage {
+    /// A picture from FlagData. Nothing at all if it is not there, which the tests look out for.
+    static func bundled(_ path: String, _ type: String = "webp") -> UIImage {
+        Atlas.url(path, type).flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage()
+    }
+}
+
 /// Small pre-rendered flag for lists, grids and games.
 struct FlagThumb: View {
     let code: String
@@ -9,7 +16,7 @@ struct FlagThumb: View {
 
     static func image(_ code: String) -> UIImage {
         if let hit = cache.object(forKey: code as NSString) { return hit }
-        let img = Atlas.url("thumbs/\(code)", "png").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage()
+        let img = UIImage.bundled("thumbs/\(code)", "png")
         cache.setObject(img, forKey: code as NSString)
         return img
     }

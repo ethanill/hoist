@@ -34,22 +34,13 @@ private final class Fitted {
 /// Flags down one side, every name on the other. Match them against the clock.
 struct FlaggleGame: View {
     let difficulty: Difficulty
-    /// Set when this is one round of The Gauntlet.
-    let relay: Relay?
     /// Leaves the game for the Flags tab.
     let browse: () -> Void
 
     @Environment(Progress.self) private var progress
     @Environment(\.dismiss) private var dismiss
     @State private var round: FlaggleRound
-    /// When the clock was at nothing.
-    @State private var start: Date
-    /// There is no score for a round that too many mistakes ended.
-    @State private var result: (score: Score?, best: Bool)?
-    @State private var opens = false
-    /// Stamps that this round earned.
-    @State private var stamps: [String] = []
-    @State private var passport = false
+    @State private var play: Play
     @State private var carry = Carry()
     @State private var places = Places()
     @State private var fitted = Fitted()
@@ -62,34 +53,26 @@ struct FlaggleGame: View {
     @State private var shaking: String?
     @State private var note = ""
 
-    /// The flag being read about after the round. Going back from it returns to the results as they were left.
-    @State private var reading: [FlagStep] = []
-
     @ScaledMetric(relativeTo: .title2) private var tall: CGFloat = 50
     /// No taller than the largest text the game uses.
     private var headerHeight: CGFloat { min(tall, 60) }
 
+    /// `relay` is for a round of The Gauntlet.
     init(difficulty: Difficulty, relay: Relay? = nil, browse: @escaping () -> Void) {
         self.difficulty = difficulty
-        self.relay = relay
         self.browse = browse
         _round = State(initialValue: FlaggleRound(difficulty, from: Atlas.shared.countries, limit: relay?.left))
-        _start = State(initialValue: Relay.start(relay))
+        _play = State(initialValue: Play(relay))
     }
 
     var body: some View {
         Group {
-            if let result {
-                NavigationStack(path: $reading) {
-                    RoundResult(round: round, score: result.score, isBest: result.best, stamps: stamps, opens: opens, words: .init(done: "matched", said: "You said", fastest: "Your fastest \(difficulty.name.lowercased()) round yet."),
-                                passport: { passport = true }, open: { c in Passage.turn(.pageOwn) { reading.append(.flag(c)) } }, browse: browse, again: restart) { dismiss() }
-                        // Set here and not inside, or the sizes the page works out for itself would not keep to it.
-                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                        .paperPage()
-                        .withoutBar()
-                        .navigationDestination(for: FlagStep.self) { FlagStepPage(step: $0, path: $reading) }
-                        .fullScreenCover(isPresented: $passport) { NavigationStack { PassportView(onTop: true) { passport = false } } }
-                }
+            if let ending = play.ending {
+                RoundResult(
+                    round: round, ending: ending,
+                    words: .init(done: "matched", said: "You said", fastest: "Your fastest \(difficulty.name.lowercased()) round yet."),
+                    browse: browse, again: restart
+                ) { dismiss() }
             } else {
                 game.dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
@@ -133,18 +116,28 @@ struct FlaggleGame: View {
                         .animation(shaking == code ? .linear(duration: 0.06).repeatCount(5, autoreverses: true) : .default, value: shaking)
                         .contentShape(.rect)
                         .onTapGesture { tap(p) }
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("game")) } action: { places.frames[p] = $0 }
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .named("game"))
+                        } action: {
+                            places.frames[p] = $0
+                        }
                         .transition(.opacity)
                 }
             }
             .padding(.leading, 16)
             .padding(.trailing, 8)
             .padding(.vertical, 12)
-            .onGeometryChange(for: Bool.self) { $0.frame(in: .named("game")).maxY > bottom + 20 } action: { more = $0 }
+            .onGeometryChange(for: Bool.self) {
+                $0.frame(in: .named("game")).maxY > bottom + 20
+            } action: {
+                more = $0
+            }
         }
         .scrollIndicators(.hidden)
         .frame(width: width)
-        .overlay(alignment: .bottom) { MoreBelow(start: start, bar: bar).opacity(more ? 1 : 0).animation(.easeOut(duration: 0.25), value: more) }
+        .overlay(alignment: .bottom) {
+            MoreBelow(start: play.since, bar: bar).opacity(more ? 1 : 0).animation(.easeOut(duration: 0.25), value: more)
+        }
     }
 
     /// Every name at once. One that has been matched leaves its place empty, so that no other moves under a finger.
@@ -158,7 +151,11 @@ struct FlaggleGame: View {
                     .opacity(done ? 0 : carry.piece == p ? 0.3 : 1)
                     .onTapGesture { tap(p) }
                     .allowsHitTesting(!done)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("game")) } action: { places.frames[p] = $0 }
+                    .onGeometryChange(for: CGRect.self) {
+                        $0.frame(in: .named("game"))
+                    } action: {
+                        places.frames[p] = $0
+                    }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Atlas.shared[code].spokenName)
                     .accessibilityHint(held?.isFlag == true ? "Gives this name to the selected flag" : "Select, then choose a flag")
@@ -167,17 +164,16 @@ struct FlaggleGame: View {
                     .offset(x: box.minX, y: box.minY)
             }
         }
-        .padding(EdgeInsets(top: NameBoxes.edge.top, leading: NameBoxes.edge.left, bottom: NameBoxes.edge.bottom, trailing: NameBoxes.edge.right))
+        .padding(
+            EdgeInsets(top: NameBoxes.edge.top, leading: NameBoxes.edge.left, bottom: NameBoxes.edge.bottom, trailing: NameBoxes.edge.right)
+        )
     }
 
     private var header: some View {
         HStack(spacing: 14) {
-            Button { if let relay { relay.leave() } else { dismiss() } } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44) }
-                .accessibilityLabel("Leave the game")
+            LeaveButton { if let relay = play.relay { relay.leave() } else { dismiss() } }
             VStack(alignment: .leading, spacing: -1) {
-                TimelineView(.periodic(from: start, by: 1)) { t in
-                    Text(max(relay?.seconds ?? 0, t.date.timeIntervalSince(start)).clock).font(.title2.weight(.medium))
-                }
+                GameClock(before: play.before, since: play.since)
                 Text("\(round.matched.count) of \(round.flags.count)").font(.caption).foregroundStyle(Theme.haze)
                     .accessibilityLabel("\(round.matched.count) of \(round.flags.count) matched")
             }
@@ -190,7 +186,7 @@ struct FlaggleGame: View {
                 .lineLimit(3)
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .center)
-            Chances(left: round.limit - round.mistakes, of: relay?.of ?? round.limit)
+            Chances(left: round.limit - round.mistakes, of: play.relay?.of ?? round.limit)
         }
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, 16)
@@ -200,7 +196,9 @@ struct FlaggleGame: View {
     /// The piece at a point, if it is still to be matched. Pieces scrolled away under the header do not count.
     private func piece(at p: CGPoint) -> Piece? {
         guard p.y >= headerHeight else { return nil }
-        let live = round.flags.filter { !round.matched.contains($0) }.map { Piece(isFlag: true, code: $0) } + round.names.map { Piece(isFlag: false, code: $0) }
+        let live =
+            round.flags.filter { !round.matched.contains($0) }.map { Piece(isFlag: true, code: $0) }
+            + round.names.map { Piece(isFlag: false, code: $0) }
         let names = fitted.last?.reach ?? 2.5
         return live.first {
             places.frames[$0]?.insetBy(dx: -2.5, dy: $0.isFlag ? -2.5 : -names).contains(p) == true
@@ -258,50 +256,27 @@ struct FlaggleGame: View {
             }
         } else {
             let left = round.limit - round.mistakes
-            note = left == 1 ? "Last chance, the next mistake ends the round." : "Not \(Atlas.shared[name].spokenName)." + (left > 0 ? " +10 seconds" : "")
+            note =
+                left == 1
+                ? "Last chance, the next mistake ends the round."
+                : "Not \(Atlas.shared[name].spokenName)." + (left > 0 ? " +10 seconds" : "")
             shaking = flag
-            Task { try? await Task.sleep(for: .milliseconds(350)); shaking = nil }
-            if round.isLost { lose() }
-        }
-    }
-
-    /// No score, and no painting either: that is for a round that was won.
-    private func lose() {
-        let seconds = Date.now.timeIntervalSince(start)
-        Task {
-            try? await Task.sleep(for: .milliseconds(900))
-            if let relay { return relay.end(round, seconds) }
-            withAnimation { result = (nil, false) }
+            Task {
+                try? await Task.sleep(for: .milliseconds(350)); shaking = nil
+            }
+            if round.isLost { play.lose(round) }
         }
     }
 
     private func finish(_ last: String) {
-        let s = Score(seconds: Date.now.timeIntervalSince(start), mistakes: round.mistakes)
-        if let relay {
-            Task {
-                try? await Task.sleep(for: .milliseconds(600))
-                Passage.turn(.only(.country(last))) { relay.end(round, s.seconds) }
-            }
-            return
-        }
-        let shut = progress.gauntletLocked != nil, best = progress.record(s, difficulty)
-        opens = shut && progress.gauntletLocked == nil
-        stamps = progress.news
-        progress.sawNews()
-        Task {
-            try? await Task.sleep(for: .milliseconds(600))
-            Passage.turn(.only(.country(last))) { withAnimation { result = (s, best) } }
-        }
+        play.win(round, last: last, pause: .milliseconds(600), progress) { progress.record($0, difficulty) }
     }
 
     private func restart() {
-        Passage.turn {
+        play.again {
             round = FlaggleRound(difficulty, from: Atlas.shared.countries)
             gone = []
-            stamps = []
             note = ""
-            start = Relay.start(nil)
-            result = nil
         }
     }
 }
@@ -339,53 +314,6 @@ private struct FlagPiece: View {
     }
 }
 
-/// A dot for each mistake that a round will stand. Those that are gone turn into crosses.
-struct Pips: View {
-    let left: Int
-    let of: Int
-    /// How much larger than in a game.
-    var scale: CGFloat = 1
-
-    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 8
-
-    var body: some View {
-        let dot = size * scale
-        HStack(spacing: dot / 2) {
-            ForEach(0..<of, id: \.self) { i in
-                ZStack {
-                    if i < left {
-                        Circle().fill(Theme.ink).transition(.opacity)
-                    } else {
-                        Image(systemName: "xmark").font(.system(size: dot * 1.1, weight: .black)).foregroundStyle(Theme.wrong)
-                            .transition(.scale(scale: 2.2).combined(with: .opacity))
-                    }
-                }
-                .frame(width: dot, height: dot)
-            }
-        }
-        .animation(.easeOut(duration: 0.35), value: left)
-        .accessibilityHidden(true)
-    }
-}
-
-/// How many more mistakes the round will stand.
-struct Chances: View {
-    let left: Int
-    let of: Int
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 5) {
-            Text(left == 0 ? "No chances left" : left == 1 ? "1 chance left" : "\(left) chances left")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(left <= 2 ? Theme.wrong : Theme.ink)
-                .monospacedDigit()
-            Pips(left: left, of: of)
-        }
-        .fixedSize()
-        .animation(.easeOut(duration: 0.35), value: left)
-    }
-}
-
 /// A fade and an arrow over the foot of the flags, to show that they go on.
 private struct MoreBelow: View {
     let start: Date
@@ -396,24 +324,33 @@ private struct MoreBelow: View {
     @State private var nudge = 0
 
     var body: some View {
-        LinearGradient(stops: [.init(color: Theme.paper.opacity(0), location: 0), .init(color: Theme.paper.opacity(0.78), location: 0.55), .init(color: Theme.paper, location: 0.88)], startPoint: .top, endPoint: .bottom)
-            .frame(height: 104 + bar)
-            .overlay(alignment: .bottom) {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 14, weight: .heavy))
-                    .foregroundStyle(Theme.paper)
-                    .frame(width: 30, height: 30)
-                    .background(Theme.ink, in: .circle)
-                    .phaseAnimator(Array(0..<8), trigger: nudge) { $0.offset(y: $1.isMultiple(of: 2) ? 0 : 7) } animation: { _ in .easeInOut(duration: 0.4) }
-                    .padding(.bottom, 10 + bar)
-            }
-            .padding(.bottom, -bar)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .task(id: start) {
-                try? await Task.sleep(for: .seconds(max(0, start.timeIntervalSinceNow) + 0.3))
-                if !still, !Task.isCancelled { nudge += 1 }
-            }
+        LinearGradient(
+            stops: [
+                .init(color: Theme.paper.opacity(0), location: 0), .init(color: Theme.paper.opacity(0.78), location: 0.55),
+                .init(color: Theme.paper, location: 0.88)
+            ], startPoint: .top, endPoint: .bottom
+        )
+        .frame(height: 104 + bar)
+        .overlay(alignment: .bottom) {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 14, weight: .heavy))
+                .foregroundStyle(Theme.paper)
+                .frame(width: 30, height: 30)
+                .background(Theme.ink, in: .circle)
+                .phaseAnimator(Array(0..<8), trigger: nudge) {
+                    $0.offset(y: $1.isMultiple(of: 2) ? 0 : 7)
+                } animation: { _ in
+                    .easeInOut(duration: 0.4)
+                }
+                .padding(.bottom, 10 + bar)
+        }
+        .padding(.bottom, -bar)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task(id: start) {
+            try? await Task.sleep(for: .seconds(max(0, start.timeIntervalSinceNow) + 0.3))
+            if !still, !Task.isCancelled { nudge += 1 }
+        }
     }
 }
 

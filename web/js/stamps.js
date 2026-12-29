@@ -1,9 +1,8 @@
 // What earns a stamp in the passport. The stamps themselves come from the iPhone app (Hoist/Model/Stamps.swift), and so do
 // these rules, which the tests compare with the app's.
 import { atlas } from './atlas.js';
-import { levels } from './round.js';
+import { levels, total } from './round.js';
 
-const total = s => s.seconds + s.mistakes * 10;
 const continents = d => new Set(d.painted.map(c => atlas.byCode.get(c)?.continent).filter(Boolean)).size;
 
 const rules = {
@@ -39,6 +38,8 @@ export function due(d) {
 /** How far along the reader is with a stamp that takes a while. */
 export function soFar(id, d) {
   if (id === 'prize' || [...levels, ...atlas.regions].some(l => l.id === id)) return 'Your best time gets stamped here.';
-  const n = { continents: [continents(d), 6], fifty: [d.painted.length, 50], cards: [d.known, 25], world: [d.routes.length, atlas.regions.length] }[id];
+  const n = {
+    continents: [continents(d), 6], fifty: [d.painted.length, 50], cards: [d.known, 25], world: [d.routes.length, atlas.regions.length],
+  }[id];
   return n ? `${Math.min(...n)} of ${n[1]} so far.` : null;
 }

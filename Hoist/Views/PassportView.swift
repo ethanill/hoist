@@ -41,10 +41,14 @@ struct PassportView: View {
         init(_ room: CGSize) {
             self.room = room
             one = room.width < 640 && room.height > room.width
-            func size(_ high: Double) -> CGFloat { min((room.width - 48) / (2 * Stamp.pageWidth + 2 * Self.rim), (room.height - 20) / (high + 2 * Self.rim), 1.9) }
+            func size(_ high: Double) -> CGFloat {
+                min((room.width - 48) / (2 * Stamp.pageWidth + 2 * Self.rim), (room.height - 20) / (high + 2 * Self.rim), 1.9)
+            }
             low = !one && size(Stamp.lowHeight) > size(Stamp.tallHeight) * Stamp.tallScale * 1.25
             let across = min(room.width - Self.edge - Self.peek, 460) / (Stamp.pageWidth + Self.rim)
-            u = max(0.1, one ? min(across, (room.height - 20) / (Stamp.tallHeight + 2 * Self.rim)) : size(low ? Stamp.lowHeight : Stamp.tallHeight))
+            u = max(
+                0.1,
+                one ? min(across, (room.height - 20) / (Stamp.tallHeight + 2 * Self.rim)) : size(low ? Stamp.lowHeight : Stamp.tallHeight))
         }
 
         var high: Double { low ? Stamp.lowHeight : Stamp.tallHeight }
@@ -62,9 +66,11 @@ struct PassportView: View {
         /// How far to move the passport for it to lie in the middle when shut. Its cover is on the page to the right of the fold.
         func shut(at page: Int) -> CGFloat { (room.width - leaf.width) / 2 - left(at: Double(page)) - leaf.width }
 
-        /// The arrows are beside the pages, or on their edges where there is no room for that. On a phone they are at the fold and at the edge of the screen.
+        /// The arrows are beside the pages, or on their edges where there is no room for that. On a phone they are at the fold and at the
+        /// edge of the screen.
         func arrow(_ way: Int, at page: Int) -> CGPoint {
-            let folded = one && (page % 2 == 0) == (way > 0), half = folded ? min(room.width / 2 - 22, Self.edge + leaf.width - room.width / 2) : one ? room.width / 2 - 22 : leaf.width
+            let folded = one && (page % 2 == 0) == (way > 0),
+                half = folded ? min(room.width / 2 - 22, Self.edge + leaf.width - room.width / 2) : one ? room.width / 2 - 22 : leaf.width
             let out = one ? 0 : min(Self.out, room.width / 2 - leaf.width - 22)
             let down: CGFloat = low ? leaf.height / 2 : CGFloat(256 + Self.rim) * u, top = (room.height - leaf.height) / 2
             return CGPoint(x: room.width / 2 + CGFloat(way) * (half + out), y: top + down)
@@ -123,7 +129,8 @@ struct PassportView: View {
                     if shut {
                         PassportCover(unit: plan.u, type: plan.low ? plan.u * 0.66 : nil)
                             .clipShape(outline(1, plan, radius: 12))
-                            .rotation3DEffect(.degrees(-89.9 * (1 - cover)), axis: (0, 1, 0), anchor: .leading, perspective: plan.one ? 0.2 : 0.35)
+                            .rotation3DEffect(
+                                .degrees(-89.9 * (1 - cover)), axis: (0, 1, 0), anchor: .leading, perspective: plan.one ? 0.2 : 0.35)
                     }
                 }
         }
@@ -135,7 +142,9 @@ struct PassportView: View {
     @ViewBuilder private func arrow(_ way: Int, _ plan: Plan) -> some View {
         let to = at + way * plan.step
         if Stamp.pages.indices.contains(to) {
-            Button { turn(to: to, plan) } label: {
+            Button {
+                turn(to: to, plan)
+            } label: {
                 Image(systemName: way < 0 ? "chevron.left" : "chevron.right")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(Theme.paper)
@@ -163,7 +172,9 @@ struct PassportView: View {
                 place = min(last, max(0, Double(at) + by))
             }
             .onEnded { d in
-                guard opened, abs(d.predictedEndTranslation.width) > abs(d.predictedEndTranslation.height) || place != Double(at) else { return }
+                guard opened, abs(d.predictedEndTranslation.width) > abs(d.predictedEndTranslation.height) || place != Double(at) else {
+                    return
+                }
                 let by = d.predictedEndTranslation.width
                 turn(to: at + (abs(by) > far * 0.45 ? (by < 0 ? plan.step : -plan.step) : 0), plan)
             }
@@ -176,7 +187,9 @@ struct PassportView: View {
         withAnimation(still ? nil : .easeOut(duration: 0.2)) { at = to }
         guard left != 0 else { return }
         // The rest of a turn that a finger began takes less time than a whole one.
-        withAnimation(still ? nil : .timingCurve(0.35, 0, 0.25, 1, duration: 0.3 + 0.36 * min(1, abs(left) / Double(plan.step)))) { place = Double(to) }
+        withAnimation(still ? nil : .timingCurve(0.35, 0, 0.25, 1, duration: 0.3 + 0.36 * min(1, abs(left) / Double(plan.step)))) {
+            place = Double(to)
+        }
     }
 
     /// Puts it at a page without turning.
@@ -188,7 +201,9 @@ struct PassportView: View {
     /// The corners are round on the outside only.
     private func outline(_ p: Int, _ plan: Plan, radius: CGFloat) -> UnevenRoundedRectangle {
         let r = radius * plan.u
-        return .init(topLeadingRadius: p == 0 ? r : 0, bottomLeadingRadius: p == 0 ? r : 0, bottomTrailingRadius: p == 0 ? 0 : r, topTrailingRadius: p == 0 ? 0 : r)
+        return .init(
+            topLeadingRadius: p == 0 ? r : 0, bottomLeadingRadius: p == 0 ? r : 0, bottomTrailingRadius: p == 0 ? 0 : r,
+            topTrailingRadius: p == 0 ? 0 : r)
     }
 
     /// All the pages on one side of the fold, on top of each other, and the edge of the cover round them.
@@ -213,7 +228,7 @@ struct PassportView: View {
             Theme.leaf
             PagePrint()
             Text(Stamp.pages[p])
-                .font(.custom("BodoniSvtyTwoITCTT-Book", fixedSize: 17 * u))
+                .font(.bodoni(fixed: 17 * u))
                 .foregroundStyle(Theme.haze)
                 .accessibilityAddTraits(.isHeader)
                 .position(x: Stamp.pageWidth / 2 * u, y: 20 * u)
@@ -228,8 +243,13 @@ struct PassportView: View {
         .frame(width: Stamp.pageWidth * u, height: plan.high * u)
         .overlay {
             // The pages dip towards the fold.
-            LinearGradient(stops: [.init(color: .black.opacity(0.16), location: 0), .init(color: .black.opacity(0.04), location: 0.05), .init(color: .clear, location: 0.12)], startPoint: fold.0, endPoint: fold.1)
-                .allowsHitTesting(false)
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.16), location: 0), .init(color: .black.opacity(0.04), location: 0.05),
+                    .init(color: .clear, location: 0.12)
+                ], startPoint: fold.0, endPoint: fold.1
+            )
+            .allowsHitTesting(false)
         }
         .clipShape(outline(p % 2, plan, radius: 8))
         .accessibilityElement(children: .contain)
@@ -256,13 +276,20 @@ struct PassportView: View {
     private func story(_ s: Stamp) -> String {
         let date = progress.stamps[s.id], best = date == nil ? nil : progress.best(s)
         let state = date.map { d in Stamp.day(d).map { "Stamped on \($0)." } ?? "You earned this before the stamp existed." }
-        return [s.task, best.map { "Your best time is \($0.total.clock)." }, state ?? Stamp.soFar(s.id, progress.done)].compactMap { $0 }.joined(separator: " ")
+        return [s.task, best.map { "Your best time is \($0.total.clock)." }, state ?? Stamp.soFar(s.id, progress.done)].compactMap { $0 }
+            .joined(separator: " ")
     }
 
     private var slip: some View {
-        let s = chosen.flatMap(Stamp.find), got = progress.stamps.count, wide = width == .regular, fresh = begun ? fresh : progress.freshStamps
+        let s = chosen.flatMap(Stamp.find), got = progress.stamps.count, wide = width == .regular,
+            fresh = begun ? fresh : progress.freshStamps
         let title = s?.title ?? (!fresh.isEmpty ? Stamp.heading(fresh) : "\(got) of \(Stamp.all.count) stamps")
-        let text = s.map(story) ?? (!fresh.isEmpty ? fresh.compactMap { Stamp.find($0)?.title }.joined(separator: ", ") + "." : got == Stamp.all.count ? "Passport full. You've earned every stamp." : "Every outline is a stamp waiting to be earned. Tap one to see how.")
+        let text =
+            s.map(story)
+            ?? (!fresh.isEmpty
+                ? fresh.compactMap { Stamp.find($0)?.title }.joined(separator: ", ") + "."
+                : got == Stamp.all.count
+                    ? "Passport full. You've earned every stamp." : "Every outline is a stamp waiting to be earned. Tap one to see how.")
         return VStack(alignment: wide ? .center : .leading, spacing: 3) {
             Text(title).font(.bodoni(25, relativeTo: .title2)).foregroundStyle(Theme.ink)
             Text(text).font(.subheadline).foregroundStyle(Theme.haze).fixedSize(horizontal: false, vertical: true)
@@ -328,7 +355,8 @@ private struct BackButton: UIViewControllerRepresentable {
 /// How the pages lie when the book is open at a place, which is counted in pages. A page turns about the fold: first its front
 /// lifts, and then its back comes down on the other side.
 enum Fold {
-    /// On a phone, the first half of the way from one pair of pages to the next goes across to the other page, and only the second half turns it.
+    /// On a phone, the first half of the way from one pair of pages to the next goes across to the other page, and only the second half
+    /// turns it.
     static func across(_ place: Double) -> Double {
         let r = place - 2 * (place / 2).rounded(.down)
         return r > 1 ? 2 - r : r
@@ -347,14 +375,19 @@ private struct Turning: ViewModifier, Animatable {
     var place: Double
     let page: Int, one: Bool
 
-    var animatableData: Double { get { place } set { place = newValue } }
+    var animatableData: Double {
+        get { place }
+        set { place = newValue }
+    }
 
     func body(content: Content) -> some View {
         let angle = Fold.angle(of: page, at: place, one: one)
         content
             // The loose edge of a page stands out from the one behind it.
             .background { Theme.leaf.shadow(color: .black.opacity((angle ?? 0) == 0 ? 0 : 0.26), radius: 7) }
-            .rotation3DEffect(.degrees(angle ?? 0), axis: (0, 1, 0), anchor: page % 2 == 0 ? .trailing : .leading, perspective: one ? 0.2 : 0.35)
+            .rotation3DEffect(
+                .degrees(angle ?? 0), axis: (0, 1, 0), anchor: page % 2 == 0 ? .trailing : .leading, perspective: one ? 0.2 : 0.35
+            )
             .opacity(angle == nil ? 0 : 1)
             .allowsHitTesting(angle == 0)
             .accessibilityHidden(angle == nil)
@@ -366,7 +399,10 @@ private struct Across: ViewModifier, Animatable {
     var place: Double
     let plan: PassportView.Plan
 
-    var animatableData: Double { get { place } set { place = newValue } }
+    var animatableData: Double {
+        get { place }
+        set { place = newValue }
+    }
 
     func body(content: Content) -> some View { content.offset(x: plan.left(at: place)) }
 }
@@ -374,7 +410,8 @@ private struct Across: ViewModifier, Animatable {
 /// Tells the reader about new stamps.
 struct StampNotice: View {
     let ids: [String]
-    /// The name of a map that was finished without a mistake. Its ribbon goes across the foot of the stamps, or is there by itself when there are none.
+    /// The name of a map that was finished without a mistake. Its ribbon goes across the foot of the stamps, or is there by itself when
+    /// there are none.
     var flawless: String?
 
     var body: some View {
@@ -386,11 +423,14 @@ struct StampNotice: View {
             .frame(minWidth: flawless == nil ? nil : 92, minHeight: flawless == nil ? nil : 27)
             .overlay(alignment: .bottom) {
                 // It has the room of a whole patch round it.
-                if flawless != nil { Image(uiImage: Self.ribbon).resizable().frame(width: 96, height: 96).offset(y: 9).allowsHitTesting(false) }
+                if flawless != nil {
+                    Image(uiImage: Patch.ribbon).resizable().frame(width: 96, height: 96).offset(y: 9).allowsHitTesting(false)
+                }
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.headline)
-                Text(ids.isEmpty ? flawless ?? "" : ids.compactMap { Stamp.find($0)?.title }.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.haze)
+                Text(ids.isEmpty ? flawless ?? "" : ids.compactMap { Stamp.find($0)?.title }.joined(separator: ", ")).font(.subheadline)
+                    .foregroundStyle(Theme.haze)
             }
             .multilineTextAlignment(.leading)
         }
@@ -405,7 +445,6 @@ struct StampNotice: View {
     }
 
     private var title: String { ids.isEmpty ? "Flawless run" : Stamp.heading(ids) + (flawless == nil ? "" : ", flawless run") }
-    private static let ribbon = Atlas.url("levels/flawless", "png").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage()
 }
 
 /// Shows new stamps at the top of a page for a moment, as they are earned. Touching them opens the passport over the page.
@@ -418,19 +457,24 @@ private struct StampNews: ViewModifier {
         content
             .overlay(alignment: .top) {
                 if !showing.isEmpty {
-                    Button { showing = []; passport = true } label: { StampNotice(ids: showing) }
-                        .buttonStyle(.plain)
-                        .shadow(color: .black.opacity(0.28), radius: 10, y: 5)
-                        .padding(.horizontal, 12)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                    Button {
+                        showing = []; passport = true
+                    } label: {
+                        StampNotice(ids: showing)
+                    }
+                    .buttonStyle(.plain)
+                    .shadow(color: .black.opacity(0.28), radius: 10, y: 5)
+                    .padding(.horizontal, 12)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
             .onChange(of: progress.news) { _, new in
                 guard !new.isEmpty else { return }
                 withAnimation(.easeOut(duration: 0.26)) { showing = new }
                 progress.sawNews()
-                AccessibilityNotification.Announcement("New stamp: \(new.compactMap { Stamp.find($0)?.title }.joined(separator: ", "))").post()
+                AccessibilityNotification.Announcement("New stamp: \(new.compactMap { Stamp.find($0)?.title }.joined(separator: ", "))")
+                    .post()
             }
             .task(id: showing) {
                 guard !showing.isEmpty else { return }

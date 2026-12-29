@@ -1,6 +1,6 @@
 // Checks that the web version gives the same answers as the iPhone app. Run Tools/build_web.sh first, then: node --test web/test
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { atlas, load, today, tell } from '../js/atlas.js';
 import { name } from '../js/color.js';
@@ -195,8 +195,7 @@ test('the games are called the same on the Games page, on their own pages and on
     assert.ok(code(page).includes(`title: '${name}'`), name);
     const id = hash.split('/').pop();
     assert.ok(games.includes(`, '${id}')`) || games.includes(`, '${id}', `), `${name} does not ask for its patch`);
-    assert.ok(readFileSync(new URL(`../../FlagData/games/${id}.png`, import.meta.url)).length > 1e4, `no patch for ${name}`);
-    assert.ok(readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes(`'${id}'`), `the patch for ${name} is not kept for use without a connection`);
+    assert.ok(readFileSync(new URL(`../../FlagData/games/${id}.webp`, import.meta.url)).length > 1e4, `no patch for ${name}`);
   }
   const tasks = JSON.stringify(atlas.stamps ?? atlas.passport.stamps ?? said);
   for (const name of ['Name That Flag', 'False Flag', 'New Nation', 'The Gauntlet']) assert.ok(tasks.includes(name), name);
@@ -283,11 +282,7 @@ test('the patch of The Gauntlet has a padlock until it is open, and a ribbon onc
   open.recordGauntlet({ seconds: 900, mistakes: 3 });
   assert.equal(open.badge, 'cleared');
   delete globalThis.localStorage;
-  const kept = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  for (const id of ['padlock', 'cleared']) {
-    assert.ok(readFileSync(new URL(`../../FlagData/games/${id}.png`, import.meta.url)).length > 1e4, `no picture of ${id}`);
-    assert.ok(kept.includes(`'${id}'`), `${id} is not kept for use without a connection`);
-  }
+  for (const id of ['padlock', 'cleared']) assert.ok(readFileSync(new URL(`../../FlagData/games/${id}.webp`, import.meta.url)).length > 1e3, id);
 });
 
 test('the top prize is for The Gauntlet, and is taken back from those who won it on Hard', async () => {
@@ -475,6 +470,43 @@ test('the way in to any country runs into the globe without a jump, and ends at 
     assert.ok(apart(last.eye, w.seen.eye) < 1e-6 && last.star === m.i && last.focus === 1, `${m.code}: it ends where a touch would have gone`);
     assert.ok(Math.abs(longitude(last.eye.map(v => v / long(last.eye))) - longitude(m.home)) < 1e-6, `${m.code}: it faces you`);
   }
+});
+
+test('every script is asked for at once, and all that the games need is kept for use without a connection', () => {
+  const site = f => new URL(`../../build/web/${f}`, import.meta.url), all = (dir, end) => readdirSync(site(dir)).filter(f => f.endsWith(end)).map(f => `${dir}/${f}`);
+  const scripts = all('js', '.js'), page = readFileSync(site('index.html'), 'utf8');
+  assert.deepEqual([...page.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]).sort(), scripts.sort());
+  // Its list, worked out as the browser does.
+  const kept = new Function('self', `${readFileSync(site('sw.js'), 'utf8')}\nreturn SHELL;`)({ addEventListener() {} });
+  for (const f of [...scripts, ...['games', 'levels', 'gauntlet'].flatMap(d => all(`data/${d}`, '.webp'))]) assert.ok(kept.includes(f), `${f} is not kept`);
+  assert.deepEqual(kept.filter((f, i) => !existsSync(site(f)) || kept.indexOf(f) !== i), [], 'each is there, once');
+});
+
+test('every name that a script asks another for is there, and is used', () => {
+  const code = Object.fromEntries(readdirSync(new URL('../js/', import.meta.url)).map(f => [f, readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8')]));
+  for (const [f, text] of Object.entries(code)) for (const [line, names, from] of text.matchAll(/^import \{ (.+) \} from '\.\/(.+)';.*$/gm)) {
+    for (const [name, own = name] of names.split(', ').map(n => n.split(' as '))) {
+      assert.match(code[from], new RegExp(`^export (async )?(const|let|function|class) (.*[ ,])?${name}\\b|^export const .*, ${name} = `, 'm'), `${f} asks ${from} for ${name}`);
+      assert.ok(new RegExp(`\\b${own}\\b`).test(text.replaceAll(line, '')), `${f} never uses ${own}`);
+    }
+  }
+});
+
+test('the page may only load what is on the site itself', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), rules = page.match(/Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.match(rules, /default-src 'self'/);
+  assert.doesNotMatch(rules, /unsafe|https?:|\*/);
+  assert.doesNotMatch(page, /<script(?![^>]* src=)|<style|\sstyle=|\son\w+=/, 'nothing that the policy would block');
+});
+
+test('damaged progress costs only what was damaged', async () => {
+  const { mend } = await import('../js/progress.js?damaged');
+  const empty = mend(null), best = { easy: { seconds: 41.5, mistakes: 1 } };
+  for (const bad of ['', 5, [], 'text', undefined, true]) assert.deepEqual(mend(bad), empty);
+  const good = { ...empty, painted: ['fr'], boxes: { jp: 2 }, best, stamps: { easy: '2026-12-28', first: '' }, routes: { baltic: { seconds: 34, mistakes: 0 } }, came: 7 };
+  assert.deepEqual(mend(good), good, 'nothing is lost from what is as it should be');
+  assert.deepEqual(mend({ ...good, painted: null, designs: [null, 5], fresh: {}, gauntlet: 'won' }), { ...good, painted: [] });
+  assert.deepEqual(mend({ ...good, best: { ...best, hard: null, medium: { seconds: 'x' } }, boxes: { jp: 2, fr: null }, routes: 3 }), { ...good, routes: {} });
 });
 
 test('no two parts of the site style the same class by accident', () => {

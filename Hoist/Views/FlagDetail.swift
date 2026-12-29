@@ -20,18 +20,23 @@ struct FlagStepPage: View {
 
     var body: some View {
         switch step {
-        case .flag(let c): FlagDetail(country: c) { c in
-            Passage.turn(.pageOwn, keepsTabs: true) {
-                if path.isEmpty { first.wrappedValue = c }
-                path = [.place(c)]
+        case .flag(let c):
+            FlagDetail(country: c) { c in
+                Passage.turn(.pageOwn, keepsTabs: true) {
+                    if path.isEmpty { first.wrappedValue = c }
+                    path = [.place(c)]
+                }
             }
-        }
-        case .place(let c): CountryGlobe(country: c, open: { c in
-            Passage.turn(.pageOwn, keepsTabs: true) { path = c == first.wrappedValue ? [] : [.flag(c)] }
-        }) { hand in
-            if let home, hand.rise == nil { home(hand) } else { path.removeAll() }
-        }
-        case .globe: EmptyView() // the index has its own
+        case .place(let c):
+            CountryGlobe(
+                country: c,
+                open: { c in
+                    Passage.turn(.pageOwn, keepsTabs: true) { path = c == first.wrappedValue ? [] : [.flag(c)] }
+                }
+            ) { hand in
+                if let home, hand.rise == nil { home(hand) } else { path.removeAll() }
+            }
+        case .globe: EmptyView()  // the index has its own
         }
     }
 }
@@ -58,14 +63,16 @@ private struct CountryGlobe: View {
     init(country: Country, open: @escaping (Country) -> Void, leave: @escaping (GlobeHand) -> Void) {
         (self.open, self.leave) = (open, leave)
         let hand = GlobeHand()
-        if let man = GlobePlace.all.firstIndex(where: { $0.code == country.code }) { hand.raise(man, quick: UIAccessibility.isVoiceOverRunning) }
+        if let man = GlobePlace.all.firstIndex(where: { $0.code == country.code }) {
+            hand.raise(man, quick: UIAccessibility.isVoiceOverRunning)
+        }
         _hand = State(initialValue: hand)
     }
 
     var body: some View {
         GlobeView(hand: hand, open: open) { leave(hand) }
-        // Pulling down turns the world, even on a page that a pull would put away.
-        .interactiveDismissDisabled()
+            // Pulling down turns the world, even on a page that a pull would put away.
+            .interactiveDismissDisabled()
     }
 }
 
@@ -109,7 +116,9 @@ struct FlagDetail: View {
                                 .font(.body)
                                 .lineSpacing(4)
                             parts
-                            LookAlikeRow(country: country) { c in select(c); proxy.scrollTo("top", anchor: .top) }
+                            LookAlikeRow(country: country) { c in
+                                select(c); proxy.scrollTo("top", anchor: .top)
+                            }
                             Button("See it on the globe") { globe(country) }.buttonStyle(FilledButton())
                         }
                         .padding(.top, 14)
@@ -126,8 +135,16 @@ struct FlagDetail: View {
             }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { step(-1); proxy.scrollTo("top", anchor: .top) } label: { Label("Previous flag", systemImage: "chevron.up") }
-                    Button { step(1); proxy.scrollTo("top", anchor: .top) } label: { Label("Next flag", systemImage: "chevron.down") }
+                    Button {
+                        step(-1); proxy.scrollTo("top", anchor: .top)
+                    } label: {
+                        Label("Previous flag", systemImage: "chevron.up")
+                    }
+                    Button {
+                        step(1); proxy.scrollTo("top", anchor: .top)
+                    } label: {
+                        Label("Next flag", systemImage: "chevron.down")
+                    }
                 }
             }
         }
@@ -136,12 +153,13 @@ struct FlagDetail: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { withAnimation(.spring(duration: 0.8, bounce: 0.12).delay(0.45)) { arrived = true } }
         .fullScreenCover(isPresented: $zooming) { FlagZoom(country: country) }
-        // Read quietly once the page is up, so that nobody has to wait for the world.
-        .task { if (try? await Task.sleep(for: .seconds(1))) != nil { _ = await Globe.shared.ready(dark: UITraitCollection.current.userInterfaceStyle == .dark) } }
+        .task { await Globe.shared.readAhead() }
     }
 
     private var flag: some View {
-        Button { zooming = true } label: {
+        Button {
+            zooming = true
+        } label: {
             MeasuredFlag(ratio: country.ratio, aspect: country.aspect) {
                 FlagCanvas(drawing: drawing, highlight: part)
             }
@@ -279,7 +297,9 @@ private struct LookAlikeRow: View {
                     .accessibilityAddTraits(.isHeader)
                 ForEach(pairs) { pair in
                     let other = Atlas.shared[pair.a == country.code ? pair.b : pair.a]
-                    Button { open(other) } label: {
+                    Button {
+                        open(other)
+                    } label: {
                         HStack(alignment: .top, spacing: 14) {
                             FlagThumb(code: other.code).frame(width: 72)
                             VStack(alignment: .leading, spacing: 2) {
@@ -305,7 +325,9 @@ struct FlagZoom: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             ZoomScroll(drawing: Atlas.shared.drawing(country.code)).ignoresSafeArea()
-            Button { dismiss() } label: {
+            Button {
+                dismiss()
+            } label: {
                 Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44).background(.regularMaterial, in: .circle)
             }
             .foregroundStyle(Theme.ink)
@@ -377,7 +399,9 @@ private struct ZoomScroll: UIViewRepresentable {
         func scrollViewDidEndZooming(_ s: UIScrollView, with view: UIView?, atScale scale: CGFloat) { render(scale) }
 
         @objc private func toggle(_ g: UITapGestureRecognizer) {
-            if zoomScale > 1.01 { setZoomScale(1, animated: true) } else {
+            if zoomScale > 1.01 {
+                setZoomScale(1, animated: true)
+            } else {
                 let p = g.location(in: flag), s = CGSize(width: bounds.width / 4, height: bounds.height / 4)
                 zoom(to: CGRect(x: p.x - s.width / 2, y: p.y - s.height / 2, width: s.width, height: s.height), animated: true)
             }

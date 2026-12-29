@@ -32,7 +32,9 @@ struct LearnView: View {
     private var todayFlag: some View {
         let sheet = PaintSheet(Atlas.shared.drawing(today.code))
         let done = progress.painted.contains(today.code)
-        return Button { Passage.turn(.only(.blank)) { colouring = today } } label: {
+        return Button {
+            Passage.turn(.only(.blank)) { colouring = today }
+        } label: {
             VStack(alignment: .leading, spacing: 14) {
                 Text(done ? "\(today.spokenName), from memory. Nice work." : "Can you colour \(today.spokenName) from memory?")
                     .font(.bodoni(38, relativeTo: .largeTitle))
@@ -139,7 +141,9 @@ struct Flashcards: View {
     private func deal() {
         recent = (recent + [card.code]).suffix(10)
         let weights = [8, 5, 3, 1]
-        let pool = Atlas.shared.countries.filter { !recent.contains($0.code) }.flatMap { c in Array(repeating: c, count: weights[progress.box(c.code)]) }
+        let pool = Atlas.shared.countries.filter { !recent.contains($0.code) }.flatMap { c in
+            Array(repeating: c, count: weights[progress.box(c.code)])
+        }
         card = pool.randomElement()!
         turned = false
     }
@@ -164,9 +168,11 @@ struct LookAlikeQuiz: View {
         NavigationStack {
             VStack(spacing: 20) {
                 if !asked.isEmpty { Suspects(flags: order, asked: asked, picked: picked, pick: pick) } else { Spacer() }
-                Button("Next pair") { i = (i + 1) % deck.count; ask() }
-                    .buttonStyle(FilledButton())
-                    .disabled(picked == nil)
+                Button("Next pair") {
+                    i = (i + 1) % deck.count; ask()
+                }
+                .buttonStyle(FilledButton())
+                .disabled(picked == nil)
             }
             .foregroundStyle(Theme.ink)
             .padding(20)
@@ -213,7 +219,9 @@ struct Suspects: View {
                 .padding(.top, 16)
             Spacer(minLength: 0)
             ForEach(flags, id: \.self) { code in
-                Button { pick(code) } label: {
+                Button {
+                    pick(code)
+                } label: {
                     VStack(spacing: 8) {
                         FlagCanvas(drawing: Atlas.shared.drawing(code))
                             .frame(maxHeight: 170)
@@ -230,7 +238,7 @@ struct Suspects: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .allowsHitTesting(picked == nil) // .disabled would wash out the right answer
+                .allowsHitTesting(picked == nil)  // .disabled would wash out the right answer
                 .accessibilityLabel(picked == nil ? FlagWords.describe(code) : Atlas.shared[code].spokenName)
             }
             Text(picked == nil ? " " : (picked == asked ? "Yes! " : "Caught out. ") + (LookAlike.tell(flags[0], flags[1]) ?? ""))

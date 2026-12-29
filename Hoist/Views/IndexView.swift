@@ -27,14 +27,20 @@ struct IndexView: View {
     }
 
     private var orb: some View {
-        Button { Flight.out(hand) { path = [.globe] } } label: { GlobeOrb().frame(width: 44, height: 44) }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Globe of flags")
+        Button {
+            Flight.out(hand) { path = [.globe] }
+        } label: {
+            GlobeOrb().frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Globe of flags")
     }
 
     var body: some View {
         let results = results
-        let sections = Dictionary(grouping: results.named, by: \.letter).sorted { $0.key < $1.key }.map { (letter: $0.key, flags: $0.value) }
+        let sections = Dictionary(grouping: results.named, by: \.letter).sorted { $0.key < $1.key }.map {
+            (letter: $0.key, flags: $0.value)
+        }
         NavigationStack(path: $path) {
             ScrollViewReader { proxy in
                 ScrollView {
@@ -44,7 +50,8 @@ struct IndexView: View {
                                 .id(section.letter)
                         }
                         if !results.showing.isEmpty {
-                            FoundSection(hits: results.showing, sought: sought, insteadOf: results.insteadOf, painted: progress.painted, open: open)
+                            FoundSection(
+                                hits: results.showing, sought: sought, insteadOf: results.insteadOf, painted: progress.painted, open: open)
                         }
                     }
                     .id("results")
@@ -62,9 +69,11 @@ struct IndexView: View {
                 .onChange(of: sought) { proxy.scrollTo("results", anchor: .top) }
                 .overlay {
                     if results.isEmpty {
-                        ContentUnavailableView("No flag matches “\(sought)”", systemImage: "flag.slash",
-                                               description: Text(continent.map { "You are only searching \($0). Choose All continents to widen the search." }
-                                                   ?? "Try a country, a capital, or something on a flag, such as bird, green star or cross."))
+                        ContentUnavailableView(
+                            "No flag matches “\(sought)”", systemImage: "flag.slash",
+                            description: Text(
+                                continent.map { "You are only searching \($0). Choose All continents to widen the search." }
+                                    ?? "Try a country, a capital, or something on a flag, such as bird, green star or cross."))
                     }
                 }
             }
@@ -75,19 +84,26 @@ struct IndexView: View {
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Country, capital or symbol")
             .toolbar {
                 ToolbarItem(placement: .principal) { PageTitle(continent ?? "Flag Index") }
-                ToolbarItem(placement: .topBarLeading) { Menu {
-                    Picker("Continent", selection: $continent) {
-                        Text("All continents").tag(String?.none)
-                        ForEach(Self.continents, id: \.self) { Text($0).tag(Optional($0)) }
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Picker("Continent", selection: $continent) {
+                            Text("All continents").tag(String?.none)
+                            ForEach(Self.continents, id: \.self) { Text($0).tag(Optional($0)) }
+                        }
+                    } label: {
+                        Label(
+                            "Continent",
+                            systemImage: continent == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                     }
-                } label: {
-                    Label("Continent", systemImage: continent == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-                } }
+                }
                 // The globe is a picture, and needs no button drawn round it.
-                if #available(iOS 26.0, *) { ToolbarItem(placement: .topBarTrailing) { orb }.sharedBackgroundVisibility(.hidden) } else { ToolbarItem(placement: .topBarTrailing) { orb } }
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: .topBarTrailing) { orb }.sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .topBarTrailing) { orb }
+                }
             }
-            // Read quietly once the list is up, so that the globe is ready to fly when it is asked for.
-            .task { if (try? await Task.sleep(for: .seconds(1))) != nil { _ = await Globe.shared.ready(dark: UITraitCollection.current.userInterfaceStyle == .dark) } }
+            .task { await Globe.shared.readAhead() }
             .navigationDestination(for: FlagStep.self) { step in
                 switch step {
                 case .globe: GlobeView(hand: hand, open: open) { Flight.home(hand) { path.removeAll() } }
@@ -117,8 +133,12 @@ private struct LetterSection: View {
                 .accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: IndexCell.columns(textSize), alignment: .leading, spacing: 16) {
                 ForEach(flags) { c in
-                    Button { open(c) } label: { IndexCell(country: c, painted: painted.contains(c.code)) }
-                        .buttonStyle(.plain)
+                    Button {
+                        open(c)
+                    } label: {
+                        IndexCell(country: c, painted: painted.contains(c.code))
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -149,19 +169,25 @@ private struct FoundSection: View {
             }
             LazyVGrid(columns: IndexCell.columns(textSize), alignment: .leading, spacing: 18) {
                 ForEach(hits) { h in
-                    Button { open(h.country) } label: { IndexCell(country: h.country, painted: painted.contains(h.country.code), why: h.why) }
-                        .buttonStyle(.plain)
+                    Button {
+                        open(h.country)
+                    } label: {
+                        IndexCell(country: h.country, painted: painted.contains(h.country.code), why: h.why)
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
         .padding(.leading, 4)
-        .padding(.trailing, -14) // there is no A to Z strip beside a search
+        .padding(.trailing, -14)  // there is no A to Z strip beside a search
     }
 }
 
 private struct IndexCell: View {
     /// Fewer flags go across when the text is very large, so that there is room for their names.
-    static func columns(_ size: DynamicTypeSize) -> [GridItem] { [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 140 : 88, maximum: 170), spacing: 14, alignment: .top)] }
+    static func columns(_ size: DynamicTypeSize) -> [GridItem] {
+        [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 140 : 88, maximum: 170), spacing: 14, alignment: .top)]
+    }
 
     @Environment(\.dynamicTypeSize) private var textSize
     let country: Country

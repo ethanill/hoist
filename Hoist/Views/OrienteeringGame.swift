@@ -23,8 +23,6 @@ private final class Fitted {
 /// A map of neighbouring countries and ten of their flags. Drag each flag to where it belongs, against the clock.
 struct OrienteeringGame: View {
     let region: Region
-    /// Set when this is one round of The Gauntlet.
-    let relay: Relay?
     /// Leaves the game for the Flags tab.
     let browse: () -> Void
 
@@ -32,14 +30,7 @@ struct OrienteeringGame: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var width
     @State private var round: FlaggleRound
-    /// When the clock was at nothing.
-    @State private var start: Date
-    /// There is no score for a round that too many mistakes ended.
-    @State private var result: (score: Score?, best: Bool)?
-    @State private var opens = false
-    /// What the round has earned, and whether the passport is open over its results.
-    @State private var stamps: [String] = []
-    @State private var passport = false
+    @State private var play: Play
     @State private var hand = Hand()
     @State private var fitted = Fitted()
     /// Chosen with a tap, to be planted with another.
@@ -49,34 +40,28 @@ struct OrienteeringGame: View {
     /// Where the map and the flags in the tray are on the screen.
     @State private var ground = CGRect.zero
     @State private var tray: [String: CGRect] = [:]
-    /// The flag being read about after the round. Going back from it returns to the results as they were left.
-    @State private var reading: [FlagStep] = []
 
     @ScaledMetric(relativeTo: .headline) private var type: CGFloat = 15.5
 
     private let map: RegionMap
 
+    /// `relay` is for a round of The Gauntlet.
     init(region: Region, relay: Relay? = nil, browse: @escaping () -> Void) {
         self.region = region
-        self.relay = relay
         self.browse = browse
-        map = Atlas.load("maps/\(region.id)", RegionMap.self)
+        map = region.map
         _round = State(initialValue: FlaggleRound(region, limit: relay?.left))
-        _start = State(initialValue: Relay.start(relay))
+        _play = State(initialValue: Play(relay))
     }
 
     var body: some View {
         Group {
-            if let result {
-                NavigationStack(path: $reading) {
-                    RoundResult(round: round, score: result.score, isBest: result.best, stamps: stamps, flawless: result.score?.mistakes == 0 ? region.name : nil, opens: opens, words: .init(done: "planted", said: "You tried", fastest: "Your fastest on this map yet."), picture: AnyView(FinishedMap(region: region, sheet: round.sheet)),
-                                passport: { passport = true }, open: { c in Passage.turn(.pageOwn) { reading.append(.flag(c)) } }, browse: browse, again: restart) { dismiss() }
-                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                        .paperPage()
-                        .withoutBar()
-                        .navigationDestination(for: FlagStep.self) { FlagStepPage(step: $0, path: $reading) }
-                        .fullScreenCover(isPresented: $passport) { NavigationStack { PassportView(onTop: true) { passport = false } } }
-                }
+            if let ending = play.ending {
+                RoundResult(
+                    round: round, ending: ending, on: region,
+                    words: .init(done: "planted", said: "You tried", fastest: "Your fastest on this map yet."),
+                    browse: browse, again: restart
+                ) { dismiss() }
             } else {
                 game.dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
@@ -108,25 +93,24 @@ struct OrienteeringGame: View {
     private func header(low: Bool, roomy: Bool) -> some View {
         let words = low ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 14)) : AnyLayout(VStackLayout(spacing: 1))
         return HStack(spacing: 4) {
-            Button { if let relay { relay.leave() } else { dismiss() } } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44) }
-                .accessibilityLabel("Leave the game")
+            LeaveButton { if let relay = play.relay { relay.leave() } else { dismiss() } }
                 .frame(minWidth: 70, alignment: .leading)
             words {
-                Text(region.name).font(.bodoni(roomy ? 32 : 24, relativeTo: .title2)).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+                Text(region.name).font(.bodoni(roomy ? 32 : 24, relativeTo: .title2)).lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 9) {
                     // Ten chances take the room of the last word.
-                    Text("\(round.matched.count) of \(round.flags.count)" + (relay == nil || roomy ? " planted" : "")).font(roomy ? .body : .footnote).foregroundStyle(Theme.haze).monospacedDigit().lineLimit(1)
-                    Pips(left: round.limit - round.mistakes, of: relay?.of ?? round.limit)
+                    Text("\(round.matched.count) of \(round.flags.count)" + (play.relay == nil || roomy ? " planted" : ""))
+                        .font(roomy ? .body : .footnote).foregroundStyle(Theme.haze).monospacedDigit().lineLimit(1)
+                    Pips(left: round.limit - round.mistakes, of: play.relay?.of ?? round.limit)
                 }
                 .fixedSize()
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(round.matched.count) of \(round.flags.count) planted, \(round.limit - round.mistakes) chances left")
+                .accessibilityLabel(
+                    "\(round.matched.count) of \(round.flags.count) planted, \(Count.chances(round.limit - round.mistakes).lowercased())")
             }
             .frame(maxWidth: .infinity)
-            TimelineView(.periodic(from: start, by: 1)) { t in
-                Text(max(relay?.seconds ?? 0, t.date.timeIntervalSince(start)).clock).font(.title2.weight(.medium)).monospacedDigit().fixedSize()
-            }
-            .frame(minWidth: 70, alignment: .trailing)
+            GameClock(before: play.before, since: play.since).fixedSize().frame(minWidth: 70, alignment: .trailing)
         }
         .foregroundStyle(Theme.ink)
         .padding(.leading, 8)
@@ -142,7 +126,11 @@ struct OrienteeringGame: View {
             Pointed(laid: laid, done: round.matched, hand: hand)
                 .contentShape(.rect)
                 .onTapGesture { p in if let held, let code = laid.aim(at: p, done: round.matched) { plant(held, in: code) } }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("game")) } action: { ground = $0 }
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .named("game"))
+                } action: {
+                    ground = $0
+                }
                 .overlay(alignment: .top) { told }
                 // For anyone who cannot see the map: every country, by name.
                 .overlay {
@@ -190,7 +178,11 @@ struct OrienteeringGame: View {
         let cell = max(0, (width - 2 * edge - gap * CGFloat(columns - 1)) / CGFloat(columns))
         return Grid(horizontalSpacing: gap, verticalSpacing: gap) {
             ForEach(0..<10 / columns, id: \.self) { row in
-                GridRow { ForEach(round.flags[row * columns..<min((row + 1) * columns, round.flags.count)], id: \.self) { flag($0, cell, tall: aside ? nil : cell / 1.5) } }
+                GridRow {
+                    ForEach(round.flags[row * columns..<min((row + 1) * columns, round.flags.count)], id: \.self) {
+                        flag($0, cell, tall: aside ? nil : cell / 1.5)
+                    }
+                }
             }
         }
         .padding(.horizontal, edge)
@@ -203,7 +195,9 @@ struct OrienteeringGame: View {
     private func flag(_ code: String, _ width: CGFloat, tall: CGFloat?) -> some View {
         let done = round.matched.contains(code), chosen = held == code
         return ZStack {
-            if done { RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.line) } else {
+            if done {
+                RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.line)
+            } else {
                 FlagThumb(code: code)
                     .overlay { if chosen { Rectangle().stroke(Theme.ink, lineWidth: 3) } }
                     .scaleEffect(chosen ? 1.035 : 1)
@@ -215,23 +209,32 @@ struct OrienteeringGame: View {
         .offset(x: shaking == code ? 7 : 0)
         .animation(shaking == code ? .linear(duration: 0.06).repeatCount(5, autoreverses: true) : .default, value: shaking)
         .contentShape(.rect)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("game")) } action: { tray[code] = $0 }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named("game"))
+        } action: {
+            tray[code] = $0
+        }
         .onTapGesture { if !done { held = chosen ? nil : code } }
-        .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("game")).onChanged { carry(code, $0.location) }.onEnded { drop(code, $0.location) }, including: done ? .none : .all)
+        .gesture(
+            DragGesture(minimumDistance: 4, coordinateSpace: .named("game")).onChanged { carry(code, $0.location) }.onEnded {
+                drop(code, $0.location)
+            }, including: done ? .none : .all
+        )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(done ? "\(Atlas.shared[code].spokenName), planted" : FlagWords.describe(code))
         .accessibilityHint(done ? "" : "Select, then choose a country")
         .accessibilityAddTraits(done ? [] : chosen ? [.isButton, .isSelected] : .isButton)
     }
 
-    /// A finger would hide what it points at, so the foot of the pole is a little above it. Less so near the foot of the screen, or the map there
-    /// could not be reached.
+    /// A finger would hide what it points at, so the foot of the pole is a little above it. Less so near the foot of the screen, or the
+    /// map there could not be reached.
     private func foot(_ p: CGPoint) -> CGPoint {
         let floor = max(ground.maxY, tray.values.map(\.maxY).max() ?? 0)
         return CGPoint(x: p.x, y: p.y - min(46, max(0, floor - p.y) * 0.9))
     }
     private func under(_ p: CGPoint) -> String? {
-        fitted.chart(map, round.flags, in: ground.size, type: min(type, 19)).aim(at: CGPoint(x: p.x - ground.minX, y: p.y - ground.minY), done: round.matched)
+        fitted.chart(map, round.flags, in: ground.size, type: min(type, 19)).aim(
+            at: CGPoint(x: p.x - ground.minX, y: p.y - ground.minY), done: round.matched)
     }
 
     private func carry(_ code: String, _ p: CGPoint) {
@@ -249,7 +252,11 @@ struct OrienteeringGame: View {
         if let to, plant(code, in: to) { hand.code = nil; return }
         // Back to its place in the tray.
         guard let home = tray[code] else { hand.code = nil; return }
-        withAnimation(.spring(duration: 0.3, bounce: 0.15), completionCriteria: .logicallyComplete) { hand.foot = CGPoint(x: home.midX - 40, y: home.midY + 76) } completion: { if hand.code == code { hand.code = nil } }
+        withAnimation(.spring(duration: 0.3, bounce: 0.15), completionCriteria: .logicallyComplete) {
+            hand.foot = CGPoint(x: home.midX - 40, y: home.midY + 76)
+        } completion: {
+            if hand.code == code { hand.code = nil }
+        }
     }
 
     /// True when the flag has been planted.
@@ -267,47 +274,21 @@ struct OrienteeringGame: View {
         note = "Not there." + (left == 1 ? " One chance left." : left > 0 ? " +10 seconds" : "")
         AccessibilityNotification.Announcement(note).post()
         shaking = flag
-        Task { try? await Task.sleep(for: .milliseconds(350)); shaking = nil }
-        if round.isLost { lose() }
+        Task {
+            try? await Task.sleep(for: .milliseconds(350)); shaking = nil
+        }
+        if round.isLost { play.lose(round) }
         return false
     }
 
-    /// No score, and no painting either: that is for a round that was won.
-    private func lose() {
-        let seconds = Date.now.timeIntervalSince(start)
-        Task {
-            try? await Task.sleep(for: .milliseconds(900))
-            if let relay { return relay.end(round, seconds) }
-            withAnimation { result = (nil, false) }
-        }
-    }
-
     private func finish(_ last: String) {
-        let s = Score(seconds: Date.now.timeIntervalSince(start), mistakes: round.mistakes)
-        if let relay {
-            Task {
-                try? await Task.sleep(for: .seconds(1))
-                Passage.turn(.only(.country(last))) { relay.end(round, s.seconds) }
-            }
-            return
-        }
-        let shut = progress.gauntletLocked != nil, best = progress.record(s, region)
-        opens = shut && progress.gauntletLocked == nil
-        stamps = progress.news
-        progress.sawNews()
-        Task {
-            try? await Task.sleep(for: .seconds(1))
-            Passage.turn(.only(.country(last))) { withAnimation { result = (s, best) } }
-        }
+        play.win(round, last: last, pause: .seconds(1), progress) { progress.record($0, region) }
     }
 
     private func restart() {
-        Passage.turn {
+        play.again {
             round = FlaggleRound(region)
-            stamps = []
             note = ""
-            start = Relay.start(nil)
-            result = nil
         }
     }
 }
@@ -320,9 +301,11 @@ struct FinishedMap: View {
     @ScaledMetric(relativeTo: .headline) private var type: CGFloat = 15.5
 
     var body: some View {
-        let map = Atlas.load("maps/\(region.id)", RegionMap.self)
+        let map = region.map
         GeometryReader { room in
-            ChartView(laid: LaidChart(map, sheet.map(\.flag), in: room.size, type: min(type, 19)), done: Set(sheet.map(\.flag)), mixed: Set(sheet.filter { $0.mark == .mixed }.map(\.flag)))
+            ChartView(
+                laid: LaidChart(map, sheet.map(\.flag), in: room.size, type: min(type, 19)), done: Set(sheet.map(\.flag)),
+                mixed: Set(sheet.filter { $0.mark == .mixed }.map(\.flag)))
         }
         // Always as wide as the page, so on a large screen a tall map is given a wider shape.
         .aspectRatio(min(max(map.w / map.h, width == .regular ? 1.25 : 0.9), 1.7), contentMode: .fit)
@@ -355,7 +338,8 @@ private struct InHand: View {
             let aspect = Atlas.shared[code].aspect, high = min(60, 92 / aspect)
             ZStack(alignment: .topLeading) {
                 Capsule().fill(Theme.ink).frame(width: 3, height: 104).offset(x: -1.5, y: -104)
-                FlagThumb(code: code).frame(width: high * aspect, height: high).shadow(color: .black.opacity(0.3), radius: 8, y: 6).offset(x: 1.5, y: -104)
+                FlagThumb(code: code).frame(width: high * aspect, height: high).shadow(color: .black.opacity(0.3), radius: 8, y: 6)
+                    .offset(x: 1.5, y: -104)
             }
             .offset(x: hand.foot.x, y: hand.foot.y)
             .allowsHitTesting(false)

@@ -169,8 +169,9 @@ extension CGPath {
             case UInt8(ascii: "M") where n.count >= 2: path.move(to: CGPoint(x: n[0], y: n[1]))
             case UInt8(ascii: "L"): for i in stride(from: 1, to: n.count, by: 2) { path.addLine(to: CGPoint(x: n[i - 1], y: n[i])) }
             case UInt8(ascii: "C") where n.count >= 6:
-                path.addCurve(to: CGPoint(x: n[4], y: n[5]), control1: CGPoint(x: n[0], y: n[1]),
-                              control2: CGPoint(x: n[2], y: n[3]))
+                path.addCurve(
+                    to: CGPoint(x: n[4], y: n[5]), control1: CGPoint(x: n[0], y: n[1]),
+                    control2: CGPoint(x: n[2], y: n[3]))
             case UInt8(ascii: "Z"): path.closeSubpath()
             default: break
             }
@@ -277,7 +278,7 @@ final class FlagDrawing: @unchecked Sendable {
     private func drawGradient(_ g: FlagArt.Gradient, path: CGPath, evenOdd: Bool, in ctx: CGContext) {
         let colors = g.st.map { $0.color.cgColor($0.alpha) } as CFArray
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let gradient = CGGradient(colorsSpace: space, colors: colors, locations: g.st.map { CGFloat($0.offset) })
+            let gradient = CGGradient(colorsSpace: space, colors: colors, locations: g.st.map { CGFloat($0.offset) })
         else { return }
         ctx.saveGState()
         ctx.addPath(path)
@@ -287,8 +288,9 @@ final class FlagDrawing: @unchecked Sendable {
         if let l = g.l {
             ctx.drawLinearGradient(gradient, start: CGPoint(x: l[0], y: l[1]), end: CGPoint(x: l[2], y: l[3]), options: options)
         } else if let r = g.r {
-            ctx.drawRadialGradient(gradient, startCenter: CGPoint(x: r[3], y: r[4]), startRadius: 0,
-                                   endCenter: CGPoint(x: r[0], y: r[1]), endRadius: r[2], options: options)
+            ctx.drawRadialGradient(
+                gradient, startCenter: CGPoint(x: r[3], y: r[4]), startRadius: 0,
+                endCenter: CGPoint(x: r[0], y: r[1]), endRadius: r[2], options: options)
         }
         ctx.restoreGState()
     }

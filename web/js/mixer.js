@@ -120,8 +120,14 @@ export function placeEmblem(r, art, box) {
     ground = main(slot).colour;
   } else {
     // Otherwise whichever of the usual places has the calmest background.
-    const spots = [[0.5, 0.5, 0.52, 0.12], [0.5, 0.5, 0.32, 0.10], [0.2, 0.5, 0.32, 0.06], [0.22, 0.24, 0.34, 0.04], [0.72, 0.5, 0.42, 0.02], [0.74, 0.26, 0.3, 0], [0.74, 0.74, 0.3, 0]]
-      .map(([x, y, s, like]) => { const at = [w * x - h * s * 0.6, h * y - h * s / 2, h * s * 1.2, h * s], m = main(at); return { at, ground: m.colour, score: m.share + like }; });
+    // Places for an emblem: the middle, across and down, its size, and how much it is liked.
+    const places = [
+      [0.5, 0.5, 0.52, 0.12], [0.5, 0.5, 0.32, 0.10], [0.2, 0.5, 0.32, 0.06], [0.22, 0.24, 0.34, 0.04],
+      [0.72, 0.5, 0.42, 0.02], [0.74, 0.26, 0.3, 0], [0.74, 0.74, 0.3, 0]];
+    const spots = places.map(([x, y, s, like]) => {
+      const at = [w * x - h * s * 0.6, h * y - h * s / 2, h * s * 1.2, h * s], m = main(at);
+      return { at, ground: m.colour, score: m.share + like };
+    });
     const best = spots.reduce((a, b) => b.score >= a.score ? b : a);
     slot = best.at;
     ground = best.ground;
@@ -139,7 +145,10 @@ export function placeEmblem(r, art, box) {
 
 // Words
 
-const skip = new Set(['the', 'of', 'and', 'saint', 'north', 'south', 'new', 'united', 'republic', 'dr', 'côte', "d'ivoire", 'central', 'san', 'el', 'são', 'states', 'city', 'arab']);
+const skip = new Set([
+  'the', 'of', 'and', 'saint', 'north', 'south', 'new', 'united', 'republic', 'dr', 'côte', "d'ivoire", 'central', 'san', 'el', 'são',
+  'states', 'city', 'arab'
+]);
 
 /** The one telling word of a country's name. */
 function stem(code) {
@@ -171,13 +180,14 @@ let taken;
 export function nameOf(r) {
   taken ??= new Set(atlas.countries.flatMap(c => [c.name, c.spokenName, ...c.spokenName.split(/[ -]/)]));
   const e = r.emblem ?? r.colours;
-  return [[r.layout, e], [r.layout, r.colours], [r.colours, r.layout], [e, r.layout]].map(p => blend(...p)).find(n => !taken.has(n)) ?? stem(r.layout) + 'land';
+  const names = [[r.layout, e], [r.layout, r.colours], [r.colours, r.layout], [e, r.layout]].map(p => blend(...p));
+  return names.find(n => !taken.has(n)) ?? stem(r.layout) + 'land';
 }
 
 /** What the borrowed parts stand for on the flags they came from. */
 export function meanings(r) {
-  const used = dye(r).map(d => d.to);
-  const out = country(r.colours).parts.filter(p => p.colors?.some(c => used.some(u => distance(u, c) < 0.25))).map(p => ({ source: r.colours, title: p.title, text: p.text }));
+  const used = dye(r).map(d => d.to), inUse = p => p.colors?.some(c => used.some(u => distance(u, c) < 0.25));
+  const out = country(r.colours).parts.filter(inUse).map(p => ({ source: r.colours, title: p.title, text: p.text }));
   const p = r.emblem && country(r.emblem).parts.find(p => !p.colors && p.paths.length);
   return p ? [{ source: r.emblem, title: p.title, text: p.text }, ...out] : out;
 }

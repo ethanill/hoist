@@ -1,6 +1,8 @@
 // The painted globe: every flag, raised by a figure in ink. Works out where the camera is and draws what it sees.
 // The app's version is World.swift, WorldCamera.swift and WorldInk.swift. Change one and change the other.
-import { BEAT, clamp, hands, HEIGHT, LEFT, POLE, posed, PULLS, raised, smooth, strokes, TOP, WIDTH } from './figure.js';
+import { fetched, read } from './atlas.js';
+import { BEAT, hands, HEIGHT, LEFT, POLE, posed, PULLS, raised, strokes, TOP, WIDTH } from './figure.js';
+import { clamp, smooth } from './maths.js';
 import { FAR, Painter } from './painter.js';
 
 const VIEW = 30 * Math.PI / 180, TAU = Math.PI * 2;
@@ -8,13 +10,18 @@ const VIEW = 30 * Math.PI / 180, TAU = Math.PI * 2;
 const TILE = { w: 256, h: 170 }, ACROSS = 15, DOWN = 14, FLAG = { x: 10, y: 32, w: 172, h: 106 }, POSES = 24, POSES_ACROSS = 6, LEAD = 4;
 
 // Vectors, as arrays of three
-const mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], times = (a, k) => [a[0] * k, a[1] * k, a[2] * k], less = (a, b) => mad(a, b, -1);
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], long = a => Math.sqrt(dot(a, a)), unit = a => times(a, 1 / (long(a) || 1)), mix = (a, b, k) => mad(times(a, 1 - k), b, k);
+const mad = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], times = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const less = (a, b) => mad(a, b, -1);
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], long = a => Math.sqrt(dot(a, a)), unit = a => times(a, 1 / (long(a) || 1));
+const mix = (a, b, k) => mad(times(a, 1 - k), b, k);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** From o, so far one way and so far another. */
 const step = (o, a, x, b, y) => mad(mad(o, a, x), b, y);
 /** A point on the ball. Longitude 0 faces z. */
-export const point = (latitude, longitude) => { const a = latitude * Math.PI / 180, b = longitude * Math.PI / 180; return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)]; };
+export const point = (latitude, longitude) => {
+  const a = latitude * Math.PI / 180, b = longitude * Math.PI / 180;
+  return [Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b)];
+};
 export const latitude = p => Math.asin(clamp(p[1], -1, 1)) * 180 / Math.PI, longitude = p => Math.atan2(p[0], p[2]) * 180 / Math.PI;
 export const wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -145,9 +152,13 @@ void main() {
   float along = atan(dot(n, uRight), dot(n, uOver)), size = log2(max(px * 260.0, 1e-6)), s0 = exp2(floor(size)), k = size - floor(size);
   // The two ends of the stroke meet at the foot of the world, so one of them is drawn to match the other.
   float join = smoothstep(2.3, 3.0, -along);
-  float slow = mix(mix(noise(vec2(along / s0 + 40.0, 1.0)), noise(vec2(-along / s0 + 40.0, 1.0)), join), mix(noise(vec2(along / s0 / 2.0 + 40.0, 1.0)), noise(vec2(-along / s0 / 2.0 + 40.0, 1.0)), join), k);
+  float slow = mix(
+    mix(noise(vec2(along / s0 + 40.0, 1.0)), noise(vec2(-along / s0 + 40.0, 1.0)), join),
+    mix(noise(vec2(along / s0 / 2.0 + 40.0, 1.0)), noise(vec2(-along / s0 / 2.0 + 40.0, 1.0)), join), k);
   float into = max(1.0 - off, 0.0) / px / (uThick * (0.55 + 0.9 * slow));
-  float fine = mix(mix(noise(vec2(along / s0 * 2.2, into * 9.0)), noise(vec2(-along / s0 * 2.2, into * 9.0)), join), mix(noise(vec2(along / s0 * 1.1, into * 9.0)), noise(vec2(-along / s0 * 1.1, into * 9.0)), join), k);
+  float fine = mix(
+    mix(noise(vec2(along / s0 * 2.2, into * 9.0)), noise(vec2(-along / s0 * 2.2, into * 9.0)), join),
+    mix(noise(vec2(along / s0 * 1.1, into * 9.0)), noise(vec2(-along / s0 * 1.1, into * 9.0)), join), k);
   float ink = (1.0 - smoothstep(0.86, 1.0, into)) * mix(1.0, smoothstep(0.22, 0.44, fine + 0.30 * (1.0 - into)), 0.35 + 0.65 * smoothstep(0.35, 0.8, slow));
   ink *= smoothstep(0.0, 0.07, uGrow * 1.25 - across - 0.10 * fine);
   paint = vec4(mix(c, uInk, ink), 1.0) * sat(0.5 - beyond);
@@ -190,7 +201,8 @@ void main() {
   float a = vK.x; vec3 c;
   if (kind < 2.5) { // and of a figure, only the gesture
     c = inked(spread(q.x));
-    a = drawn * smoothstep(0.0, 0.2, vK.x * 1.4 - length((q - vec2(0.8, 0.35)) * vec2(1.0, 0.8)) - 0.15 * n) * smoothstep(uLoose * 0.46 - 0.12, uLoose * 0.46 + 0.10, q.x + 0.12 * (n - 0.5));
+    a = drawn * smoothstep(0.0, 0.2, vK.x * 1.4 - length((q - vec2(0.8, 0.35)) * vec2(1.0, 0.8)) - 0.15 * n)
+      * smoothstep(uLoose * 0.46 - 0.12, uLoose * 0.46 + 0.10, q.x + 0.12 * (n - 0.5));
   } else if (kind < 3.5) {
     c = own(3);
     a = wood * smoothstep(0.0, 0.1, vK.x * 1.12 - (1.0 - q.y)) * (1.0 - 0.55 * uLoose);
@@ -202,7 +214,9 @@ void main() {
   hair: [common + `
 layout(location = 0) in vec2 aHair;  // which stroke, and how far across it
 uniform mat4 uVP; uniform vec4 uO, uX, uY;  // where the drawing's 0, 0 is, and its two directions
-uniform vec4 uStroke[96];  // for each stroke: up to eight points; how many, how wide, how dry, how much is drawn; its own luck, half the width of a hair, 1 for square ends, how much has gone
+// For each stroke: up to eight points; how many, how wide, how dry, how much is drawn; its own luck, half the width of a hair, 1 for square ends,
+// how much has gone
+uniform vec4 uStroke[96];
 out float vX;
 float grain(float x, float s) { return noise(vec2(x, s * 57.3 + 0.5)); }
 vec2 through(int s, float t) {
@@ -233,7 +247,10 @@ void main() {
 }`],
 };
 
-const PAPERS = { day: ['#fdfdfe', '#0d1117', '#7091b3', '#405e85', '#6b94ba'].map(rgb), night: ['#0d1218', '#eef2f6', '#7d9ab3', '#46607a', '#4d6a85'].map(rgb) };
+const PAPERS = {
+  day: ['#fdfdfe', '#0d1117', '#7091b3', '#405e85', '#6b94ba'].map(rgb),
+  night: ['#0d1218', '#eef2f6', '#7d9ab3', '#46607a', '#4d6a85'].map(rgb),
+};
 const hairs = width => clamp(Math.round(width * 420), 7, 46);
 /** Two pulls make a full cycle, one for each hand. The last frames settle to rest. */
 const pose = x => x >= PULLS ? 20 + (x - PULLS > 0.75 ? 3 : x - PULLS > 0.45 ? 2 : x - PULLS > 0.2 ? 1 : 0) : Math.round(Math.max(x, 0) % 2 * 10) % 20;
@@ -242,7 +259,9 @@ const same = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 export class World {
   constructor(places) {
     this.canvas = document.createElement('canvas');
-    const gl = this.gl = this.canvas.getContext('webgl2', { antialias: true, premultipliedAlpha: true, alpha: true, depth: false, powerPreference: 'high-performance' });
+    const gl = this.gl = this.canvas.getContext('webgl2', {
+      antialias: true, premultipliedAlpha: true, alpha: true, depth: false, powerPreference: 'high-performance',
+    });
     if (!gl) throw Error('no WebGL 2');
     this.places = places;
     this.hero = places.findIndex(p => p.code === 'ki');
@@ -253,9 +272,17 @@ export class World {
     this.programs = {};
     for (const [name, sources] of Object.entries(programs)) {
       const p = gl.createProgram();
-      const shaders = [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map((type, i) => { const s = gl.createShader(type); gl.shaderSource(s, sources[i]); gl.compileShader(s); gl.attachShader(p, s); return s; });
+      const shaders = [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map((type, i) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, sources[i]);
+        gl.compileShader(s);
+        gl.attachShader(p, s);
+        return s;
+      });
       gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error([name, gl.getProgramInfoLog(p), ...shaders.map(s => gl.getShaderInfoLog(s))].join('\n'));
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error([
+        name, gl.getProgramInfoLog(p), ...shaders.map(s => gl.getShaderInfoLog(s))
+      ].join('\n'));
       this.programs[name] = { p, at: {} };
     }
     const array = (parts, size, data) => {
@@ -263,17 +290,24 @@ export class World {
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       if (data) gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      for (let i = 0; i < parts; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, parts * size * 4, i * size * 4); gl.vertexAttribDivisor(i, 1); }
+      for (let i = 0; i < parts; i++) {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i, size, gl.FLOAT, false, parts * size * 4, i * size * 4);
+        gl.vertexAttribDivisor(i, 1);
+      }
       gl.bindVertexArray(null);
       return { vao, buffer };
     };
     // Every hair of every stroke: which stroke, and how far across it. The last stroke is the rule under the name.
-    const list = [...strokes.map(s => s.width), 0.11].flatMap((w, i) => Array.from({ length: hairs(w) }, (_, k) => [i, k / (hairs(w) - 1) * 2 - 1]).flat());
+    const list = [...strokes.map(s => s.width), 0.11].flatMap((w, i) => Array.from(
+      { length: hairs(w) }, (_, k) => [i, k / (hairs(w) - 1) * 2 - 1]
+    ).flat());
     this.hairs = { ...array(1, 2, new Float32Array(list)), count: list.length / 2 };
     this.sheets = array(5, 4);
     this.bare = gl.createVertexArray();
     // The one flag seen close is painted afresh for every frame, on a sheet of its own.
-    const w = TILE.w * LEAD, h = TILE.h * LEAD, now = gl.createTexture(), many = gl.createRenderbuffer(), [into, onto] = [gl.createFramebuffer(), gl.createFramebuffer()];
+    const w = TILE.w * LEAD, h = TILE.h * LEAD, now = gl.createTexture(), many = gl.createRenderbuffer();
+    const [into, onto] = [gl.createFramebuffer(), gl.createFramebuffer()];
     gl.bindTexture(gl.TEXTURE_2D, now);
     gl.texStorage2D(gl.TEXTURE_2D, 1 + Math.floor(Math.log2(w)), gl.RGBA8, w, h);
     this.filter(true);
@@ -305,7 +339,8 @@ export class World {
     const { gl } = this, t = gl.createTexture(), colour = name.startsWith('flags');
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, colour);
-    if (colour) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, image);
+    if (colour) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, image);
     const map = name === 'land' || name.startsWith('border');
     if (!map) gl.generateMipmap(gl.TEXTURE_2D);
     this.filter(!map, map);
@@ -314,7 +349,8 @@ export class World {
   inks(dark) {
     const { gl } = this, name = dark ? 'night' : 'inks';
     if (this.art[name]) return this.art[name];
-    const t = this.art[name] = gl.createTexture(), data = new Uint8Array(this.places.flatMap(p => p[name].flatMap(h => [...rgb(h).map(v => Math.round(v * 255)), 255])));
+    const t = this.art[name] = gl.createTexture();
+    const data = new Uint8Array(this.places.flatMap(p => p[name].flatMap(h => [...rgb(h).map(v => Math.round(v * 255)), 255])));
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 4, this.places.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
@@ -349,25 +385,44 @@ export class World {
   /** One figure raises a flag on a long brushed line. The line bends into the edge of the world, and everyone else is there.
       Given a `man` it is theirs, and it ends as `held` begins, with no name under it, and not on its way to the corner. */
   opening(t, { W, H, dock, dark, wind = t, man }) {
-    const stay = man !== undefined, hero = man ?? this.hero, page = layout(W, H), whole = distance(0, W, H), tall = W < H, s2 = clamp((t - AWAY) / (SETTLED - AWAY)), s = smooth(0, 1, s2 ** 0.84);
-    const n = this.men[hero].near, up = unit(mad([0, 1, 0], n, -n[1])), east = cross(up, n), rest = stay ? this.past(man).lat : HOME.lat, focus = stay ? this.chosen(t) : 0;
+    const stay = man !== undefined, hero = man ?? this.hero, page = layout(W, H), whole = distance(0, W, H), tall = W < H;
+    const s2 = clamp((t - AWAY) / (SETTLED - AWAY)), s = smooth(0, 1, s2 ** 0.84);
+    const n = this.men[hero].near, up = unit(mad([0, 1, 0], n, -n[1])), east = cross(up, n), rest = stay ? this.past(man).lat : HOME.lat;
+    const focus = stay ? this.chosen(t) : 0;
     const D = stay ? whole.d : reach(page.across, H), d0 = tall ? 0.60 : 0.46, d = d0 * (D / d0) ** s, turn = smooth(0.02, 0.62, s2);
-    const v0 = unit(mad(step([0, 0, 0], up, -0.97, east, 0.1), n, 0.015)), v1 = point(latitude(n) * (1 - s) + rest * s, this.facing(t, man)), dir = unit(mix(v0, v1, turn));
-    const at = times(step(times(n, 1 + (tall ? 0.108 : 0.100)), east, tall ? -0.008 : 0.022, n, 0), 1 - smooth(0.10, 0.80, s2) * (1 - 1 / (1 + d * 0.9)) * (1 + 1 / (D * 0.9)));
+    const v0 = unit(mad(step([0, 0, 0], up, -0.97, east, 0.1), n, 0.015));
+    const v1 = point(latitude(n) * (1 - s) + rest * s, this.facing(t, man)), dir = unit(mix(v0, v1, turn));
+    const at = times(
+      step(times(n, 1 + (tall ? 0.108 : 0.100)), east, tall ? -0.008 : 0.022, n, 0),
+      1 - smooth(0.10, 0.80, s2) * (1 - 1 / (1 + d * 0.9)) * (1 + 1 / (D * 0.9))
+    );
     let eye = mad(at, dir, d);
     if (long(eye) < 1.03) eye = times(unit(eye), 1.03);
     const leave = stay ? 0 : smooth(LEAVES, LEAVES + 0.85, t), half = page.word * 0.535, y = page.base.y + page.word * 0.06;
-    this.draw({ time: wind, W, H, dark, eye, at, up: unit(mix(n, [0, 1, 0], turn)), lift: (stay ? aloft(W, H) : 1 - 2 * (page.y + page.across / 2) / H) * smooth(0.35, 1, s2),
-      leave, dock, span: stay ? whole.span / W : page.across / W, star: hero, live: stay ? 1 : 1 - smooth(1.0, 1.9, d), big: 1 + 0.72 * focus, home: 0, sink: 0, focus, lean: smooth(0.25, 0.95, s2), upright: stay ? 0.58 * smooth(0.45, 1, s2) : 0, stature: 1 + 0.46 * smooth(0.2, 1, s2),
-      loose: smooth(0.45, 0.95, s2) * (stay ? 0.35 : 1 - 0.85 * leave), sparse: smooth(0.30, 0.78, s2), wash: smooth(0.12, 0.55, s2), grow: smooth(0, 0.55, t), thick: 1 - 0.12 * smooth(0.3, 1, s2), rope: smooth(0.85, 1.1, t),
+    this.draw({
+      time: wind, W, H, dark, eye, at, up: unit(mix(n, [0, 1, 0], turn)),
+      lift: (stay ? aloft(W, H) : 1 - 2 * (page.y + page.across / 2) / H) * smooth(0.35, 1, s2),
+      leave, dock, span: stay ? whole.span / W : page.across / W, star: hero, live: stay ? 1 : 1 - smooth(1.0, 1.9, d),
+      big: 1 + 0.72 * focus, home: 0, sink: 0, focus, lean: smooth(0.25, 0.95, s2), upright: stay ? 0.58 * smooth(0.45, 1, s2) : 0,
+      stature: 1 + 0.46 * smooth(0.2, 1, s2),
+      loose: smooth(0.45, 0.95, s2) * (stay ? 0.35 : 1 - 0.85 * leave), sparse: smooth(0.30, 0.78, s2), wash: smooth(0.12, 0.55, s2),
+      grow: smooth(0, 0.55, t), thick: 1 - 0.12 * smooth(0.3, 1, s2), rope: smooth(0.85, 1.1, t),
       act: m => {
-        const one = m.i === hero, off = Math.acos(clamp(dot(m.near, n), -1, 1)), x = (t - FIRST - (one ? 0 : Math.min(off * 0.07, LATE))) / BEAT, up = raised(x);
+        const one = m.i === hero, off = Math.acos(clamp(dot(m.near, n), -1, 1));
+        const x = (t - FIRST - (one ? 0 : Math.min(off * 0.07, LATE))) / BEAT, up = raised(x);
         // Neighbours as close as they are in most of the world would hide the flag, so they come once there is some distance.
         const drawn = one ? 1 : smooth(0, 1, (t - 1.7 - off * 0.42 - (stay ? 1.45 * (1 - smooth(0.1, 1.1, off)) : 0)) / 0.45);
-        return { x, up, drawn, pole: one ? smooth(0.42, 0.9, t) : drawn, wet: one ? smooth(0, 0.46, up) * 0.97 + 0.03 * smooth(0.8, 1, t) : smooth(0.02, 0.5, up), strength: one ? 1 : 1 - 0.62 * focus };
+        return {
+          x, up, drawn, pole: one ? smooth(0.42, 0.9, t) : drawn,
+          wet: one ? smooth(0, 0.46, up) * 0.97 + 0.03 * smooth(0.8, 1, t) : smooth(0.02, 0.5, up), strength: one ? 1 : 1 - 0.62 * focus,
+        };
       },
       ink: from => smooth(0, 1, (t - 0.22 - from * 1.25) / 0.38),
-      rule: stay ? null : { x: page.base.x - half, y, long: half * 2, width: Math.max(page.word * 0.0145, 2.4), grown: smooth(LETTERS - 0.15, LETTERS + 0.4, t), gone: smooth(LEAVES - 0.25, LEAVES + 0.12, t) } });
+      rule: stay ? null : {
+        x: page.base.x - half, y, long: half * 2, width: Math.max(page.word * 0.0145, 2.4), grown: smooth(LETTERS - 0.15, LETTERS + 0.4, t),
+        gone: smooth(LEAVES - 0.25, LEAVES + 0.12, t),
+      },
+    });
   }
 
   /** How far the others have faded on the way in to one country, so that it is not lost among them. */
@@ -377,40 +432,54 @@ export class World {
   raising(man, t, to, view) {
     if (t < WHOLE) return this.opening(t, { ...view, wind: view.time, man });
     const k = smooth(WHOLE, THERE, t), from = this.past(man);
-    this.held({ lat: from.lat + (to.lat - from.lat) * k, lon: from.lon + wrap(to.lon - from.lon) * k, zoom: to.zoom * k, star: man, since: t - FIRST, others: t - FIRST - LATE, focus: this.chosen(t) }, view);
+    this.held({
+      lat: from.lat + (to.lat - from.lat) * k, lon: from.lon + wrap(to.lon - from.lon) * k, zoom: to.zoom * k, star: man, since: t - FIRST,
+      others: t - FIRST - LATE, focus: this.chosen(t),
+    }, view);
   }
 
   /** The world in someone's hands: which way it faces, and `zoom` from the whole of it, 0, to a few flags, 1. `star` is the country that was picked,
-      `since` for how long its figure has been hauling and `others` for how long the rest have, `focus` how far the others have faded, and `leave` how far it has gone back to the corner of the index. */
+      `since` for how long its figure has been hauling and `others` for how long the rest have, `focus` how far the others have faded, and
+      `leave` how far it has gone back to the corner of the index. */
   held({ lat, lon, zoom, star = null, since = 9, others = 9, focus = 0, leave = 0 }, { time, W, H, dock, dark }) {
     const { d, span } = distance(zoom, W, H), near = smooth(0.15, 0.8, zoom);
-    this.draw({ time, W, H, dark, eye: times(point(lat, lon), d), at: [0, 0, 0], up: [0, 1, 0], lift: aloft(W, H) * Math.max(1 - zoom, 0), leave, dock, span: span / W, star, live: star === null ? 0 : 1, big: 1 + 0.72 * focus,
+    this.draw({
+      time, W, H, dark, eye: times(point(lat, lon), d), at: [0, 0, 0], up: [0, 1, 0], lift: aloft(W, H) * Math.max(1 - zoom, 0), leave,
+      dock, span: span / W, star, live: star === null ? 0 : 1, big: 1 + 0.72 * focus,
       home: smooth(0.62, 0.92, zoom), sink: smooth(0.35, 0.75, zoom) * (1 - leave), focus,
-      lean: 1, stature: (1.46 - 0.86 * smooth(0, 0.9, zoom)) * small(zoom) * (1 - 0.2 * smooth(0.7, 1, zoom)), upright: (0.58 + 0.20 * smooth(0, 0.4, zoom)) * (1 - leave), loose: (1 - near) * (0.35 - 0.20 * leave), sparse: 1 - smooth(0.42, 0.80, zoom),
+      lean: 1, stature: (1.46 - 0.86 * smooth(0, 0.9, zoom)) * small(zoom) * (1 - 0.2 * smooth(0.7, 1, zoom)),
+      upright: (0.58 + 0.20 * smooth(0, 0.4, zoom)) * (1 - leave), loose: (1 - near) * (0.35 - 0.20 * leave),
+      sparse: 1 - smooth(0.42, 0.80, zoom),
       wash: 1, grow: 1, thick: 0.88, rope: 1, ink: () => 1,
       act: m => {
         if (m.i !== star) return { x: others / BEAT, up: 1, drawn: 1, pole: 1, wet: 1, strength: 1 - 0.62 * focus };
         const x = since / BEAT, up = raised(x);
         return { x, up, drawn: 1, pole: 1, wet: smooth(0, 0.46, up), strength: 1 };
-      } });
+      },
+    });
   }
 
   // Drawing
 
   draw(v) {
-    const { gl, canvas } = this, { W, H, eye, star, live } = v, aspect = W / H, scale_ = Math.min(devicePixelRatio || 1, 2), wide = Math.round(W * scale_), high = Math.round(H * scale_);
+    const { gl, canvas } = this, { W, H, eye, star, live } = v, aspect = W / H, scale_ = Math.min(devicePixelRatio || 1, 2);
+    const wide = Math.round(W * scale_), high = Math.round(H * scale_);
     if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; }
     const ahead = unit(less(v.at, eye)), right = unit(cross(ahead, v.up)), over = cross(right, ahead), E = unit(eye), d = long(less(v.at, eye));
     // On its way to the corner the whole picture shrinks about the world.
-    const small = v.leave > 0 ? v.dock.width / (W * v.span) : 1, scale = v.leave > 0 ? Math.exp(Math.log(small) * v.leave) : 1, q = v.leave > 0 ? (scale - 1) / (small - 1) : 0;
-    const lift = v.lift * (1 - v.leave), cx = q ? ((v.dock.x + v.dock.width / 2) / W * 2 - 1) * q : 0, cy = q ? (1 - (v.dock.y + v.dock.height / 2) / H * 2) * q : 0;
+    const small = v.leave > 0 ? v.dock.width / (W * v.span) : 1, scale = v.leave > 0 ? Math.exp(Math.log(small) * v.leave) : 1;
+    const q = v.leave > 0 ? (scale - 1) / (small - 1) : 0;
+    const lift = v.lift * (1 - v.leave), cx = q ? ((v.dock.x + v.dock.width / 2) / W * 2 - 1) * q : 0;
+    const cy = q ? (1 - (v.dock.y + v.dock.height / 2) / H * 2) * q : 0;
     const k = 1 / Math.tan(VIEW / 2), n = d * 0.06, far = d + 4, VP = this.vp = new Float32Array(16);
     const rows4 = [[...right, -dot(right, eye)], [...over, -dot(over, eye)], [...times(ahead, -1), dot(ahead, eye)], [0, 0, 0, 1]];
     for (let c = 0; c < 4; c++) {
-      const [x, y, z, w] = rows4.map(r => r[c]), clip = [k / aspect * x, k * y - lift * z, (far + n) / (n - far) * z + 2 * far * n / (n - far) * w, -z];
+      const [x, y, z, w] = rows4.map(r => r[c]);
+      const clip = [k / aspect * x, k * y - lift * z, (far + n) / (n - far) * z + 2 * far * n / (n - far) * w, -z];
       VP.set([clip[0] * scale + clip[3] * cx, clip[1] * scale + clip[3] * cy, clip[2], clip[3]], c * 4);
     }
-    const [paper, ink, pale, deep, sea] = PAPERS[v.dark ? 'night' : 'day'], inks = this.inks(v.dark), flags = this.art[v.dark ? 'flags-dark' : 'flags'] ?? this.art.flags ?? this.art['flags-dark'] ?? this.lead.now;
+    const [paper, ink, pale, deep, sea] = PAPERS[v.dark ? 'night' : 'day'], inks = this.inks(v.dark);
+    const flags = this.art[v.dark ? 'flags-dark' : 'flags'] ?? this.art.flags ?? this.art['flags-dark'] ?? this.lead.now;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
@@ -420,7 +489,10 @@ export class World {
       gl.viewport(0, 0, lead.w, lead.h);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      this.brush.draw(paint, { w: TILE.w, h: TILE.h, x: FLAG.x, y: FLAG.y, width: Math.min(FLAG.h * 1.62, FLAG.w), height: FLAG.h, time: v.time * 0.85, head: FAR, tail: -1, gust: 1, dark: v.dark, pixel: 0.35, margin: 0 });
+      this.brush.draw(paint, {
+        w: TILE.w, h: TILE.h, x: FLAG.x, y: FLAG.y, width: Math.min(FLAG.h * 1.62, FLAG.w), height: FLAG.h, time: v.time * 0.85, head: FAR,
+        tail: -1, gust: 1, dark: v.dark, pixel: 0.35, margin: 0,
+      });
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, lead.into);
       gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, lead.onto);
       gl.blitFramebuffer(0, 0, lead.w, lead.h, 0, 0, lead.w, lead.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -436,36 +508,51 @@ export class World {
       const one = m.i === star, shown = m.shy && !one ? 1 - v.sparse : 1;
       if (shown <= 0.01) continue;
       // The one that was picked goes all the way home, as the others have faded to let it.
-      const p = unit(mix(mix(m.near, m.home, Math.max(v.home, one ? v.focus : 0)), m.far, v.sparse * (one ? 1 - v.focus : 1))), gap = less(eye, p), away = long(gap), to = times(gap, 1 / away), beyond = dot(p, eye) < 1, facing = dot(p, E);
+      const p = unit(mix(mix(m.near, m.home, Math.max(v.home, one ? v.focus : 0)), m.far, v.sparse * (one ? 1 - v.focus : 1)));
+      const gap = less(eye, p), away = long(gap), to = times(gap, 1 / away), beyond = dot(p, eye) < 1, facing = dot(p, E);
       if (!(one && live > 0) && d > 0.5 && facing < (d > 1.5 ? -0.10 : 0.2)) continue;
       const a = v.act(m);
       if (a.drawn <= 0) continue;
-      const face = dot(p, to), size = one ? v.stature * v.big : v.stature + (Math.min(m.room, v.stature) - v.stature) * v.home, here = one && paint ? live : 0;
+      const face = dot(p, to), size = one ? v.stature * v.big : v.stature + (Math.min(m.room, v.stature) - v.stature) * v.home;
+      const here = one && paint ? live : 0;
       const pin = unit(step(p, to, 0.06 - face * 0.82, over, 0.62 * Math.max(face, 0) ** 2));
       let up = mix(p, pin, v.lean);
       if (v.upright > 0) up = mix(unit(up), unit(mad(over, p, 0.25)), v.upright);
-      const U = unit(up), F = unit(cross(U, to)), P = 0.19 * size, h = 0.098 * size, base = mad(times(p, 0.9985), U, -h * v.sink), fly = 0.074 * size, w = 0.0052 * size;
-      const strong = (one ? 1 : smooth(0.12, 0.30, away)) * (beyond && d > 1 ? 0.30 + 0.55 * smooth(-0.12, 0.22, facing) : 1) * a.strength * shown, sheets = [];
-      const put = (kind, o, x, y, wind, cell, drawn, strength) => sheets.push([...o, kind, ...x, m.beat, ...y, wind, ...cell, drawn, strength, m.i, 0]);
+      const U = unit(up), F = unit(cross(U, to)), P = 0.19 * size, h = 0.098 * size, base = mad(times(p, 0.9985), U, -h * v.sink);
+      const fly = 0.074 * size, w = 0.0052 * size;
+      const strong = (one ? 1 : smooth(0.12, 0.30, away)) * (beyond && d > 1 ? 0.30 + 0.55 * smooth(-0.12, 0.22, facing) : 1) * a.strength * shown;
+      const sheets = [];
+      const put = (kind, o, x, y, wind, cell, drawn, strength) =>
+        sheets.push([...o, kind, ...x, m.beat, ...y, wind, ...cell, drawn, strength, m.i, 0]);
       put(3, step(base, U, P, F, -w / 2), times(F, w), times(U, -P), 0, all, a.pole, strong);
       if (here > 0) {
         const [A, B, pulling] = hands(a.x), hand = pulling ? B : A, thin = 0.0007 * size;
-        const top = step(base, U, P * 0.97, F, -0.002), grip = step(base, U, -hand[1] * h, F, (hand[0] - 0.472) * h), low = step(base, U, 0.72 * h, F, -0.014 * h), foot = mad(base, F, -0.13 * h);
+        const top = step(base, U, P * 0.97, F, -0.002), grip = step(base, U, -hand[1] * h, F, (hand[0] - 0.472) * h);
+        const low = step(base, U, 0.72 * h, F, -0.014 * h), foot = mad(base, F, -0.13 * h);
         const rope = hand[1] < -0.76 ? [top, grip, low, foot] : [top, grip, foot];
         for (let i = 1; i < rope.length; i++) put(4, rope[i - 1], times(F, thin), less(rope[i], rope[i - 1]), 0, all, v.rope * 0.9, strong * here);
-        figure = { uVP: VP, uO: [...mad(base, F, -POLE * h), 1], uX: [...times(F, h), 0], uY: [...times(U, -h), 0], uInks: Object.assign(this.places[m.i][v.dark ? 'night' : 'inks'].flatMap(rgb), { size: 3 }), uA: [strong * here, LEFT, WIDTH, 0],
-          strokes: posed(a.x, v.time).map((points, i) => ({ points, ...stroke(strokes[i], i + 2, v.ink(strokes[i].from)) })) };
+        figure = {
+          uVP: VP, uO: [...mad(base, F, -POLE * h), 1], uX: [...times(F, h), 0], uY: [...times(U, -h), 0],
+          uInks: Object.assign(this.places[m.i][v.dark ? 'night' : 'inks'].flatMap(rgb), { size: 3 }), uA: [strong * here, LEFT, WIDTH, 0],
+          strokes: posed(a.x, v.time).map((points, i) => ({ points, ...stroke(strokes[i], i + 2, v.ink(strokes[i].from)) })),
+        };
       }
       if (here < 1) {
-        const i = pose(a.x), cell = [i % POSES_ACROSS / POSES_ACROSS, Math.floor(i / POSES_ACROSS) * POSES_ACROSS / POSES, 1 / POSES_ACROSS, POSES_ACROSS / POSES];
+        const i = pose(a.x);
+        const cell = [i % POSES_ACROSS / POSES_ACROSS, Math.floor(i / POSES_ACROSS) * POSES_ACROSS / POSES, 1 / POSES_ACROSS, POSES_ACROSS / POSES];
         put(2, step(base, F, (LEFT - POLE) * h, U, -TOP * h), times(F, WIDTH * h), times(U, -HEIGHT * h), 0.03, cell, a.drawn, strong * (1 - here));
       }
       // A flag is painted out along the wind as it climbs.
-      const low = 0.008 * size + fly * 1.04, top = low + (P * 0.965 - low) * a.up, u = fly / FLAG.h, o = step(base, F, w * 0.3 - FLAG.x * u, U, top + FLAG.y * u), x = times(F, TILE.w * u), y = times(U, -TILE.h * u);
+      const low = 0.008 * size + fly * 1.04, top = low + (P * 0.965 - low) * a.up, u = fly / FLAG.h;
+      const o = step(base, F, w * 0.3 - FLAG.x * u, U, top + FLAG.y * u), x = times(F, TILE.w * u), y = times(U, -TILE.h * u);
+      const tile = [m.i % ACROSS / ACROSS, Math.floor(m.i / ACROSS) / DOWN, 1 / ACROSS, 1 / DOWN];
       if (here > 0) put(1, o, x, y, 0, all, a.wet, strong * here);
-      if (here < 1) put(0, o, x, y, 0.045, [m.i % ACROSS / ACROSS, Math.floor(m.i / ACROSS) / DOWN, 1 / ACROSS, 1 / DOWN], a.wet, strong * (1 - here));
+      if (here < 1) put(0, o, x, y, 0.045, tile, a.wet, strong * (1 - here));
       rows.push({ away: away - (one ? 0.6 * here : 0), beyond: beyond && !one, star: one && here > 0, sheets });
-      if (!beyond && shown > 0.4) this.hits.push({ man: m.i, foot: mad(base, F, -0.2 * h), hoist: mad(base, U, top), fly: step(base, F, FLAG.w * u, U, top - fly), body: step(base, F, -0.35 * h, U, 0.5 * h), facing, fits: size / v.stature });
+      if (!beyond && shown > 0.4) this.hits.push({
+        man: m.i, foot: mad(base, F, -0.2 * h), hoist: mad(base, U, top), fly: step(base, F, FLAG.w * u, U, top - fly),
+        body: step(base, F, -0.35 * h, U, 0.5 * h), facing, fits: size / v.stature,
+      });
     }
     rows.sort((a, b) => b.away - a.away);
 
@@ -475,7 +562,10 @@ export class World {
     const paintSheets = list => {
       const data = new Float32Array(list.flat());
       if (!data.length) return;
-      this.use('sheet', { uVP: VP, uTime: v.time, uLoose: v.loose, uInk: ink, uFlags: flags, uNow: lead.now, uFigures: this.art.figures, uPole: this.art.pole, uInks: inks });
+      this.use('sheet', {
+        uVP: VP, uTime: v.time, uLoose: v.loose, uInk: ink, uFlags: flags, uNow: lead.now, uFigures: this.art.figures, uPole: this.art.pole,
+        uInks: inks,
+      });
       gl.bindVertexArray(this.sheets.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.sheets.buffer);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
@@ -483,8 +573,12 @@ export class World {
     };
     // Those over the horizon are half hidden by the paper of the world.
     paintSheets(rows.filter(r => r.beyond).flatMap(r => r.sheets));
-    this.use('ground', { uChart: this.art.land, uOne: this.art['border-a'] ?? this.art.land, uTwo: this.art['border-b'] ?? this.art.land, uBorders: this.art['border-a'] && this.art['border-b'] ? 1 : 0, uRatio: scale_, uEye: eye, uRight: right, uOver: over, uAhead: ahead, uPaper: paper, uInk: ink, uPale: pale, uDeep: deep, uSea: sea, uLens: [aspect / k, 1 / k, lift, scale], uDock: [cx, cy],
-      uWash: v.wash, uGrow: v.grow, uThick: scale_ * Math.max((W < H ? 6.4 : 9) * v.thick * scale ** 0.8, 1.7), uPixel: 2 / k / high / scale });
+    this.use('ground', {
+      uChart: this.art.land, uOne: this.art['border-a'] ?? this.art.land, uTwo: this.art['border-b'] ?? this.art.land,
+      uBorders: this.art['border-a'] && this.art['border-b'] ? 1 : 0, uRatio: scale_, uEye: eye, uRight: right, uOver: over, uAhead: ahead,
+      uPaper: paper, uInk: ink, uPale: pale, uDeep: deep, uSea: sea, uLens: [aspect / k, 1 / k, lift, scale], uDock: [cx, cy],
+      uWash: v.wash, uGrow: v.grow, uThick: scale_ * Math.max((W < H ? 6.4 : 9) * v.thick * scale ** 0.8, 1.7), uPixel: 2 / k / high / scale,
+    });
     gl.bindVertexArray(this.bare);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     paintSheets(rows.filter(r => !r.beyond && !r.star).flatMap(r => r.sheets));
@@ -496,7 +590,10 @@ export class World {
     if (v.rule?.grown > 0 && v.rule.gone < 1) {
       // Drawn in units of its own length, so that the brush is as wide as the last stroke in the list.
       const r = v.rule, line = { points: [[0, 0], [0.5, -0.004], [1, 0]], ...stroke({ width: 0.11, dry: 0.16 }, 77, r.grown, r.gone, 1) };
-      this.hair({ uVP: same, uO: [r.x / W * 2 - 1, 1 - r.y / H * 2, 0, 1], uX: [r.long / W * 2, 0, 0, 0], uY: [0, -r.width / 0.11 / H * 2, 0, 0], uInks: Object.assign([...ink, ...ink, ...ink, ...ink], { size: 3 }), uA: [1, 0, 1, 1], strokes: [line] }, strokes.length);
+      this.hair({
+        uVP: same, uO: [r.x / W * 2 - 1, 1 - r.y / H * 2, 0, 1], uX: [r.long / W * 2, 0, 0, 0], uY: [0, -r.width / 0.11 / H * 2, 0, 0],
+        uInks: Object.assign([...ink, ...ink, ...ink, ...ink], { size: 3 }), uA: [1, 0, 1, 1], strokes: [line],
+      }, strokes.length);
     }
     gl.bindVertexArray(null);
   }
@@ -526,7 +623,8 @@ export class World {
   find(X, Y, W, H, slack) {
     let best = null, least = 1;
     for (const o of this.hits) {
-      const a = this.place(o.hoist, W, H), b = this.place(o.fly, W, H), c = this.place(o.body, W, H), r = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]) / 2, slack);
+      const a = this.place(o.hoist, W, H), b = this.place(o.fly, W, H), c = this.place(o.body, W, H);
+      const r = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]) / 2, slack);
       const d = Math.min(Math.hypot((a[0] + b[0]) / 2 - X, (a[1] + b[1]) / 2 - Y) / r, Math.hypot(c[0] - X, c[1] - Y) / Math.max(r * 0.7, slack));
       if (d < least) { least = d; best = o.man; }
     }
@@ -534,27 +632,37 @@ export class World {
   }
 }
 
-const stroke = ({ width, dry }, seed, grown, gone = 0, square = 0) => ({ a: [width, dry, grown], b: [seed, width / hairs(width) * 0.75, square, gone] });
+const stroke = ({ width, dry }, seed, grown, gone = 0, square = 0) => ({
+  a: [width, dry, grown], b: [seed, width / hairs(width) * 0.75, square, gone],
+});
 
 // Getting ready
 
 let making = null;
-const picture = async name => createImageBitmap(await (await get(`data/globe/${name}.webp`)).blob(), { premultiplyAlpha: 'premultiply' });
-const get = async url => { const r = await fetch(url); if (!r.ok) throw Error(`${url}: ${r.status}`); return r; };
+const picture = async name => createImageBitmap(await (await fetched(`globe/${name}.webp`)).blob(), { premultiplyAlpha: 'premultiply' });
 
 /** The world, once there is enough to show one figure at work. Null where it cannot be drawn. */
 export async function world() {
   if (making && (await making.catch(() => null))?.lost) making = null; // a phone may take it back while the page is in the background
   making ??= (async () => {
-    const [places, ...images] = await Promise.all([get('data/globe/places.json').then(r => r.json()), ...['figures', 'pole', 'land'].map(picture)]), w = new World(places);
-    ['figures', 'pole', 'land'].forEach((n, i) => w.texture(n, images[i]));
+    const first = ['figures', 'pole', 'land'], [places, ...images] = await Promise.all([read('globe/places'), ...first.map(picture)]);
+    const w = new World(places);
+    first.forEach((n, i) => w.texture(n, images[i]));
     return w;
   })();
   try { return await making; } catch (e) { console.warn('No globe:', e.message); making = null; return null; }
 }
-/** Loads the painted flags, for a light page or a dark one. They are most of the weight, so they come on their own, with the borders, which are only seen close to. */
+/** Loads the painted flags, for a light page or a dark one. They are most of the weight, so they come on their own, with the borders, which are
+    only seen close to. */
 export function dress(w, dark) {
-  const wait = w.dressing ??= {}, fetched = name => wait[name] ??= picture(name).then(i => { if (!w.lost) w.texture(name, i); return true; }).catch(() => { delete wait[name]; return false; });
+  const wait = w.dressing ??= {};
+  const wear = async name => {
+    try {
+      const i = await picture(name);
+      if (!w.lost) w.texture(name, i);
+      return true;
+    } catch { delete wait[name]; return false; }
+  };
   // The globe can do without its borders, but not without its flags.
-  return Promise.all([dark ? 'flags-dark' : 'flags', 'border-a', 'border-b'].map(fetched)).then(all => all[0]);
+  return Promise.all([dark ? 'flags-dark' : 'flags', 'border-a', 'border-b'].map(name => wait[name] ??= wear(name))).then(all => all[0]);
 }

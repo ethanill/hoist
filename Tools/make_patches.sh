@@ -1,20 +1,25 @@
 #!/bin/sh
-# Sews the embroidered patches into FlagData/levels and FlagData/games, and the parts of the beast into FlagData/gauntlet. Run it after changing make_patches.swift.
+# Sews the embroidered patches into FlagData/levels and FlagData/games, and the parts of the beast into FlagData/gauntlet.
+# Run it after changing make_patches.swift.
 # usage: Tools/make_patches.sh        (needs a Mac with Xcode's command line tools, and Python with Pillow)
 set -e
 cd "$(dirname "$0")/.."
-WORK=build/patches-tool OUT=FlagData/gauntlet
-mkdir -p "$WORK/parts" "$OUT"
+WORK=build/patches-tool
+mkdir -p "$WORK/sewn/levels" "$WORK/sewn/games" "$WORK/sewn/gauntlet"
 swiftc -O -o "$WORK/make_patches" Tools/make_patches.swift
-"$WORK/make_patches" FlagData "$WORK/parts"
-python3 - "$WORK/parts" "$OUT" <<'PY'
-import os, sys
+"$WORK/make_patches" "$WORK/sewn"
+# As WebP they look the same and are a fifth of the size.
+python3 - "$WORK/sewn" FlagData <<'PY'
+import sys
+from pathlib import Path
 from PIL import Image
-src, out = sys.argv[1:]
-for f in sorted(os.listdir(src)):
-    if not f.endswith('.png'): continue
-    i = Image.open(f'{src}/{f}').convert('RGBA')
-    if f == 'cleared.png': i = i.crop(i.getbbox()) # it is made to go on a patch, and is wanted by itself here
-    i.save(f'{out}/{f[:-4]}.webp', 'WEBP', method=6, quality=88, alpha_quality=90)
-print('FlagData/gauntlet:', ', '.join(f'{f} {os.path.getsize(f"{out}/{f}") // 1024} KB' for f in sorted(os.listdir(out)) if f.endswith('.webp')))
+src, out = map(Path, sys.argv[1:])
+for f in sorted(src.glob('*/*.png')):
+    to = (out / f.relative_to(src)).with_suffix('.webp')
+    to.parent.mkdir(exist_ok=True)
+    i = Image.open(f).convert('RGBA')
+    if f.match('gauntlet/cleared.png'): i = i.crop(i.getbbox()) # it is made to go on a patch, and is wanted by itself here
+    i.save(to, 'WEBP', method=6, quality=88, alpha_quality=90)
+for d in ('levels', 'games', 'gauntlet'):
+    print(f'FlagData/{d}:', ', '.join(f'{f.stem} {f.stat().st_size // 1024} KB' for f in sorted((out / d).glob('*.webp'))))
 PY

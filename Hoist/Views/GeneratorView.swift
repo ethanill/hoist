@@ -54,7 +54,8 @@ struct GeneratorView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text("Lock the parts you love, then shuffle the rest.").font(.subheadline).foregroundStyle(Theme.haze).padding(.bottom, 6)
+                        Text("Lock the parts you love, then shuffle the rest.").font(.subheadline).foregroundStyle(Theme.haze)
+                            .padding(.bottom, 6)
                         ingredient(.layout, "Layout", recipe.layout)
                         Divider().overlay(Theme.line)
                         ingredient(.colours, "Colours", recipe.colours)
@@ -72,14 +73,18 @@ struct GeneratorView: View {
         }
         .foregroundStyle(Theme.ink)
         .safeAreaInset(edge: .bottom) {
-            Button { shuffle() } label: { Label("Shuffle", systemImage: "shuffle") }
-                .buttonStyle(FilledButton())
-                .disabled(locked.count == 3)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 10)
-                .frame(maxWidth: 680)
-                .frame(maxWidth: .infinity)
-                .background(Theme.paper)
+            Button {
+                shuffle()
+            } label: {
+                Label("Shuffle", systemImage: "shuffle")
+            }
+            .buttonStyle(FilledButton())
+            .disabled(locked.count == 3)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 10)
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
+            .background(Theme.paper)
         }
         .paperPage()
         .navigationTitle("New Nation")
@@ -87,8 +92,12 @@ struct GeneratorView: View {
         .toolbar {
             ToolbarItem(placement: .principal) { PageTitle("New Nation") }
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { isSaved ? progress.remove(recipe) : progress.save(recipe) } label: {
-                    Label(isSaved ? "Remove from your inventions" : "Save to your inventions", systemImage: isSaved ? "bookmark.fill" : "bookmark")
+                Button {
+                    isSaved ? progress.remove(recipe) : progress.save(recipe)
+                } label: {
+                    Label(
+                        isSaved ? "Remove from your inventions" : "Save to your inventions",
+                        systemImage: isSaved ? "bookmark.fill" : "bookmark")
                 }
                 ShareLink(item: SharedFlag(recipe: recipe), preview: SharePreview("Flag of \(Mixer.name(recipe))", image: icon)) {
                     Label("Share", systemImage: "square.and.arrow.up")
@@ -117,7 +126,9 @@ struct GeneratorView: View {
     private func ingredient(_ slot: Mixer.Slot, _ title: String, _ code: String?) -> some View {
         let isLocked = locked.contains(slot)
         return HStack(spacing: 14) {
-            Button { opened = code.map { Atlas.shared[$0] } } label: {
+            Button {
+                opened = code.map { Atlas.shared[$0] }
+            } label: {
                 HStack(spacing: 14) {
                     Group {
                         if let code {
@@ -146,14 +157,18 @@ struct GeneratorView: View {
             .buttonStyle(.plain)
             .disabled(code == nil)
             .accessibilityHint("Opens the flag it came from")
-            Button { if isLocked { locked.remove(slot) } else { locked.insert(slot) } } label: {
+            Button {
+                if isLocked { locked.remove(slot) } else { locked.insert(slot) }
+            } label: {
                 Image(systemName: isLocked ? "lock.fill" : "lock.open")
                     .font(.headline)
                     .foregroundStyle(isLocked ? Theme.paper : Theme.haze)
                     .frame(width: 44, height: 44)
                     .background(isLocked ? Theme.ink : .clear, in: .circle)
             }
-            .accessibilityLabel(isLocked ? "Unlock \(title.lowercased())" : "Keep \(slot == .colours ? "these" : "this") \(title.lowercased()) when shuffling")
+            .accessibilityLabel(
+                isLocked
+                    ? "Unlock \(title.lowercased())" : "Keep \(slot == .colours ? "these" : "this") \(title.lowercased()) when shuffling")
         }
         .padding(.vertical, 8)
     }
@@ -178,7 +193,9 @@ struct GeneratorView: View {
             Text("Your inventions").font(.bodoni(28)).accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 14, alignment: .top)], alignment: .leading, spacing: 16) {
                 ForEach(progress.designs) { d in
-                    Button { recipe = d } label: {
+                    Button {
+                        recipe = d
+                    } label: {
                         VStack(alignment: .leading, spacing: 5) {
                             Color.clear.aspectRatio(3 / 2, contentMode: .fit).overlay(alignment: .bottomLeading) { MixedFlag(recipe: d) }
                             Text(Mixer.name(d)).font(.footnote.weight(.medium)).lineLimit(1)

@@ -20,10 +20,11 @@ enum Theme {
     static func ink(_ i: Stamp.Ink) -> Color { inks[i]! }
     private static let inks: [Stamp.Ink: Color] = [
         .blue: adaptive(0x274B8A, 0x92B2EA), .green: adaptive(0x1E6A49, 0x7FC8A3), .red: adaptive(0xA5342F, 0xEE978D),
-        .violet: adaptive(0x5D3F88, 0xBFA3E4), .black: adaptive(0x2B313A, 0xC5CED8), .gold: adaptive(0xA67A10, 0xCFA548)]
+        .violet: adaptive(0x5D3F88, 0xBFA3E4), .black: adaptive(0x2B313A, 0xC5CED8), .gold: adaptive(0xA67A10, 0xCFA548)
+    ]
 
-    // The maps of Orienteering: the sea and the strokes on it, land that is only there for company with its edge, a country in play, one that has
-    // its flag, and the one being pointed at.
+    // The maps of Orienteering: the sea and the strokes on it, land that is only there for company with its edge, a country in play, one
+    // that has its flag, and the one being pointed at.
     static let sea = adaptive(0xE9EFF5, 0x121B24)
     static let tide = adaptive(0x7D93AA, 0x6D879F)
     static let land = adaptive(0xDBE2EA, 0x1D2832)
@@ -40,11 +41,17 @@ enum Theme {
     }
 }
 
+/// Bodoni for titles: thick and thin strokes, like the brush. It comes with iOS.
+private let titleFace = "BodoniSvtyTwoITCTT-Book"
+
 extension Font {
-    /// Bodoni for titles: thick and thin strokes, like the brush.
-    static func bodoni(_ size: CGFloat, relativeTo style: TextStyle = .title) -> Font {
-        .custom("BodoniSvtyTwoITCTT-Book", size: size, relativeTo: style)
-    }
+    static func bodoni(_ size: CGFloat, relativeTo style: TextStyle = .title) -> Font { .custom(titleFace, size: size, relativeTo: style) }
+    /// Always this size, for words that are part of a picture.
+    static func bodoni(fixed size: CGFloat) -> Font { .custom(titleFace, fixedSize: size) }
+}
+
+extension UIFont {
+    static func bodoni(_ size: CGFloat) -> UIFont { UIFont(name: titleFace, size: size) ?? .systemFont(ofSize: size) }
 }
 
 extension Color {
@@ -117,7 +124,7 @@ struct GameTitle: View {
             Text(tally).font(.caption).monospacedDigit().foregroundStyle(Theme.haze)
         }
         .lineLimit(1)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge) // the bar does not grow
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)  // the bar does not grow
     }
 }
 

@@ -9,7 +9,7 @@ extension Difficulty {
         case .easy: return [Array(ranked.prefix((ranked.count + 1) / 2))]
         case .medium:
             let most = (ranked.count * 3 + 3) / 4
-            return (0..<count).map { Array(ranked[$0 * most / count ..< ($0 + 1) * most / count]) }
+            return (0..<count).map { Array(ranked[$0 * most / count..<($0 + 1) * most / count]) }
         case .hard: return [ranked.suffix(50)]
         }
     }

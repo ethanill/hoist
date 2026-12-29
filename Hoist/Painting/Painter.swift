@@ -17,29 +17,33 @@ final class Painter: @unchecked Sendable {
 
     init?() {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-              let library = try? device.makeLibrary(source: Brush.source, options: nil) else { return nil }
-        func pipeline(_ name: String) -> MTLRenderPipelineState? {
-            let d = MTLRenderPipelineDescriptor()
-            d.vertexFunction = library.makeFunction(name: name + "Vertex")
-            d.fragmentFunction = library.makeFunction(name: name + "Fragment")
-            d.rasterSampleCount = Painter.samples
-            let c = d.colorAttachments[0]!
-            c.pixelFormat = Painter.format
-            c.isBlendingEnabled = true
-            c.sourceRGBBlendFactor = .one
-            c.sourceAlphaBlendFactor = .one
-            c.destinationRGBBlendFactor = .oneMinusSourceAlpha
-            c.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-            return try? device.makeRenderPipelineState(descriptor: d)
-        }
-        guard let wash = pipeline("wash"), let stroke = pipeline("stroke"), let drop = pipeline("drop") else { return nil }
+            let library = try? device.makeLibrary(source: Brush.source, options: nil)
+        else { return nil }
+        guard let wash = Self.pipeline("wash", library), let stroke = Self.pipeline("stroke", library),
+            let drop = Self.pipeline("drop", library)
+        else { return nil }
         (self.device, self.queue, self.wash, self.stroke, self.drop) = (device, queue, wash, stroke, drop)
+    }
+
+    /// The part of a shader called `name`, which lays its paint over what is there already.
+    static func pipeline(_ name: String, _ library: MTLLibrary) -> MTLRenderPipelineState? {
+        let d = MTLRenderPipelineDescriptor()
+        d.vertexFunction = library.makeFunction(name: name + "Vertex")
+        d.fragmentFunction = library.makeFunction(name: name + "Fragment")
+        d.rasterSampleCount = samples
+        let c = d.colorAttachments[0]!
+        c.pixelFormat = format
+        c.isBlendingEnabled = true
+        (c.sourceRGBBlendFactor, c.sourceAlphaBlendFactor) = (.one, .one)
+        (c.destinationRGBBlendFactor, c.destinationAlphaBlendFactor) = (.oneMinusSourceAlpha, .oneMinusSourceAlpha)
+        return try? library.device.makeRenderPipelineState(descriptor: d)
     }
 
     /// Must match `Frame` in the shader.
     struct Frame {
         var view = SIMD2<Float>(), origin = SIMD2<Float>(), size = SIMD2<Float>()
-        var time: Float = 0, head: Float = 0, tail: Float = -1, gust: Float = 1, dark: Float = 0, pixel: Float = 1, margin: Float = 0, seed: Float = 0
+        var time: Float = 0, head: Float = 0, tail: Float = -1, gust: Float = 1, dark: Float = 0, pixel: Float = 1, margin: Float = 0,
+            seed: Float = 0
     }
 
     /// The brush has passed everything once `head` gets here, and all has blown away once `tail` does.
@@ -100,7 +104,11 @@ final class FlagPaint {
         strokes.append(([0.9999, 0, end, 0.0085], [5, 0.2, 1, 0.05]))
         var drops: [(SIMD4<Float>, SIMD4<Float>)] = []
         for _ in 0..<Self.dropCount {
-            drops.append(([r(), 0.1 + 0.6 * r(), (r() - 0.35) * 0.1, (r() - 0.5) * 0.12], [0.014 * pow(r(), 2.4) + 0.004, r(), 0.16 + 0.2 * r(), 0]))
+            drops.append(
+                (
+                    [r(), 0.1 + 0.6 * r(), (r() - 0.35) * 0.1, (r() - 0.5) * 0.12],
+                    [0.014 * pow(r(), 2.4) + 0.004, r(), 0.16 + 0.2 * r(), 0]
+                ))
         }
         func buffer(_ a: [(SIMD4<Float>, SIMD4<Float>)]) -> MTLBuffer? {
             a.withUnsafeBytes { painter.device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared) }
@@ -111,13 +119,18 @@ final class FlagPaint {
 
     private static func texture(_ image: CGImage, _ painter: Painter) -> MTLTexture? {
         let w = 512, h = 320
-        guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let bytes = c.data else { return nil }
+        guard
+            let c = CGContext(
+                data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let bytes = c.data
+        else { return nil }
         c.interpolationQuality = .high
         c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: w, height: h, mipmapped: true)
         d.usage = [.shaderRead, .renderTarget]
-        guard let t = painter.device.makeTexture(descriptor: d), let b = painter.queue.makeCommandBuffer(), let blit = b.makeBlitCommandEncoder() else { return nil }
+        guard let t = painter.device.makeTexture(descriptor: d), let b = painter.queue.makeCommandBuffer(),
+            let blit = b.makeBlitCommandEncoder()
+        else { return nil }
         t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: bytes, bytesPerRow: w * 4)
         blit.generateMipmaps(for: t)
         blit.endEncoding()

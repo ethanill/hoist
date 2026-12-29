@@ -1,7 +1,7 @@
 // Pages, tabs and the way between them.
 import { brought } from './moved.js'; // first, as it tidies the address
 import { atlas, load, thumb } from './atlas.js';
-import { h } from './dom.js';
+import { h, unloaded } from './dom.js';
 import { mark, slide } from './glass.js';
 import { painter } from './painter.js';
 import { anyFlag, bite, turn } from './passage.js';
@@ -21,13 +21,20 @@ import { onStamps, progress } from './progress.js';
 
 const app = document.getElementById('app');
 /** The main pages, each with the tab it belongs to. */
-const mains = { flags: ['flags', indexPage], globe: ['flags', globePage], games: ['games', gamesPage], learn: ['games', learnPage], flaggle: ['games', flaggleHome], orienteering: ['games', orienteeringHome], generator: ['games', generatorPage], gauntlet: ['games', gauntletHome], passport: ['games', passportPage], about: ['about', aboutPage] };
+const mains = {
+  flags: ['flags', indexPage], globe: ['flags', globePage], games: ['games', gamesPage], learn: ['games', learnPage],
+  flaggle: ['games', flaggleHome], orienteering: ['games', orienteeringHome], generator: ['games', generatorPage],
+  gauntlet: ['games', gauntletHome], passport: ['games', passportPage], about: ['about', aboutPage],
+};
 const known = code => atlas.byCode.has(code);
 
 /** The Gauntlet has no way in until it is open, not even by its address. */
 const allowed = hash => /^#\/gauntlet\b/.test(hash) && progress.locked ? '#/games' : hash;
 
-/** A page is { el, title, tab?, night?, shown?(painted), arriving?(), enter?(swap), exit?(gone), gone?(), leave?(), news?(stamps) }. One with a tab keeps the tab bar, and one with `night` is dark whatever the reader has chosen. */
+/**
+ * A page is { el, title, tab?, night?, shown?(painted), arriving?(), enter?(swap), exit?(gone), gone?(), leave?(), news?(stamps) }.
+ * One with a tab keeps the tab bar, and one with `night` is dark whatever the reader has chosen.
+ */
 const roots = {};
 function build(hash) {
   const [, id = 'flags', a, b] = hash.split('/');
@@ -208,7 +215,7 @@ async function start() {
   try { await Promise.all([load(), lettering()]); } catch (e) {
     console.error(e);
     opening?.lift();
-    app.replaceChildren(h('div.page', null, h('div.empty', null, h('h2', null, 'The flags could not be loaded'), h('p', null, 'Check your connection, then try again.'), h('button.filled', { onclick: () => location.reload() }, 'Try again'))));
+    app.replaceChildren(h('div.page', null, unloaded('The flags', () => location.reload())));
     return;
   }
   if (brought) progress.receive(brought);
@@ -227,7 +234,10 @@ async function start() {
     if (matchMedia('(display-mode: standalone)').matches) {
       navigator.storage?.persist?.();
       const { active } = await navigator.serviceWorker.ready;
-      active.postMessage({ keep: atlas.countries.flatMap(c => [thumb(c.code), `data/art/${c.code}.json`]).concat(['flags', 'flags-dark', 'border-a', 'border-b'].map(f => `data/globe/${f}.webp`), ['tiles', ...atlas.regions.map(r => r.id)].map(f => `data/maps/${f}.json`), 'data/maps/sea.webp') });
+      const flags = atlas.countries.flatMap(c => [thumb(c.code), `data/art/${c.code}.json`]);
+      const globe = ['flags', 'flags-dark', 'border-a', 'border-b'].map(f => `data/globe/${f}.webp`);
+      const maps = ['tiles', ...atlas.regions.map(r => r.id)].map(f => `data/maps/${f}.json`);
+      active.postMessage({ keep: [...flags, ...globe, ...maps, 'data/maps/sea.webp'] });
     }
   }
 }

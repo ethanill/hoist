@@ -19,7 +19,9 @@ struct RootView: View {
 
     @State private var tab: Tab
     // What is open on each tab. Launch with "-open jp" to start at a flag, or "-open globe".
-    @State private var flag: [FlagStep] = UserDefaults.standard.string(forKey: "open").map { $0 == "globe" ? [.globe] : Atlas.shared.find($0).map { [.flag($0)] } ?? [] } ?? []
+    @State private var flag: [FlagStep] =
+        UserDefaults.standard.string(forKey: "open").map { $0 == "globe" ? [.globe] : Atlas.shared.find($0).map { [.flag($0)] } ?? [] }
+        ?? []
     @State private var game: [Game]
     @State private var opening: Bool
 
@@ -33,16 +35,18 @@ struct RootView: View {
     }
 
     var body: some View {
-        let painted = Binding(get: { tab }, set: { new in
-            guard new != tab else { return }
-            Passage.turn(keepsTabs: true) { tab = new }
-        })
+        let painted = Binding(
+            get: { tab },
+            set: { new in
+                guard new != tab else { return }
+                Passage.turn(keepsTabs: true) { tab = new }
+            })
         TabView(selection: painted) {
             IndexView(path: $flag).tabItem { Label("Flags", systemImage: "flag") }.tag(Tab.flags)
             GamesView(path: $game, browse: browse).tabItem { Label("Games", systemImage: "puzzlepiece") }.tag(Tab.games)
             AboutView().tabItem { Label("About", systemImage: "info.circle") }.tag(Tab.about)
         }
-        .tint(tab == .games && game.last == .gauntlet ? Beast.bone : nil) // for a menu that is over the beast
+        .tint(tab == .games && game.last == .gauntlet ? Beast.bone : nil)  // for a menu that is over the beast
         .overlay { if opening { Opening { opening = false }.ignoresSafeArea() } }
     }
 

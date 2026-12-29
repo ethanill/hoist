@@ -79,8 +79,7 @@ final class Atlas: @unchecked Sendable {
     func drawing(_ code: String) -> FlagDrawing {
         lock.withLock {
             if let d = drawings[code] { return d }
-            let url = Atlas.url("art/\(code)", "json")!
-            let d = FlagDrawing(try! JSONDecoder().decode(FlagArt.self, from: Data(contentsOf: url)))
+            let d = FlagDrawing(Atlas.load("art/\(code)", FlagArt.self))
             if drawings.count > 40 { drawings.removeAll() }
             drawings[code] = d
             return d
@@ -89,7 +88,7 @@ final class Atlas: @unchecked Sendable {
 
     static func load<T: Decodable>(_ name: String, _ type: T.Type) -> T {
         guard let url = url(name, "json"), let data = try? Data(contentsOf: url),
-              let value = try? JSONDecoder().decode(T.self, from: data)
+            let value = try? JSONDecoder().decode(T.self, from: data)
         else { fatalError("FlagData/\(name).json is missing or damaged. Run Tools/build_art.sh.") }
         return value
     }

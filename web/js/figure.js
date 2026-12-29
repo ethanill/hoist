@@ -1,5 +1,6 @@
 // A figure in ink, hauling up a flag hand over hand. One unit tall, its feet at 0, 0 and the pole at 0.47. Down is positive.
 // The app has the same figure in Figure.swift, and the tests hold the two together.
+import { clamp, smooth } from './maths.js';
 
 /** The paper a figure is drawn on, in the same units. */
 export const LEFT = -1.80, TOP = -1.24, WIDTH = 2.38, HEIGHT = 1.40, POLE = 0.47;
@@ -31,14 +32,12 @@ export const strokes = [
 ].map(([points, width, from, dry, loose]) => ({ points, width, from, dry, loose }));
 
 const { sin, cos, exp, floor, max, min, PI } = Math;
-export const clamp = (x, a = 0, b = 1) => min(max(x, a), b);
-export const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 
 /** How far down the pulling hand has come. Slow to start, as the weight goes on, and then all at once. */
-export function heave(f) { const u = clamp((f - 0.12) / 0.46); return u ** 1.8 * (2.8 - 1.8 * u); }
+function heave(f) { const u = clamp((f - 0.12) / 0.46); return u ** 1.8 * (2.8 - 1.8 * u); }
 
 /** How far the body is thrown back. It goes just before the hand does, hangs there, and rocks up for the next pull. */
-export function weight(x) {
+function weight(x) {
   if (x < 0) return -0.22 * sin(clamp((x + 0.5) / 0.5) * PI); // a stretch up before the first
   if (x >= PULLS) return smooth(0, 0.8, x - PULLS) * (0.30 + 0.05 * sin((x - PULLS) * 1.5));
   const f = x - floor(x), over = f > 0.52 ? sin((f - 0.52) * 17) * exp(-(f - 0.52) * 9) * 0.13 : 0;
@@ -59,7 +58,8 @@ export function hands(x) {
   x = max(x, 0);
   const k = floor(x), f = x - k, pulling = [ROPE, HIGH + (LOW - HIGH) * min(heave(f), 1)];
   // The other lets go low down, swings out and up, and takes hold again at the top.
-  const u = smooth(0.10, 0.97, f), v = 1 - u, path = [[ROPE, LOW], [0.20, LOW + 0.16], [0.26, HIGH + 0.02], [ROPE, HIGH]], part = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u];
+  const u = smooth(0.10, 0.97, f), v = 1 - u, path = [[ROPE, LOW], [0.20, LOW + 0.16], [0.26, HIGH + 0.02], [ROPE, HIGH]];
+  const part = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u];
   const free = [0, 1].map(i => path.reduce((s, p, j) => s + p[i] * part[j], 0));
   return k % 2 ? [free, pulling, 1] : [pulling, free, 0];
 }
@@ -74,7 +74,8 @@ function drift(x, k) {
 
 function arm(x, i) {
   const hand = hands(x)[i], s = shoulder(weight(x)), S = [s[0] + (i ? 0.02 : 0.03), s[1] - (i ? 0.71 : 0.745)];
-  const a = 0.30, b = 0.31, tx = hand[0] - S[0], ty = hand[1] - S[1], d = max(Math.hypot(tx, ty), 1e-6), D = min(d, a + b - 0.004), along = (a * a - b * b + D * D) / (2 * D);
+  const a = 0.30, b = 0.31, tx = hand[0] - S[0], ty = hand[1] - S[1], d = max(Math.hypot(tx, ty), 1e-6), D = min(d, a + b - 0.004);
+  const along = (a * a - b * b + D * D) / (2 * D);
   const nx = tx / d, ny = ty / d, side = Math.sqrt(max(a * a - along * along, 0)), down = nx >= 0 ? [-ny, nx] : [ny, -nx];
   return { shoulder: S, elbow: [S[0] + nx * along + down[0] * side, S[1] + ny * along + down[1] * side], hand };
 }

@@ -1,14 +1,23 @@
 // All the flag data except the artwork itself, which is fetched one flag at a time (see art.js).
 export const atlas = { countries: [], kit: {}, pairs: [], twins: [], fields: {}, stamps: [], passport: null, regions: [], byCode: new Map() };
 
-export async function load(read = p => fetch(`data/${p}.json`).then(r => { if (!r.ok) throw Error(`${p}: ${r.status}`); return r.json(); })) {
-  const [flags, kit, extra, regions] = await Promise.all(['flags', 'kit', 'extra', 'maps/regions'].map(read));
+/** Fetches a file from FlagData. */
+export async function fetched(name) {
+  const r = await fetch(`data/${name}`);
+  if (!r.ok) throw Error(`${name}: ${r.status}`);
+  return r;
+}
+export const read = async name => (await fetched(`${name}.json`)).json();
+
+export async function load(from = read) {
+  const [flags, kit, extra, regions] = await Promise.all(['flags', 'kit', 'extra', 'maps/regions'].map(p => from(p)));
   atlas.byCode = new Map(flags.map(c => [c.code, c]));
   for (const c of flags) {
     c.spokenName = spoken(c.name);
     c.letter = plain(c.name)[0].toUpperCase();
   }
-  Object.assign(atlas, { kit, regions, pairs: extra.pairs, twins: extra.twins, fields: extra.fields, stamps: extra.stamps, passport: extra.passport, countries: extra.order.map(c => atlas.byCode.get(c)) });
+  const { pairs, twins, fields, stamps, passport, order } = extra;
+  Object.assign(atlas, { kit, regions, pairs, twins, fields, stamps, passport, countries: order.map(c => atlas.byCode.get(c)) });
 }
 
 export const country = code => atlas.byCode.get(code);
@@ -23,7 +32,8 @@ function spoken(name) {
 
 /** The flag for today: the same all day, different tomorrow, every flag once per cycle. */
 export function today(now = new Date()) {
-  const day = Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(2001, 0, 1)) / 864e5), n = atlas.countries.length;
+  const date = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()), day = Math.round((date - Date.UTC(2001, 0, 1)) / 864e5);
+  const n = atlas.countries.length;
   return atlas.countries[(day * 83 % n + n) % n];
 }
 

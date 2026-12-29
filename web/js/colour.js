@@ -2,7 +2,7 @@
 import { atlas, country } from './atlas.js';
 import { cloth, drawing, PaintSheet } from './art.js';
 import { names } from './color.js';
-import { h, named, vector, wait } from './dom.js';
+import { bar, count, h, named, unloaded, vector, wait } from './dom.js';
 import { leave, rename } from './app.js';
 import { flagCanvas } from './flags.js';
 import { turn } from './passage.js';
@@ -18,7 +18,7 @@ export function uncoloured(besides) {
 
 export function colourPage(code) {
   const body = h('div.board'), tally = h('span.quiet');
-  const el = h('main.page.colour', { tabindex: '-1' }, h('header.bar', null, h('button.text', { onclick: () => leave('#/learn') }, 'Done'), named('True Colours', tally), h('span')), body);
+  const el = h('main.page.colour', { tabindex: '-1' }, bar(h('button.text', { onclick: () => leave('#/learn') }, 'Done'), named('True Colours', tally)), body);
   const page = { el, title: `Colour ${country(code).spokenName}`, leave: () => leave('#/learn') };
 
   async function deal() {
@@ -26,10 +26,7 @@ export function colourPage(code) {
     tally.textContent = `${progress.paintedCount} of ${atlas.countries.length} coloured`;
     body.replaceChildren(h('h1', null, c.spokenName));
     let d;
-    try { d = await drawing(code); } catch {
-      body.append(h('div.empty', null, h('p', null, 'This flag could not be loaded. Check your connection.'), h('button.filled', { onclick: deal }, 'Try again')));
-      return;
-    }
+    try { d = await drawing(code); } catch { return body.append(unloaded('This flag', deal)); }
     if (code !== c.code) return;
 
     const sheet = new PaintSheet(d), paint = new Map(), n = sheet.regions.length;
@@ -49,36 +46,53 @@ export function colourPage(code) {
           ctx.strokeStyle = colour;
           ctx.lineWidth = w * k;
           ctx.beginPath();
-          ctx.moveTo(x - arm, y - arm); ctx.lineTo(x + arm, y + arm); ctx.moveTo(x + arm, y - arm); ctx.lineTo(x - arm, y + arm);
+          ctx.moveTo(x - arm, y - arm);
+          ctx.lineTo(x + arm, y + arm);
+          ctx.moveTo(x + arm, y - arm);
+          ctx.lineTo(x - arm, y + arm);
           ctx.stroke();
         }
       }
     }
     function say() {
-      const left = n - paint.size;
       message.className = `message ${solved ? 'right' : wrong.size ? 'wrong' : ''}`;
-      message.textContent = solved ? (peeked ? `Right, but you peeked. Do it from memory to add ${c.spokenName} to your collection.` : `Spot on! ${c.spokenName} joins your collection.`)
-        : wrong.size ? (wrong.size === 1 ? 'Not quite. One area is wrong, marked with a cross.' : `Not quite. ${wrong.size} areas are wrong, marked with crosses.`)
-        : !brush ? 'Pick a colour, then tap where it goes.' : !left ? "All filled in. Think you've got it?" : left === 1 ? '1 area left' : `${left} areas left`;
-      flag.setAttribute('aria-label', solved ? `Finished flag of ${c.spokenName}` : `Uncoloured flag of ${c.spokenName}, ${paint.size} of ${n} areas coloured`);
+      message.textContent = progressMade();
+      flag.setAttribute('aria-label', solved ? `Finished flag of ${c.spokenName}`
+        : `Uncoloured flag of ${c.spokenName}, ${paint.size} of ${n} areas coloured`);
       check.disabled = paint.size < n;
-      areas.replaceChildren(...(brush ? sheet.regions.map((_, i) => h('button', { onclick: () => put(i) }, `Colour area ${i + 1} ${called.get(brush)}`)) : []));
+      // For anyone who cannot see where to tap.
+      const area = (_, i) => h('button', { onclick: () => put(i) }, `Colour area ${i + 1} ${called.get(brush)}`);
+      areas.replaceChildren(...(brush ? sheet.regions.map(area) : []));
+    }
+    function progressMade() {
+      if (solved && peeked) return `Right, but you peeked. Do it from memory to add ${c.spokenName} to your collection.`;
+      if (solved) return `Spot on! ${c.spokenName} joins your collection.`;
+      if (wrong.size === 1) return 'Not quite. One area is wrong, marked with a cross.';
+      if (wrong.size) return `Not quite. ${wrong.size} areas are wrong, marked with crosses.`;
+      if (!brush) return 'Pick a colour, then tap where it goes.';
+      const left = n - paint.size;
+      return left ? `${count(left, 'area')} left` : "All filled in. Think you've got it?";
     }
     function put(r) { paint.set(r, brush); wrong.delete(r); canvas.redraw(); say(); }
     flag.addEventListener('click', e => {
       if (solved || !brush) return;
-      const b = canvas.getBoundingClientRect(), k = sheet.w / b.width, r = sheet.regionAt((e.clientX - b.left) * k, (e.clientY - b.top) * k, 9 * k);
+      const b = canvas.getBoundingClientRect(), k = sheet.w / b.width;
+      const r = sheet.regionAt((e.clientX - b.left) * k, (e.clientY - b.top) * k, 9 * k);
       if (r !== null) put(r);
     });
 
-    const swatches = h('div.swatches', { role: 'group', 'aria-label': 'Colours' }, colours.map(c => h('button', { 'aria-label': called.get(c), 'aria-pressed': 'false', style: { '--c': c }, onclick(e) {
+    const swatch = c => h('button', { 'aria-label': called.get(c), 'aria-pressed': 'false', style: { '--c': c }, onclick(e) {
       brush = c;
       for (const b of swatches.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
       say();
-    } })));
-    const peek = on => { if (on) peeked = true; flag.classList.toggle('peeking', on); hold.classList.toggle('down', on); };
-    const hold = h('button.soft', { onpointerdown(e) { hold.setPointerCapture(e.pointerId); peek(true); }, onpointerup: () => peek(false), onpointercancel: () => peek(false),
-      onkeydown(e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) peek(true); }, onkeyup: () => peek(false), onblur: () => peek(false), oncontextmenu: e => e.preventDefault() }, 'Hold to peek');
+    } });
+    const swatches = h('div.swatches', { role: 'group', 'aria-label': 'Colours' }, colours.map(swatch));
+    const peek = on => { if (on) peeked = true; flag.classList.toggle('peeking', on); hold.classList.toggle('down', on); }, stop = () => peek(false);
+    const hold = h('button.soft', {
+      onpointerdown(e) { hold.setPointerCapture(e.pointerId); peek(true); },
+      onkeydown(e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) peek(true); },
+      onpointerup: stop, onpointercancel: stop, onkeyup: stop, onblur: stop, oncontextmenu: e => e.preventDefault(),
+    }, 'Hold to peek');
     const check = h('button.filled', { async onclick() {
       wrong = new Set(sheet.regions.flatMap((r, i) => paint.get(i) === r.color ? [] : [i]));
       solved = !wrong.size;

@@ -36,7 +36,9 @@ final class GlobeHand {
             if abs(g.latitude - held.latitude) + abs(far) + abs(g.zoom - held.zoom) * 40 < 0.05 { goal = nil }
             moving = true
         } else if !fingers {
-            if idle, !still { held.longitude -= dt * 5 } // it turns west with the sun
+            if idle, !still {
+                held.longitude -= dt * 5
+            }  // it turns west with the sun
             else if abs(speed.x) + abs(speed.y) > 0.05 {
                 held.longitude += speed.x * dt
                 held.latitude += speed.y * dt
@@ -81,7 +83,8 @@ final class GlobeHand {
     }
     /// Lets go, moving this many points a second.
     func flick(_ x: Double, _ y: Double) {
-        let d = degrees(x, y), close = min(held.zoom, 1), small = World.small(held.zoom), sideways = (150 - 110 * close) * small, up = (45 - 25 * close) * small
+        let d = degrees(x, y), close = min(held.zoom, 1), small = World.small(held.zoom), sideways = (150 - 110 * close) * small,
+            up = (45 - 25 * close) * small
         speed = (Figure.clamp(d.0, -sideways, sideways), Figure.clamp(d.1, -up, up))
     }
     func zoom(_ to: Double) {
@@ -126,8 +129,9 @@ struct GlobeView: View {
             .background(Theme.paper.ignoresSafeArea())
             .overlay(alignment: .bottom) {
                 ZStack(alignment: .bottom) {
-                    if let chosen { card(chosen).transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
-                    else if hand.idle {
+                    if let chosen {
+                        card(chosen).transition(still ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    } else if hand.idle {
                         Text("Drag to spin, pinch to zoom, tap a flag")
                             .font(.subheadline)
                             .foregroundStyle(Theme.haze)
@@ -158,14 +162,27 @@ struct GlobeView: View {
 
     private func card(_ c: Country) -> some View {
         let words = VStack(alignment: .leading, spacing: 2) {
-            Text(c.spokenName).font(.bodoni(25, relativeTo: .title2)).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+            Text(c.spokenName).font(.bodoni(25, relativeTo: .title2)).foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
             Text(c.capital).font(.subheadline).foregroundStyle(Theme.haze)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        let button = Button { open(c) } label: { Text("See this flag").padding(.horizontal, 16) }.buttonStyle(FilledButton())
+        let button = Button {
+            open(c)
+        } label: {
+            Text("See this flag").padding(.horizontal, 16)
+        }.buttonStyle(FilledButton())
         return Group {
-            if type.isAccessibilitySize { VStack(spacing: 12) { words; button } } else { HStack(spacing: 12) { words; button.fixedSize() } }
+            if type.isAccessibilitySize {
+                VStack(spacing: 12) {
+                    words; button
+                }
+            } else {
+                HStack(spacing: 12) {
+                    words; button.fixedSize()
+                }
+            }
         }
         .padding(EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 14))
         .background(CardPaper())
@@ -212,7 +229,9 @@ struct GlobeCanvas: UIViewRepresentable {
             shade()
             registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (v: Canvas, _) in v.shade() }
             stage.picture = { [weak self] in self?.step($0) }
-            let pan = UIPanGestureRecognizer(target: self, action: #selector(pan)), pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch)), tap = UITapGestureRecognizer(target: self, action: #selector(tap))
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(pan)),
+                pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch)),
+                tap = UITapGestureRecognizer(target: self, action: #selector(tap))
             pan.maximumNumberOfTouches = 2
             pan.allowedScrollTypesMask = .continuous
             for g in [pan, pinch, tap] { g.delegate = self; addGestureRecognizer(g) }
@@ -256,7 +275,10 @@ struct GlobeCanvas: UIViewRepresentable {
             guard !hand.flying, let world = Globe.shared.world else { return nil }
             if hand.step(stage.still ? 1.0 / 60 : dt, still: stage.still), stage.still { DispatchQueue.main.async { self.wake() } }
             let size = bounds.size, scale = stage.contentScaleFactor
-            if let r = hand.rise { return world.raising(r.man, r.clock, to: .at(world.men[r.man].home), time: hand.time, size: size, scale: scale, dark: stage.dark) }
+            if let r = hand.rise {
+                return world.raising(
+                    r.man, r.clock, to: .at(world.men[r.man].home), time: hand.time, size: size, scale: scale, dark: stage.dark)
+            }
             let v = world.held(hand.held, time: hand.time, size: size, scale: scale, dark: stage.dark, dock: .zero)
             // The captions go by where everything was in the last picture, which is close enough.
             captions.show(world, zoom: hand.held.zoom, star: hand.held.star, dark: stage.dark)
@@ -265,7 +287,9 @@ struct GlobeCanvas: UIViewRepresentable {
 
         // MARK: Touch
 
-        func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { a.view === self && b.view === self }
+        func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool {
+            a.view === self && b.view === self
+        }
 
         /// On the way in to a country, a touch only hurries it along.
         private func hurried(_ g: UIGestureRecognizer) -> Bool {
@@ -326,24 +350,35 @@ private final class Captions: UIView {
     override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; isAccessibilityElement = false }
     required init?(coder: NSCoder) { fatalError() }
 
-    private static let font = UIFont.systemFont(ofSize: min(UIFontMetrics(forTextStyle: .caption2).scaledValue(for: 11.5), 16), weight: .medium)
+    private static let font = UIFont.systemFont(
+        ofSize: min(UIFontMetrics(forTextStyle: .caption2).scaledValue(for: 11.5), 16), weight: .medium)
 
     /// Dark on a rim of paper, so that it can be read over anything.
     private func image(_ man: Int) -> UIImage {
         if let i = drawn[man] { return i }
         var lines = [""]
         for word in Atlas.shared[GlobePlace.all[man].code].spokenName.split(separator: " ") {
-            if !lines.last!.isEmpty, lines.last!.count + 1 + word.count > 15 { lines.append(String(word)) } else { lines[lines.count - 1] += (lines.last!.isEmpty ? "" : " ") + word }
+            if !lines.last!.isEmpty, lines.last!.count + 1 + word.count > 15 {
+                lines.append(String(word))
+            } else {
+                lines[lines.count - 1] += (lines.last!.isEmpty ? "" : " ") + word
+            }
         }
         let style = NSMutableParagraphStyle(), traits = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
         style.alignment = .center
         let ink = UIColor(Theme.ink).resolvedColor(with: traits), paper = UIColor(Theme.paper).resolvedColor(with: traits)
-        let text = lines.joined(separator: "\n") as NSString, plain: [NSAttributedString.Key: Any] = [.font: Self.font, .paragraphStyle: style, .foregroundColor: ink]
-        let size = text.boundingRect(with: CGSize(width: 300, height: 200), options: .usesLineFragmentOrigin, attributes: plain, context: nil).size, box = CGRect(x: 0, y: 0, width: ceil(size.width) + 6, height: ceil(size.height) + 6)
+        let text = lines.joined(separator: "\n") as NSString,
+            plain: [NSAttributedString.Key: Any] = [.font: Self.font, .paragraphStyle: style, .foregroundColor: ink]
+        let
+            size = text.boundingRect(
+                with: CGSize(width: 300, height: 200), options: .usesLineFragmentOrigin, attributes: plain, context: nil
+            ).size, box = CGRect(x: 0, y: 0, width: ceil(size.width) + 6, height: ceil(size.height) + 6)
         let i = UIGraphicsImageRenderer(size: box.size).image { c in
             c.cgContext.setLineJoin(.round)
             let inside = box.insetBy(dx: 3, dy: 3)
-            text.draw(with: inside, options: .usesLineFragmentOrigin, attributes: plain.merging([.strokeColor: paper, .strokeWidth: 30]) { $1 }, context: nil)
+            text.draw(
+                with: inside, options: .usesLineFragmentOrigin, attributes: plain.merging([.strokeColor: paper, .strokeWidth: 30]) { $1 },
+                context: nil)
             text.draw(with: inside, options: .usesLineFragmentOrigin, attributes: plain, context: nil)
         }
         drawn[man] = i
@@ -352,7 +387,8 @@ private final class Captions: UIView {
 
     func show(_ world: World, zoom: Double, star: Int?, dark: Bool) {
         if dark != self.dark { self.dark = dark; drawn = [:]; layers.values.forEach { $0.removeFromSuperlayer() }; layers = [:] }
-        let near = (bounds.width < bounds.height ? Figure.smooth(0.66, 0.86, zoom) : Figure.smooth(0.84, 0.97, zoom)) * (star == nil ? 1 : 0.35)
+        let near =
+            (bounds.width < bounds.height ? Figure.smooth(0.66, 0.86, zoom) : Figure.smooth(0.84, 0.97, zoom)) * (star == nil ? 1 : 0.35)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         var seen = Set<Int>()
@@ -361,13 +397,17 @@ private final class Captions: UIView {
                 // Where a figure has had to be small to fit, there is no room for a name either.
                 let k = near * Figure.smooth(0.72, 0.84, h.facing) * Figure.smooth(0.6, 0.8, h.fits)
                 if k <= 0 { continue }
-                let l = layers[h.man] ?? {
-                    let l = CALayer(), i = image(h.man)
-                    (l.contents, l.contentsScale, l.bounds, l.anchorPoint) = (i.cgImage, i.scale, CGRect(origin: .zero, size: i.size), CGPoint(x: 0.5, y: 0))
-                    layer.addSublayer(l)
-                    layers[h.man] = l
-                    return l
-                }()
+                let l =
+                    layers[h.man]
+                    ?? {
+                        let l = CALayer(), i = image(h.man)
+                        (l.contents, l.contentsScale, l.bounds, l.anchorPoint) = (
+                            i.cgImage, i.scale, CGRect(origin: .zero, size: i.size), CGPoint(x: 0.5, y: 0)
+                        )
+                        layer.addSublayer(l)
+                        layers[h.man] = l
+                        return l
+                    }()
                 l.position = world.place(h.foot, in: bounds.size)
                 l.opacity = Float(k)
                 seen.insert(h.man)
@@ -397,7 +437,7 @@ struct GlobeOrb: UIViewRepresentable {
         }
         required init?(coder: NSCoder) { fatalError() }
 
-        private func dress() { image = Atlas.url(traitCollection.userInterfaceStyle == .dark ? "globe/small-dark" : "globe/small", "webp").flatMap { UIImage(contentsOfFile: $0.path) } }
+        private func dress() { image = .bundled(traitCollection.userInterfaceStyle == .dark ? "globe/small-dark" : "globe/small") }
         override func didMoveToWindow() { super.didMoveToWindow(); if window != nil { Self.current = self } }
         override var intrinsicContentSize: CGSize { CGSize(width: 44, height: 44) }
     }

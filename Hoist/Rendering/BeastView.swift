@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The beast at the way into The Gauntlet. It fills the page, its eyes follow the reader, and its jaws are the button. It is put together from
-/// the parts sewn by Tools/make_patches.swift, which are three pixels to a point. Everything here is in points for a phone, and `scale` multiplies it.
+/// The beast at the way into The Gauntlet. It fills the page, its eyes follow the reader, and its jaws are the button. It is put together
+/// from the parts sewn by Tools/make_patches.swift, which are three pixels to a point. Everything here is in points for a phone, and
+/// `scale` multiplies it.
 enum Beast {
     static let eyes = CGSize(width: 300, height: 104), jaws = CGSize(width: 358, height: 148)
     static let bone = Color(RGB(hex: "#F3ECDD"))
@@ -11,8 +12,11 @@ enum Beast {
         guard let whole = parts[name]?.cgImage else { return UIImage() }
         return UIImage(cgImage: whole, scale: scale, orientation: .up)
     }
-    static let names = ["top-a", "top-b", "top-c", "top-d", "low-a", "low-b", "low-c", "low-d", "eye-l", "eye-r", "pupil", "twill", "fur", "frame", "wall-top", "wall-low", "cleared"]
-    private static let parts = Dictionary(uniqueKeysWithValues: names.map { ($0, Atlas.url("gauntlet/\($0)", "webp").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage()) })
+    static let names = [
+        "top-a", "top-b", "top-c", "top-d", "low-a", "low-b", "low-c", "low-d", "eye-l", "eye-r", "pupil", "twill", "fur", "frame",
+        "wall-top", "wall-low", "cleared"
+    ]
+    private static let parts = Dictionary(uniqueKeysWithValues: names.map { ($0, UIImage.bundled("gauntlet/\($0)")) })
 
     /// How it feels from one moment to the next. The eyes and the jaws are drawn from the same one, so that they keep time.
     final class Mood {
@@ -55,7 +59,8 @@ struct BeastBack: View {
     var body: some View {
         Canvas { c, size in
             c.scaleBy(x: scale, y: scale)
-            let w = size.width / scale, h = size.height / scale, at = CGPoint(x: eyes.x / scale, y: eyes.y / scale), all = CGRect(x: 0, y: 0, width: w, height: h)
+            let w = size.width / scale, h = size.height / scale, at = CGPoint(x: eyes.x / scale, y: eyes.y / scale),
+                all = CGRect(x: 0, y: 0, width: w, height: h)
             let head = Self.shape(w, at)
             c.fill(Path(all), with: .tiledImage(Image(uiImage: Beast.part("twill"))))
             c.drawLayer {
@@ -63,7 +68,8 @@ struct BeastBack: View {
                 $0.fill(head, with: .tiledImage(Image(uiImage: Beast.part("fur"))))
             }
             c.stroke(head, with: .color(Color(red: 0.63, green: 0.73, blue: 0.82).opacity(0.16)), lineWidth: 1.2)
-            let far = max(560, hypot(w / 2, h / 2) * 1.15), dusk = Gradient(colors: [.black.opacity(0), Color(red: 0.01, green: 0.02, blue: 0.035).opacity(0.62)])
+            let far = max(560, hypot(w / 2, h / 2) * 1.15),
+                dusk = Gradient(colors: [.black.opacity(0), Color(red: 0.01, green: 0.02, blue: 0.035).opacity(0.62)])
             c.fill(Path(all), with: .radialGradient(dusk, center: CGPoint(x: at.x, y: at.y + 234), startRadius: 120, endRadius: far))
         }
         .accessibilityHidden(true)
@@ -76,8 +82,10 @@ struct BeastBack: View {
         var path = Path()
         for i in 0..<n * 2 {
             let point = i % 2 == 1
-            let tuft: CGFloat = point ? 26 * .random(in: 0.55...1.45, using: &rng) : 0, lean: CGFloat = point ? .random(in: -0.01...0.01, using: &rng) : 0
-            let t = CGFloat(i) / CGFloat(n) * .pi + lean, p = CGPoint(x: eyes.x + cos(t) * (rx + tuft), y: eyes.y + 364 + sin(t) * (ry + tuft))
+            let tuft: CGFloat = point ? 26 * .random(in: 0.55...1.45, using: &rng) : 0,
+                lean: CGFloat = point ? .random(in: -0.01...0.01, using: &rng) : 0
+            let t = CGFloat(i) / CGFloat(n) * .pi + lean,
+                p = CGPoint(x: eyes.x + cos(t) * (rx + tuft), y: eyes.y + 364 + sin(t) * (ry + tuft))
             if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
         }
         path.closeSubpath()
@@ -106,7 +114,8 @@ struct BeastEyes: View {
 
     private func eye(_ context: GraphicsContext, _ f: CGFloat) {
         var c = context
-        let white = Beast.part(f < 0 ? "eye-l" : "eye-r"), pupil = Beast.part("pupil"), w = white.size.width, h = white.size.height, size: CGFloat = 1.06
+        let white = Beast.part(f < 0 ? "eye-l" : "eye-r"), pupil = Beast.part("pupil"), w = white.size.width, h = white.size.height,
+            size: CGFloat = 1.06
         c.translateBy(x: Beast.eyes.width / 2 + f * (w * size / 2 + 5), y: Beast.eyes.height / 2)
         c.scaleBy(x: size, y: size * max(0.04, mood.lid * (1 + mood.open * 0.05)))
         let all = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
@@ -116,7 +125,8 @@ struct BeastEyes: View {
             let x = mood.look.x * 62 / 3 - f * 8 / 3, y = 8.0 / 3 + mood.look.y * 22 / 3
             l.draw(Image(uiImage: pupil), at: CGPoint(x: x, y: y))
             // The brow is over them.
-            let dark = Color(red: 0.02, green: 0.03, blue: 0.05), shade = Gradient(stops: [.init(color: dark.opacity(0.62), location: 0.1), .init(color: dark.opacity(0), location: 0.55)])
+            let dark = Color(red: 0.02, green: 0.03, blue: 0.05),
+                shade = Gradient(stops: [.init(color: dark.opacity(0.62), location: 0.1), .init(color: dark.opacity(0), location: 0.55)])
             l.fill(Path(all), with: .linearGradient(shade, startPoint: CGPoint(x: 0, y: -h / 2), endPoint: CGPoint(x: 0, y: h / 2)))
         }
     }
@@ -142,23 +152,36 @@ struct BeastJaws: View {
     }
 
     private typealias Tooth = (x: CGFloat, name: String, size: CGFloat)
-    private static let top: [Tooth] = [(-0.93, "a", 0.72), (-0.79, "c", 0.86), (-0.625, "b", 0.8), (-0.47, "a", 0.82), (-0.315, "d", 0.8), (-0.157, "a", 0.78), (0, "d", 0.76),
-                                       (0.157, "a", 0.78), (0.315, "d", 0.8), (0.47, "a", 0.82), (0.625, "b", 0.8), (0.79, "c", 0.86), (0.93, "a", 0.72)]
-    private static let low: [Tooth] = [(-0.865, "c", 0.74), (-0.705, "b", 0.76), (-0.545, "a", 0.84), (-0.39, "d", 0.76), (-0.235, "a", 0.8), (-0.078, "d", 0.72),
-                                       (0.078, "a", 0.78), (0.235, "d", 0.74), (0.39, "a", 0.82), (0.545, "d", 0.78), (0.705, "b", 0.76), (0.865, "c", 0.74)]
+    private static let top: [Tooth] = [
+        (-0.93, "a", 0.72), (-0.79, "c", 0.86), (-0.625, "b", 0.8), (-0.47, "a", 0.82), (-0.315, "d", 0.8), (-0.157, "a", 0.78),
+        (0, "d", 0.76),
+        (0.157, "a", 0.78), (0.315, "d", 0.8), (0.47, "a", 0.82), (0.625, "b", 0.8), (0.79, "c", 0.86), (0.93, "a", 0.72)
+    ]
+    private static let low: [Tooth] = [
+        (-0.865, "c", 0.74), (-0.705, "b", 0.76), (-0.545, "a", 0.84), (-0.39, "d", 0.76), (-0.235, "a", 0.8), (-0.078, "d", 0.72),
+        (0.078, "a", 0.78), (0.235, "d", 0.74), (0.39, "a", 0.82), (0.545, "d", 0.78), (0.705, "b", 0.76), (0.865, "c", 0.74)
+    ]
 
     private func draw(_ c: GraphicsContext, open: CGFloat) {
         let middle = CGPoint(x: Beast.jaws.width / 2, y: Beast.jaws.height / 2), half: CGFloat = 167, lip: CGFloat = 8
         /// Where a lip is, from -1 to 1 across. `way` is 1 for the upper one and -1 for the lower.
         func edge(_ x: CGFloat, _ way: CGFloat) -> CGFloat { middle.y - way * (58 + open) * max(0, 1 - pow(abs(x), 12)).squareRoot() }
-        func line(_ way: CGFloat) -> [CGPoint] { (0...60).map { let x = CGFloat($0) / 30 - 1; return CGPoint(x: middle.x + x * half, y: edge(x, way)) } }
+        func line(_ way: CGFloat) -> [CGPoint] {
+            (0...60).map {
+                let x = CGFloat($0) / 30 - 1; return CGPoint(x: middle.x + x * half, y: edge(x, way))
+            }
+        }
         let up = line(1), down = line(-1)
-        let inside = Path { $0.addLines(up + down.reversed()); $0.closeSubpath() }, dark = Gradient(colors: [Color(RGB(hex: "#010203")), Color(RGB(hex: "#10161F"))])
+        let
+            inside = Path {
+                $0.addLines(up + down.reversed()); $0.closeSubpath()
+            }, dark = Gradient(colors: [Color(RGB(hex: "#010203")), Color(RGB(hex: "#10161F"))])
         c.fill(inside, with: .radialGradient(dark, center: middle, startRadius: 4, endRadius: half))
 
         for (way, kind, teeth) in [(CGFloat(-1), "low-", Self.low), (1, "top-", Self.top)] {
             for tooth in teeth {
-                let picture = Beast.part(kind + tooth.name), w = picture.size.width * tooth.size, h = picture.size.height * tooth.size, root = 9 * tooth.size
+                let picture = Beast.part(kind + tooth.name), w = picture.size.width * tooth.size, h = picture.size.height * tooth.size,
+                    root = 9 * tooth.size
                 let slope = atan((edge(tooth.x + 0.02, way) - edge(tooth.x - 0.02, way)) / (0.04 * half)) * 0.7
                 var t = c
                 t.translateBy(x: middle.x + tooth.x * half, y: edge(tooth.x, way) - 3 * way)
@@ -170,9 +193,13 @@ struct BeastJaws: View {
             func trace(_ by: CGFloat) -> Path { Path { $0.addLines(points.map { CGPoint(x: $0.x, y: $0.y + by) }) } }
             c.drawLayer {
                 $0.addFilter(.shadow(color: .black.opacity(0.7), radius: 2.5, y: way > 0 ? 3 : -2))
-                $0.stroke(trace(way * (1 - lip / 2)), with: .tiledImage(Image(uiImage: Beast.part("fur"))), style: StrokeStyle(lineWidth: lip, lineCap: .round, lineJoin: .round))
+                $0.stroke(
+                    trace(way * (1 - lip / 2)), with: .tiledImage(Image(uiImage: Beast.part("fur"))),
+                    style: StrokeStyle(lineWidth: lip, lineCap: .round, lineJoin: .round))
             }
-            c.stroke(trace(way > 0 ? 1 - lip : 1), with: .color(Color(red: 0.59, green: 0.69, blue: 0.78).opacity(0.22)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+            c.stroke(
+                trace(way > 0 ? 1 - lip : 1), with: .color(Color(red: 0.59, green: 0.69, blue: 0.78).opacity(0.22)),
+                style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
         }
     }
 }
@@ -198,10 +225,12 @@ struct BeastButton: View {
             // The cord has a rib every three points, so these are sizes that it goes into.
             let w = 360 * scale, h = 150 * scale, corner = 30 * scale
             ZStack {
-                Image(uiImage: Beast.part("fur", 3 / scale)).resizable(resizingMode: .tile).clipShape(.rect(cornerRadius: 27 * scale)).padding(1)
+                Image(uiImage: Beast.part("fur", 3 / scale)).resizable(resizingMode: .tile).clipShape(.rect(cornerRadius: 27 * scale))
+                    .padding(1)
                     .shadow(color: .black.opacity(0.55), radius: 6 * scale, y: 4 * scale)
                 BeastJaws(mood: mood, scale: scale, still: still)
-                Image(uiImage: Beast.part("frame", 3 / scale)).resizable(capInsets: EdgeInsets(top: corner, leading: corner, bottom: corner, trailing: corner), resizingMode: .tile)
+                Image(uiImage: Beast.part("frame", 3 / scale))
+                    .resizable(capInsets: EdgeInsets(top: corner, leading: corner, bottom: corner, trailing: corner), resizingMode: .tile)
                 configuration.label
                     .font(.bodoni(46 * scale, relativeTo: .title))
                     .lineLimit(1)

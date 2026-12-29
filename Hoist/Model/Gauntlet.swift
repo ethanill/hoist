@@ -18,7 +18,7 @@ struct Gauntlet {
 
     /// What is still to be done before it opens, or nil once it is open.
     static func locked(hard: Bool, maps done: Int) -> String? {
-        let left = max(0, maps - done), some = done == 0 ? "\(left) Orienteering maps" : left == 1 ? "1 more Orienteering map" : "\(left) more Orienteering maps"
+        let left = max(0, maps - done), some = "\(left)\(done == 0 ? "" : " more") Orienteering \(left == 1 ? "map" : "maps")"
         switch (hard, left) {
         case (true, 0): return nil
         case (true, _): return "Locked. Finish \(some) to open it."
@@ -30,7 +30,13 @@ struct Gauntlet {
     /// Any map, whether or not it has been finished before.
     let region: Region
     /// One round that is over: how each flag went, how many were got in the end, and how many mistakes that took.
-    struct Ended { let sheet: [FlaggleRound.Marked], got: Int, mistakes: Int }
+    struct Ended {
+        let sheet: [FlaggleRound.Marked], got: Int, mistakes: Int
+
+        init(sheet: [FlaggleRound.Marked], got: Int, mistakes: Int) { (self.sheet, self.got, self.mistakes) = (sheet, got, mistakes) }
+        init(_ r: FlaggleRound) { self.init(sheet: r.sheet, got: r.matched.count, mistakes: r.mistakes) }
+        init(_ r: PairRound) { self.init(sheet: r.sheet, got: r.got, mistakes: r.mistakes) }
+    }
     private(set) var rounds: [Ended] = []
     /// What the clock says. It runs on from round to round, and stops between them.
     private(set) var seconds = 0.0

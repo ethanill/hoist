@@ -92,11 +92,15 @@ private struct ColourBoard: View {
                         .foregroundStyle(Theme.ink)
                         .frame(maxWidth: .infinity, minHeight: 50)
                         .background(Theme.cloud.opacity(peeking ? 0.6 : 1), in: .rect(cornerRadius: 10))
-                        .gesture(DragGesture(minimumDistance: 0)
-                            .onChanged { _ in if !peeking { peeking = true; peeked = true } }
-                            .onEnded { _ in peeking = false })
+                        .gesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { _ in if !peeking { peeking = true; peeked = true } }
+                                .onEnded { _ in peeking = false }
+                        )
                         .accessibilityAddTraits(.isButton)
-                        .accessibilityAction { peeked = true; peeking.toggle() }
+                        .accessibilityAction {
+                            peeked = true; peeking.toggle()
+                        }
                     Button("Check", action: check).buttonStyle(FilledButton()).disabled(!complete)
                 }
                 .padding(20)
@@ -111,10 +115,14 @@ private struct ColourBoard: View {
 
     private var message: String {
         if solved {
-            return peeked ? "Right, but you peeked. Do it from memory to add \(country.spokenName) to your collection."
+            return peeked
+                ? "Right, but you peeked. Do it from memory to add \(country.spokenName) to your collection."
                 : "Spot on! \(country.spokenName) joins your collection."
         }
-        if !wrong.isEmpty { return wrong.count == 1 ? "Not quite. One area is wrong, marked with a cross." : "Not quite. \(wrong.count) areas are wrong, marked with crosses." }
+        if !wrong.isEmpty {
+            return wrong.count == 1
+                ? "Not quite. One area is wrong, marked with a cross." : "Not quite. \(wrong.count) areas are wrong, marked with crosses."
+        }
         if brush == nil { return "Pick a colour, then tap where it goes." }
         let left = sheet.regions.count - paint.count
         return left == 0 ? "All filled in. Think you've got it?" : left == 1 ? "1 area left" : "\(left) areas left"
@@ -149,11 +157,17 @@ private struct ColourBoard: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(solved ? "Finished flag of \(country.spokenName)" : "Uncoloured flag of \(country.spokenName), \(paint.count) of \(sheet.regions.count) areas coloured")
+        .accessibilityLabel(
+            solved
+                ? "Finished flag of \(country.spokenName)"
+                : "Uncoloured flag of \(country.spokenName), \(paint.count) of \(sheet.regions.count) areas coloured"
+        )
         .accessibilityActions {
             if let brush {
                 ForEach(sheet.regions.indices, id: \.self) { i in
-                    Button("Colour area \(i + 1) \(brush.name)") { paint[i] = brush; wrong.remove(i) }
+                    Button("Colour area \(i + 1) \(brush.name)") {
+                        paint[i] = brush; wrong.remove(i)
+                    }
                 }
             }
         }
@@ -178,7 +192,9 @@ private struct ColourBoard: View {
     private var swatches: some View {
         HStack(spacing: 10) {
             ForEach(palette, id: \.self) { c in
-                Button { brush = c } label: {
+                Button {
+                    brush = c
+                } label: {
                     Circle()
                         .fill(Color(c))
                         .strokeBorder(Theme.haze.opacity(0.6), lineWidth: 1)
@@ -202,7 +218,9 @@ private struct ColourBoard: View {
             solved = true
             if !still {
                 flying = true
-                Task { try? await Task.sleep(for: .seconds(2.2)); flying = false }
+                Task {
+                    try? await Task.sleep(for: .seconds(2.2)); flying = false
+                }
             }
             if !peeked { progress.markPainted(country.code) }
         }

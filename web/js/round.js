@@ -1,12 +1,21 @@
 // The rules of one round of Flaggle or Orienteering, and of The Gauntlet, with no drawing in them.
-import { atlas } from './atlas.js';
+import { atlas, country, plain } from './atlas.js';
 import { chance, pick, shuffled } from './random.js';
 
 /** `limit` is how many mistakes end a round early, so that guessing at everything gets nowhere. */
 export const levels = [
-  { id: 'easy', count: 10, limit: 5, name: 'Easy', pool: 'the 99 most populous countries', note: 'Picked at random from the 99 most populous countries' },
-  { id: 'medium', count: 25, limit: 10, name: 'Medium', pool: 'the 148 most populous countries', note: 'Spread evenly across the 148 most populous countries' },
-  { id: 'hard', count: 25, limit: 10, name: 'Hard', pool: 'the 50 least populous countries', note: 'Picked at random from the 50 least populous countries' }];
+  {
+    id: 'easy', count: 10, limit: 5, name: 'Easy', pool: 'the 99 most populous countries',
+    note: 'Picked at random from the 99 most populous countries',
+  },
+  {
+    id: 'medium', count: 25, limit: 10, name: 'Medium', pool: 'the 148 most populous countries',
+    note: 'Spread evenly across the 148 most populous countries',
+  },
+  {
+    id: 'hard', count: 25, limit: 10, name: 'Hard', pool: 'the 50 least populous countries',
+    note: 'Picked at random from the 50 least populous countries',
+  }];
 /** A round of Orienteering, on one of its maps. It plays by the rules of an easy round of Flaggle. */
 export const route = region => ({ ...region, count: 10, limit: 5 });
 
@@ -23,9 +32,8 @@ export function groups({ id, count, codes }) {
   return Array.from({ length: count }, (_, i) => ranked.slice(at(i), at(i + 1)));
 }
 
-const plain = code => atlas.byCode.get(code).spokenName.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 /** In the order a reader would look for them: by the name as it is shown, accents aside. */
-export const aToZ = codes => codes.map(c => [plain(c), c]).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(x => x[1]);
+export const aToZ = codes => codes.map(c => [plain(country(c).spokenName).toLowerCase(), c]).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(x => x[1]);
 
 export class Round {
   constructor(level, rng = chance) {
@@ -73,7 +81,8 @@ export const gauntlet = { chances: 10, pairs: 10, flags: 45, get maps() { return
 
 /** What is still to be done before The Gauntlet opens, or null once it is open. */
 export function locked(hard, done) {
-  const left = Math.max(0, gauntlet.maps - done), some = done === 0 ? `${left} Orienteering maps` : left === 1 ? '1 more Orienteering map' : `${left} more Orienteering maps`;
+  const left = Math.max(0, gauntlet.maps - done);
+  const some = done === 0 ? `${left} Orienteering maps` : left === 1 ? '1 more Orienteering map' : `${left} more Orienteering maps`;
   if (hard) return left ? `Locked. Finish ${some} to open it.` : null;
   return left ? `Locked. Finish Flaggle on Hard and ${some}.` : 'Locked. Finish Flaggle on Hard to open it.';
 }
@@ -128,7 +137,7 @@ export class PairRound {
   }
 }
 
-export const GAP = 8;
+const GAP = 8;
 /** Finds the biggest flag size at which every flag fits on screen at once. */
 export function boardFrames(count, W, H) {
   if (W <= 0 || H <= 0) return Array.from({ length: count }, () => ({ x: 0, y: 0, w: 0, h: 0 }));
@@ -146,3 +155,7 @@ export function boardFrames(count, W, H) {
 
 /** 83.4 becomes "1:23". */
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
+/** What a score comes to. Each mistake costs ten seconds, so guessing is never the fast way through. */
+export const total = s => s.seconds + s.mistakes * 10;
+/** And how that is shown. */
+export const timed = s => clock(total(s));

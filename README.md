@@ -18,7 +18,7 @@ Open `Hoist.xcodeproj` in Xcode 16 or later and run the `Hoist` scheme. To put i
 
     xcodebuild test -project Hoist.xcodeproj -scheme Hoist -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 
-Launch arguments open a screen directly: `-tab orienteering`, `-open ke` for a flag, `-open globe`.
+Launch arguments open a screen directly: `-tab orienteering`, `-open ke` for a flag, `-open globe`. To keep the code laid out alike, run `xcrun swift-format format -ipr Hoist HoistTests Tools`.
 
 ## Run the website
 
@@ -27,9 +27,9 @@ Launch arguments open a screen directly: `-tab orienteering`, `-open ke` for a f
     Tools/build_web.sh                          # builds it into build/web
     node --test web/test                        # checks that it agrees with the app
     python3 -m http.server 4173 -d build/web    # shows it at http://localhost:4173
-    Tools/publish_web.sh                        # builds, tests and puts it live
+    Tools/publish_web.sh                        # builds, tests and puts it live, once all is committed
 
-The rules and the painting are written twice, in Swift under `Hoist` and in JavaScript under `web/js`, so change both.
+The rules and the painting are written twice, in Swift under `Hoist` and in JavaScript under `web/js`, so change both. A new script needs only to be imported: the build adds it to what is loaded first and kept for use offline.
 
 The live site is served from `ethanill/hoist-web`, which holds only the built files. `moved` is the page at the old address, `flags.ethanillingworth.com`, which sends visitors on.
 

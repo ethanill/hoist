@@ -27,15 +27,25 @@ struct OrienteeringHome: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Ten flags, one map and a ticking clock. Plant each flag in its own country. Get one wrong and it costs you ten seconds and a chance.")
-                        .font(.body)
-                        .frame(maxWidth: 620, alignment: .leading)
+                    Text(
+                        "Ten flags, one map and a ticking clock. Plant each flag in its own country. Get one wrong and it costs you ten seconds and a chance."
+                    )
+                    .font(.body)
+                    .frame(maxWidth: 620, alignment: .leading)
                 }
                 Button("Surprise me") { play(Region.all.filter { $0 != last }.randomElement()!) }
                     .buttonStyle(FilledButton())
                     .frame(maxWidth: 420)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: narrowest), spacing: 14, alignment: .top)], alignment: .leading, spacing: 20) {
-                    ForEach(Region.all) { r in Button { play(r) } label: { tile(r) }.buttonStyle(.plain) }
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: narrowest), spacing: 14, alignment: .top)], alignment: .leading, spacing: 20
+                ) {
+                    ForEach(Region.all) { r in
+                        Button {
+                            play(r)
+                        } label: {
+                            tile(r)
+                        }.buttonStyle(.plain)
+                    }
                 }
                 .padding(.top, 4)
             }
@@ -45,7 +55,7 @@ struct OrienteeringHome: View {
             .frame(maxWidth: .infinity)
         }
         .paperPage()
-        .navigationTitle("") // the page says it, larger
+        .navigationTitle("")  // the page says it, larger
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $playing) { r in
             OrienteeringGame(region: r) {
@@ -72,7 +82,9 @@ struct OrienteeringHome: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([r.name, best.map { "Finished. \($0)" }, flawless ? "Flawless run" : nil].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityLabel(
+            [r.name, best.map { "Finished. \($0)" }, flawless ? "Flawless run" : nil].compactMap { $0 }.joined(separator: ". ")
+        )
         .accessibilityAddTraits(.isButton)
     }
 
@@ -85,11 +97,10 @@ struct OrienteeringHome: View {
         if flawless {
             // The ribbon has the room of a whole patch round it.
             let size = room.width * 0.76
-            Image(uiImage: Self.ribbon).resizable().frame(width: size, height: size).position(x: room.width / 2, y: room.height - size * 0.4)
+            Image(uiImage: Patch.ribbon).resizable().frame(width: size, height: size)
+                .position(x: room.width / 2, y: room.height - size * 0.4)
         }
     }
-
-    private static let ribbon = Atlas.url("levels/flawless", "png").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage()
 }
 
 /// A small picture of a map, from FlagData/maps/tiles.json.
@@ -104,12 +115,15 @@ private struct LittleMap: View {
     }
     private static let tiles = Atlas.load("maps/tiles", Tiles.self)
     /// Read from their letters once, and kept.
-    private static let shapes = tiles.maps.mapValues { t in (land: t.land.map { Path(CGPath.flag($0)) }, rest: Path(CGPath.flag(t.rest)), dots: t.dots) }
+    private static let shapes = tiles.maps.mapValues { t in
+        (land: t.land.map { Path(CGPath.flag($0)) }, rest: Path(CGPath.flag(t.rest)), dots: t.dots)
+    }
 
     var body: some View {
         Canvas { c, size in
             guard let t = Self.shapes[region.id] else { return }
-            let home = finished ? Theme.won : Theme.home, k = size.width / Self.tiles.w, small = CGAffineTransform(scaleX: k, y: k), even = FillStyle(eoFill: true)
+            let home = finished ? Theme.won : Theme.home, k = size.width / Self.tiles.w, small = CGAffineTransform(scaleX: k, y: k),
+                even = FillStyle(eoFill: true)
             func draw(_ p: Path, _ colour: Color) {
                 let p = p.applying(small)
                 c.stroke(p, with: .color(Theme.sea), lineWidth: 1.6)

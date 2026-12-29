@@ -24,87 +24,55 @@ enum Passage {
     static func turn(_ flag: Flag = .any, keepsTabs: Bool = false, to page: @escaping () -> Void) {
         // Someone moving about quickly should not have to wait for a flag each time.
         let hurried = window != nil || Date.now.timeIntervalSince(ended) < 0.6
-        guard !UIAccessibility.isReduceMotionEnabled, !hurried, let scene = activeScene, let old = scene.keyWindow,
-              let picture = old.snapshotView(afterScreenUpdates: false) else { return page() }
+        guard !UIAccessibility.isReduceMotionEnabled, !hurried, let old = Overlay.pages, let scene = old.windowScene,
+            let picture = old.snapshotView(afterScreenUpdates: false)
+        else { return page() }
 
-        let cloth: Cloth? = switch flag {
-        case .any: .any(besides: last)
-        case .only(let c): c
-        case .pageOwn: nil
-        }
+        let cloth: Cloth? =
+            switch flag {
+            case .any: .any(besides: last)
+            case .only(let c): c
+            case .pageOwn: nil
+            }
         last = cloth ?? last
         clears = .now + PassageView.length(cloth != nil)
-        let over = UIWindow(windowScene: scene)
-        over.windowLevel = .normal + 1
-        over.backgroundColor = .clear
-        over.isUserInteractionEnabled = false
-        over.accessibilityElementsHidden = true
-        let host = UIViewController()
-        over.rootViewController = host
+        let over = Overlay(over: scene)
         window = over
 
         // A sheet covers the tab bar, so there the brush goes all the way down.
         let bar = keepsTabs && old.rootViewController?.presentedViewController == nil ? old.tabBarTop : nil
         let sheet = PassageView(picture: picture, cloth: cloth, floor: bar, dark: old.traitCollection.userInterfaceStyle == .dark) {
-            over.isHidden = true
-            guard window === over else { return }
-            window = nil
-            ended = .now
+            finish(over)
         }
         sheet.frame = old.bounds
-        sheet.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        host.view.backgroundColor = .clear
-        host.view.addSubview(sheet)
-        over.isHidden = false
-
-        var plain = Transaction()
-        plain.disablesAnimations = true
-        withTransaction(plain, page)
+        over.show(sheet)
+        Overlay.swap(page)
     }
 
-    /// The way into The Gauntlet. The beast on the old page opens wide, fangs shut over everything from above and below, and they part on the new page.
+    /// The way into The Gauntlet. The beast on the old page opens wide, fangs shut over everything from above and below, and they part on
+    /// the new page.
     static func bite(to page: @escaping () -> Void) {
-        guard !UIAccessibility.isReduceMotionEnabled, window == nil, let scene = activeScene, let old = scene.keyWindow else { return page() }
+        guard !UIAccessibility.isReduceMotionEnabled, window == nil, let old = Overlay.pages, let scene = old.windowScene else {
+            return page()
+        }
         clears = .now + BiteView.length
-        let over = UIWindow(windowScene: scene)
-        over.windowLevel = .normal + 1
-        over.backgroundColor = .clear
-        over.accessibilityElementsHidden = true
-        let host = UIViewController(), view = BiteView(frame: old.bounds)
-        over.rootViewController = host
-        host.view.backgroundColor = .clear
-        host.view.addSubview(view)
+        let over = Overlay(over: scene, touches: true), jaws = BiteView(frame: old.bounds)
         window = over
-        over.isHidden = false
-        view.run {
-            var plain = Transaction()
-            plain.disablesAnimations = true
-            withTransaction(plain, page)
+        over.show(jaws)
+        jaws.run {
+            Overlay.swap(page)
         } parting: {
             over.isUserInteractionEnabled = false
         } done: {
-            over.isHidden = true
-            guard window === over else { return }
-            window = nil
-            ended = .now
+            finish(over)
         }
     }
 
-    private static var activeScene: UIWindowScene? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-    }
-}
-
-extension UIView {
-    /// Where the tab bar begins, if there is one along the bottom.
-    var tabBarTop: CGFloat? {
-        if let bar = self as? UITabBar, !bar.isHidden, let window {
-            let f = bar.convert(bar.bounds, to: window)
-            return f.minY > window.bounds.height * 0.7 && f.minY < window.bounds.height ? f.minY : nil
-        }
-        for v in subviews { if let y = v.tabBarTop { return y } }
-        return nil
+    private static func finish(_ over: UIWindow) {
+        over.isHidden = true
+        guard window === over else { return }
+        window = nil
+        ended = .now
     }
 }
 
@@ -140,13 +108,7 @@ private final class PassageView: UIView {
             return CGRect(x: v.width / 2 - w * 0.6, y: v.height * 0.44 - h / 2, width: w, height: h)
         }
         addSubview(stage)
-        if let floor {
-            let fade = CAGradientLayer()
-            fade.frame = bounds
-            fade.colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
-            fade.locations = [0, NSNumber(value: Double(floor / bounds.height)), NSNumber(value: Double((floor + 8) / bounds.height))]
-            layer.mask = fade
-        }
+        if let floor { stop(at: floor) }
         link = CADisplayLink(target: self, selector: #selector(tick))
         link?.add(to: .main, forMode: .common)
         stage.show(cloth)
@@ -157,12 +119,11 @@ private final class PassageView: UIView {
     @objc private func tick(_ l: CADisplayLink) {
         clock += min(l.timestamp - (before ?? l.timestamp), 1.0 / 30)
         before = l.timestamp
-        func ease(_ x: Double) -> CGFloat { let x = min(max(x, 0), 1); return x * x * (3 - 2 * x) }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        (old.layer.mask as? BristleEdge)?.edge = ease(clock / Self.sweep)
+        (old.layer.mask as? BristleEdge)?.edge = Figure.smooth(0, Self.sweep, clock)
         // The wind gathers speed, so the paper goes faster and faster.
-        (paper.layer.mask as? BristleEdge)?.edge = pow(min(max((clock - Self.hold - 0.06) / 0.44, 0), 1), 1.5)
+        (paper.layer.mask as? BristleEdge)?.edge = pow(Figure.clamp((clock - Self.hold - 0.06) / 0.44, 0, 1), 1.5)
         CATransaction.commit()
         if clock > Self.hold, stage.isPaused == false { stage.show(nil) }
         if clock > Self.length(cloth != nil) {
@@ -191,7 +152,8 @@ private final class BiteView: UIView {
         addSubview(throat)
         for (i, wall) in walls.enumerated() {
             wall.frame = CGRect(x: -10, y: i == 0 ? 0 : frame.height - tall, width: w, height: tall)
-            let hide = UIImageView(image: Self.fur(CGSize(width: w, height: tall - fangs + 1), big, below: i == 1)), teeth = UIImageView(image: Self.teeth(CGSize(width: w, height: fangs), big, below: i == 1))
+            let hide = UIImageView(image: Self.fur(CGSize(width: w, height: tall - fangs + 1), big, below: i == 1)),
+                teeth = UIImageView(image: Self.teeth(CGSize(width: w, height: fangs), big, below: i == 1))
             hide.frame.origin.y = i == 0 ? 0 : fangs - 1
             teeth.frame.origin.y = i == 0 ? tall - fangs : 0
             wall.addSubview(hide)
@@ -203,13 +165,16 @@ private final class BiteView: UIView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    private func away(_ i: Int) -> CGAffineTransform { CGAffineTransform(translationX: 0, y: walls[i].bounds.height * (i == 0 ? -1.01 : 1.01)) }
+    private func away(_ i: Int) -> CGAffineTransform {
+        CGAffineTransform(translationX: 0, y: walls[i].bounds.height * (i == 0 ? -1.01 : 1.01))
+    }
 
     func run(shut: @escaping () -> Void, parting: @escaping () -> Void, done: @escaping () -> Void) {
         let thud = UIImpactFeedbackGenerator(style: .heavy)
         thud.prepare()
         UIView.animate(withDuration: 0.15, delay: Self.gape + 0.06) { self.throat.alpha = 1 }
-        let close = UIViewPropertyAnimator(duration: Self.snap, controlPoint1: CGPoint(x: 0.6, y: 0), controlPoint2: CGPoint(x: 1, y: 0.7)) { self.walls.forEach { $0.transform = .identity } }
+        let close = UIViewPropertyAnimator(duration: Self.snap, controlPoint1: CGPoint(x: 0.6, y: 0), controlPoint2: CGPoint(x: 1, y: 0.7))
+        { self.walls.forEach { $0.transform = .identity } }
         close.addCompletion { [self] _ in
             throat.alpha = 1
             thud.impactOccurred()
@@ -221,7 +186,9 @@ private final class BiteView: UIView {
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.held) { [self] in
                 parting()
                 UIView.animate(withDuration: 0.16) { self.throat.alpha = 0 }
-                let open = UIViewPropertyAnimator(duration: Self.part, controlPoint1: CGPoint(x: 0.5, y: 0), controlPoint2: CGPoint(x: 0.15, y: 1)) { self.walls.indices.forEach { self.walls[$0].transform = self.away($0) } }
+                let open = UIViewPropertyAnimator(
+                    duration: Self.part, controlPoint1: CGPoint(x: 0.5, y: 0), controlPoint2: CGPoint(x: 0.15, y: 1)
+                ) { self.walls.indices.forEach { self.walls[$0].transform = self.away($0) } }
                 open.addCompletion { _ in done() }
                 open.startAnimation()
             }
@@ -246,12 +213,18 @@ private final class BiteView: UIView {
             for x in stride(from: -20.0, to: size.width, by: w) { tile.draw(in: CGRect(x: x, y: 0, width: w, height: size.height)) }
             r.cgContext.setBlendMode(.sourceAtop)
             let root = 92 * big
-            shade(r.cgContext, [(0, 1), (0.06, 1), (0.14, 0.75), (0.48, 0), (1, 0)], from: below ? size.height : 0, to: below ? size.height - root : root)
+            shade(
+                r.cgContext, [(0, 1), (0.06, 1), (0.14, 0.75), (0.48, 0), (1, 0)], from: below ? size.height : 0,
+                to: below ? size.height - root : root)
         }
     }
 
     private static func shade(_ c: CGContext, _ stops: [(at: CGFloat, alpha: CGFloat)], from: CGFloat, to: CGFloat) {
-        guard let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: stops.map { gum.withAlphaComponent($0.alpha).cgColor } as CFArray, locations: stops.map(\.at)) else { return }
+        guard
+            let g = CGGradient(
+                colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
+                colors: stops.map { gum.withAlphaComponent($0.alpha).cgColor } as CFArray, locations: stops.map(\.at))
+        else { return }
         c.drawLinearGradient(g, start: CGPoint(x: 0, y: from), end: CGPoint(x: 0, y: to), options: [])
     }
 }
@@ -301,8 +274,10 @@ final class BristleEdge: CALayer {
             }
         }
         return px.withUnsafeMutableBytes {
-            CGContext(data: $0.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
+            CGContext(
+                data: $0.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
         }
     }()
 }

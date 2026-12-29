@@ -43,8 +43,9 @@ final class PaintSheet {
             let s = art.paths[i], path = drawing.paths[i], eo = s.eo != nil
             var stroked: CGPath?
             if s.s != nil {
-                stroked = path.copy(strokingWithWidth: s.w ?? 1, lineCap: s.lc == "round" ? .round : s.lc == "square" ? .square : .butt,
-                                    lineJoin: s.lj == "round" ? .round : s.lj == "bevel" ? .bevel : .miter, miterLimit: s.ml ?? 4)
+                stroked = path.copy(
+                    strokingWithWidth: s.w ?? 1, lineCap: s.lc == "round" ? .round : s.lc == "square" ? .square : .butt,
+                    lineJoin: s.lj == "round" ? .round : s.lj == "bevel" ? .bevel : .miter, miterLimit: s.ml ?? 4)
             }
             if let subs = split[i] {
                 for (k, sub) in path.subpaths.enumerated() {
@@ -80,7 +81,9 @@ final class PaintSheet {
         for piece in pieces.reversed() where piece.box.contains(p) {
             let s = drawing.art.paths[piece.shape]
             let hit = (piece.fill?.contains(p, using: piece.evenOdd ? .evenOdd : .winding) ?? false) || (piece.stroke?.contains(p) ?? false)
-            guard hit, (s.c ?? []).allSatisfy({ drawing.clips[$0].contains(p, using: drawing.art.clips[$0].eo == nil ? .winding : .evenOdd) }) else { continue }
+            guard hit,
+                (s.c ?? []).allSatisfy({ drawing.clips[$0].contains(p, using: drawing.art.clips[$0].eo == nil ? .winding : .evenOdd) })
+            else { continue }
             return piece.region
         }
         return nil
@@ -133,7 +136,9 @@ final class PaintSheet {
         return out.shuffled(using: &rng)
     }
 
-    private static let decoys = ["#ce1126", "#ffffff", "#000000", "#009b3a", "#fcd116", "#0038a8", "#5eb6e4", "#ff7900", "#7b1634", "#003d1f"].map(RGB.init(hex:))
+    private static let decoys = [
+        "#ce1126", "#ffffff", "#000000", "#009b3a", "#fcd116", "#0038a8", "#5eb6e4", "#ff7900", "#7b1634", "#003d1f"
+    ].map(RGB.init(hex:))
 }
 
 /// Small repeatable random source, so a round or a design can be rebuilt exactly.
@@ -168,12 +173,16 @@ extension PaintSheet {
             guard nx >= 0, ny >= 0, nx < w, ny < h, map[ny * w + nx] == map[y * w + x] else { return step / 2 }
             return room[ny * w + nx] + step
         }
-        for y in 0..<h { for x in 0..<w {
-            room[y * w + x] = min(near(x, y, -1, 0), near(x, y, 0, -1), near(x, y, -1, -1), near(x, y, 1, -1))
-        } }
-        for y in (0..<h).reversed() { for x in (0..<w).reversed() {
-            room[y * w + x] = min(room[y * w + x], near(x, y, 1, 0), near(x, y, 0, 1), near(x, y, 1, 1), near(x, y, -1, 1))
-        } }
+        for y in 0..<h {
+            for x in 0..<w {
+                room[y * w + x] = min(near(x, y, -1, 0), near(x, y, 0, -1), near(x, y, -1, -1), near(x, y, 1, -1))
+            }
+        }
+        for y in (0..<h).reversed() {
+            for x in (0..<w).reversed() {
+                room[y * w + x] = min(room[y * w + x], near(x, y, 1, 0), near(x, y, 0, 1), near(x, y, 1, 1), near(x, y, -1, 1))
+            }
+        }
 
         let anchors: [CGPoint] = regions.indices.map { r in
             if let best = map.indices.filter({ map[$0] == r }).max(by: { room[$0] < room[$1] }) { return spot(best % w, best / w) }
@@ -181,10 +190,13 @@ extension PaintSheet {
             let boxes = pieces.filter { $0.region == r }.compactMap { ($0.fill ?? $0.stroke)?.boundingBoxOfPath }
             for b in boxes {
                 for n in [5, 15, 45] {
-                    for y in 0..<n { for x in 0..<n {
-                        let p = CGPoint(x: b.minX + (Double(x) + 0.5) / Double(n) * b.width, y: b.minY + (Double(y) + 0.5) / Double(n) * b.height)
-                        if exact(p) == r { return p }
-                    } }
+                    for y in 0..<n {
+                        for x in 0..<n {
+                            let p = CGPoint(
+                                x: b.minX + (Double(x) + 0.5) / Double(n) * b.width, y: b.minY + (Double(y) + 0.5) / Double(n) * b.height)
+                            if exact(p) == r { return p }
+                        }
+                    }
                 }
             }
             return boxes.first.map { CGPoint(x: $0.midX, y: $0.midY) } ?? .zero

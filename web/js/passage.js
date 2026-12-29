@@ -4,6 +4,7 @@
 import { atlas, today } from './atlas.js';
 import { cloth } from './art.js';
 import { h } from './dom.js';
+import { clamp, smooth } from './maths.js';
 import { painter } from './painter.js';
 import { pick, Seeded } from './random.js';
 import { Stage, still } from './stage.js';
@@ -22,11 +23,11 @@ export function anyFlag(besides = last) {
 }
 
 /** Someone moving about quickly should not have to wait for a flag each time. */
-export const willPaint = () => !still() && !busy && performance.now() - ended > 600 && !document.hidden && !!painter();
+const willPaint = () => !still() && !busy && performance.now() - ended > 600 && !document.hidden && !!painter();
 
 /** The soft, uneven edge of a drying brush, as a mask. */
 let bristle;
-export function edge() {
+function edge() {
   if (bristle) return bristle;
   const c = document.createElement('canvas'), H = 520, rng = new Seeded(5);
   [c.width, c.height] = [EDGE, H];
@@ -34,10 +35,15 @@ export function edge() {
   knots.push(knots[0]);
   for (let y = 0; y < H; y++) {
     const k = y / H * 39, i = Math.floor(k), t = k - i, lag = (knots[i] * (1 - t) + knots[i + 1] * t) * 80 + rng.float() * 22;
-    for (let x = 0; x < EDGE; x++) { const a = Math.min(Math.max((x - lag) / 88, 0), 1); px.data[(y * EDGE + x) * 4 + 3] = a * a * (3 - 2 * a) * 255; }
+    for (let x = 0; x < EDGE; x++) px.data[(y * EDGE + x) * 4 + 3] = smooth(0, 88, x - lag) * 255;
   }
   ctx.putImageData(px, 0, 0);
   return bristle = `url(${c.toDataURL()})`;
+}
+/** A sheet of paper that a brush can draw across the page. */
+export function sheet() {
+  const style = { '--edge': edge() };
+  return h('div.paper', null, h('i.left', { style }), h('i.full'), h('i.right', { style }));
 }
 
 /**
@@ -48,8 +54,7 @@ export function edge() {
 export function turn({ flag, keepsTabs = false, swap, lift }) {
   if (!willPaint()) { clears = performance.now(); swap(); return false; }
   busy = true;
-  const paper = h('div.paper', null, h('i.left', { style: { '--edge': edge() } }), h('i.full'), h('i.right', { style: { '--edge': edge() } }));
-  const over = h(`div.passage${keepsTabs ? '.low' : ''}`, { 'aria-hidden': 'true' }, paper), W = innerWidth;
+  const paper = sheet(), over = h(`div.passage${keepsTabs ? '.low' : ''}`, { 'aria-hidden': 'true' }, paper), W = innerWidth;
   let stage = null;
   if (flag) {
     last = flag.key;
@@ -59,7 +64,7 @@ export function turn({ flag, keepsTabs = false, swap, lift }) {
     } });
     over.append(stage.el);
   }
-  const at = x => { paper.style.transform = `translate3d(${x}px,0,0)`; }, away = -(W + 2 * EDGE), ease = x => { x = Math.min(Math.max(x, 0), 1); return x * x * (3 - 2 * x); };
+  const at = x => { paper.style.transform = `translate3d(${x}px,0,0)`; }, away = -(W + 2 * EDGE);
   at(away);
   document.body.append(over);
   stage?.show(flag);
@@ -76,12 +81,19 @@ export function turn({ flag, keepsTabs = false, swap, lift }) {
     if (covered) cover();
     if (!flag && covered) return end();
     // The wind gathers speed, so the paper goes faster and faster.
-    at(covered ? -EDGE + (W + EDGE) * Math.min(Math.max((t - HOLD - 0.06) / 0.44, 0), 1) ** 1.5 : away + (W + EDGE) * ease(t / SWEEP));
+    at(covered ? -EDGE + (W + EDGE) * clamp((t - HOLD - 0.06) / 0.44) ** 1.5 : away + (W + EDGE) * smooth(0, SWEEP, t));
     if (t > HOLD) stage?.show(null);
     if (t > LENGTH) return end();
     requestAnimationFrame(tick);
   };
-  const end = () => { if (over.finished) return; over.finished = true; over.remove(); stage?.clear(); busy = false; ended = performance.now(); };
+  const end = () => {
+    if (over.finished) return;
+    over.finished = true;
+    over.remove();
+    stage?.clear();
+    busy = false;
+    ended = performance.now();
+  };
   requestAnimationFrame(tick);
   // If the browser draws very slowly, or stops part way as when the phone is locked, still arrive.
   setTimeout(() => { cover(); end(); }, 2000);
@@ -94,22 +106,24 @@ export function bite(swap) {
   if (still() || busy || document.hidden) { clears = performance.now(); swap(); return; }
   busy = true;
   const throat = h('i.throat'), jaws = [h('i.jaw.upper'), h('i.jaw.lower')], over = h('div.bite', { 'aria-hidden': 'true' }, throat, jaws);
-  const move = (el, frames, duration, more) => el.animate(frames, { duration, fill: 'both', ...more }).finished, away = i => `translateY(${i ? 101 : -101}%)`;
+  const move = (el, frames, duration, more) => el.animate(frames, { duration, fill: 'both', ...more }).finished;
+  const away = i => `translateY(${i ? 101 : -101}%)`;
   let swapped = false, ended = false;
   const cover = () => { if (!swapped) { swapped = true; clears = performance.now() + HELD + PART * 0.6; swap(); } };
   const end = () => { if (!ended) { ended = true; over.remove(); busy = false; } };
   // Big fangs for a big screen.
-  over.style.setProperty('--j', Math.min(Math.max(Math.min(innerHeight / 620, Math.max(1, innerWidth / 500)), 0.6), 1.7));
+  over.style.setProperty('--j', clamp(Math.min(innerHeight / 620, Math.max(1, innerWidth / 500)), 0.6, 1.7));
   document.body.append(over);
   (async () => {
     move(throat, { opacity: [0, 1] }, 150, { delay: GAPE + 60 });
-    await Promise.all(jaws.map((j, i) => move(j, { transform: [away(i), 'none'] }, SNAP, { delay: GAPE, easing: 'cubic-bezier(.6, 0, 1, .7)' })));
+    const shut = { delay: GAPE, easing: 'cubic-bezier(.6, 0, 1, .7)' }, open = { easing: 'cubic-bezier(.5, 0, .15, 1)' };
+    await Promise.all(jaws.map((j, i) => move(j, { transform: [away(i), 'none'] }, SNAP, shut)));
     cover();
     move(over, { translate: ['0 0', '0 9px', '-5px -7px', '4px 5px', '-2px -2px', '0 0'] }, 240);
     await new Promise(r => setTimeout(r, HELD));
     over.style.pointerEvents = 'none';
     move(throat, { opacity: [1, 0] }, 160);
-    await Promise.all(jaws.map((j, i) => move(j, { transform: ['none', away(i)] }, PART, { easing: 'cubic-bezier(.5, 0, .15, 1)' })));
+    await Promise.all(jaws.map((j, i) => move(j, { transform: ['none', away(i)] }, PART, open)));
     end();
   })();
   setTimeout(() => { cover(); end(); }, 2600);

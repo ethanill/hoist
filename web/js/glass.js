@@ -21,7 +21,7 @@ export function slide(tab) {
   nav.style.setProperty('--on', to);
   links.forEach((a, i) => a.classList.toggle('on', i === to));
   if (first) { drop.getBoundingClientRect(); drop.style.transition = ''; }
-  else if (!still()) drop.animate([{ scale: '1 1' }, { scale: '1.200 .880', offset: 0.3 }, { scale: '.960 1.050', offset: 0.68 }, { scale: '1 1' }], { duration: 520, easing: 'ease-out' });
+  else if (!still()) drop.animate({ scale: ['1 1', '1.200 .880', '.960 1.050', '1 1'], offset: [0, 0.3, 0.68, 1] }, { duration: 520, easing: 'ease-out' });
 }
 /** Says which tab the page that is showing belongs to. */
 export function mark(tab) {
@@ -39,7 +39,8 @@ function curves(W, H) {
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const dx = i + 0.5 - Math.min(Math.max(i + 0.5, r), W - r), dy = j + 0.5 - r, away = Math.hypot(dx, dy) || 1;
       const near = Math.min(Math.max(1 - (r - away) / BAND, 0), 1), lean = 1 - Math.sqrt(1 - near * near);
-      px.data.set(kind === 'way' ? [127.5 - 127.5 * dx / away * lean, 127.5 - 127.5 * dy / away * lean, 0, 255] : [255, 255, 255, 255 * Math.min(near * 1.8, 1)], (j * W + i) * 4);
+      const way = d => 127.5 - 127.5 * d / away * lean;
+      px.data.set(kind === 'way' ? [way(dx), way(dy), 0, 255] : [255, 255, 255, 255 * Math.min(near * 1.8, 1)], (j * W + i) * 4);
     }
     x.putImageData(px, 0, 0);
     return c.toDataURL();

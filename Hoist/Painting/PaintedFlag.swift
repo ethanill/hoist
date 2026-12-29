@@ -12,7 +12,10 @@ enum Cloth: Hashable {
         switch self {
         case .country(let code): FlagThumb.image(code).cgImage
         case .design(let r): Render.image(size: Mixer.size(r), width: 512, draw: Mixer.compose(r)).cgImage
-        case .blank: Render.image(size: CGSize(width: 3, height: 2), width: 48) { $0.setFillColor(gray: 1, alpha: 1); $0.fill(CGRect(x: 0, y: 0, width: 3, height: 2)) }.cgImage
+        case .blank:
+            Render.image(size: CGSize(width: 3, height: 2), width: 48) {
+                $0.setFillColor(gray: 1, alpha: 1); $0.fill(CGRect(x: 0, y: 0, width: 3, height: 2))
+            }.cgImage
         }
     }
 
@@ -83,6 +86,19 @@ struct HeaderFlag: View {
     }
 }
 
+extension MTKView {
+    /// Sets it up for the brush: clear all over, and at rest until there is something to see.
+    func clearForPaint() {
+        isOpaque = false
+        backgroundColor = .clear
+        clearColor = MTLClearColorMake(0, 0, 0, 0)
+        colorPixelFormat = Painter.format
+        sampleCount = Painter.samples
+        preferredFramesPerSecond = ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : 60
+        isPaused = true
+    }
+}
+
 /// Where painted flags are drawn. Runs only while there is something to see.
 final class FlagStage: MTKView, MTKViewDelegate {
     private struct Flying {
@@ -113,15 +129,9 @@ final class FlagStage: MTKView, MTKViewDelegate {
 
     init() {
         super.init(frame: .zero, device: nil)
-        isOpaque = false
-        backgroundColor = .clear
-        clearColor = MTLClearColorMake(0, 0, 0, 0)
-        colorPixelFormat = Painter.format
-        sampleCount = Painter.samples
+        clearForPaint()
         isUserInteractionEnabled = false
         isAccessibilityElement = false
-        isPaused = true
-        preferredFramesPerSecond = ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : 60
         delegate = self
         Task { [weak self] in
             guard let p = await Painter.load(), let self else { return }
@@ -184,10 +194,14 @@ final class FlagStage: MTKView, MTKViewDelegate {
         flying.removeAll { ($0.leaving ?? 0) >= blowTime }
 
         guard let pass = currentRenderPassDescriptor, let drawable = currentDrawable, let b = painter.queue.makeCommandBuffer(),
-              let e = b.makeRenderCommandEncoder(descriptor: pass) else { return }
+            let e = b.makeRenderCommandEncoder(descriptor: pass)
+        else { return }
         for f in flying {
             let r = hang(bounds.size, f.paint.aspect)
-            let p = still ? (head: Painter.far, tail: Float(-1)) : Self.progress(age: f.age, leaving: f.leaving, brushTime: brushTime, blowTime: blowTime)
+            let p =
+                still
+                ? (head: Painter.far, tail: Float(-1))
+                : Self.progress(age: f.age, leaving: f.leaving, brushTime: brushTime, blowTime: blowTime)
             var frame = Painter.Frame()
             frame.view = [Float(bounds.width), Float(bounds.height)]
             frame.origin = [Float(r.minX), Float(r.minY)]

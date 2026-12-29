@@ -1,5 +1,6 @@
 // A place where a painted flag flaps in the wind. Show another and the old one blows away as the new one is painted.
 // Decoration only: the accurate flag is always shown elsewhere, and screen readers skip these.
+import { clamp } from './maths.js';
 import { FAR, painter } from './painter.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), night = matchMedia('(prefers-color-scheme: dark)');
@@ -21,7 +22,7 @@ function wake(stage) {
 }
 for (const m of [calm, night]) m.addEventListener('change', () => document.querySelectorAll('canvas.stage').forEach(c => wake(c.stage)));
 
-const ease = x => { x = Math.min(Math.max(x, 0), 1); return x * x * (3 - 2 * x) * 0.6 + x * 0.4; };
+const ease = x => { x = clamp(x); return x * x * (3 - 2 * x) * 0.6 + x * 0.4; };
 
 export class Stage {
   constructor({ className = '', margin = 16, brushTime = 0.75, blowTime = 0.5, hang } = {}) {

@@ -41,7 +41,8 @@ extension Stamp {
             case .bent(let t, let radius, let size, let top, let out):
                 cg.setBlendMode(out && entry != nil ? .destinationOut : .normal)
                 // Letters one at a time, each turned to stand on the curve.
-                let letters = Self.fill(t, entry).map(String.init), wide = letters.map { Self.line($0, size).width + size * 0.1 }, all = wide.reduce(0, +)
+                let letters = Self.fill(t, entry).map(String.init), wide = letters.map { Self.line($0, size).width + size * 0.1 },
+                    all = wide.reduce(0, +)
                 var along = 0.0
                 for (letter, w) in zip(letters, wide) {
                     let a = (along + w / 2 - all / 2) / radius
@@ -59,8 +60,11 @@ extension Stamp {
         if ink == .gold {
             // Foil does not wear like ink. It catches the light.
             cg.setBlendMode(.sourceAtop)
-            let shine = CGGradient(colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colorComponents: Self.shine.flatMap { [1, 1, 1, $0.1] }, locations: Self.shine.map(\.0), count: Self.shine.count)!
-            cg.drawLinearGradient(shine, start: .zero, end: CGPoint(x: width, y: height * 0.8), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            let shine = CGGradient(
+                colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colorComponents: Self.shine.flatMap { [1, 1, 1, $0.1] },
+                locations: Self.shine.map(\.0), count: Self.shine.count)!
+            cg.drawLinearGradient(
+                shine, start: .zero, end: CGPoint(x: width, y: height * 0.8), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
             return
         }
         // The small gaps in the ink of a rubber stamp.
@@ -75,7 +79,9 @@ extension Stamp {
     }
 
     /// Where light falls across the foil, and how strongly.
-    private static let shine: [(CGFloat, CGFloat)] = [(0, 0.02), (0.22, 0.34), (0.36, 0.04), (0.55, 0), (0.7, 0.4), (0.82, 0.06), (1, 0.16)]
+    private static let shine: [(CGFloat, CGFloat)] = [
+        (0, 0.02), (0.22, 0.34), (0.36, 0.04), (0.55, 0), (0.7, 0.4), (0.82, 0.06), (1, 0.16)
+    ]
 
     private static func fill(_ t: String, _ entry: Entry?) -> String {
         t.replacingOccurrences(of: "{time}", with: entry?.time ?? "").replacingOccurrences(of: "{date}", with: entry?.date ?? "")
@@ -83,8 +89,13 @@ extension Stamp {
 
     private static func line(_ t: String, _ size: Double) -> (line: CTLine, width: Double) {
         let font = CTFontCreateWithName("AvenirNextCondensed-DemiBold" as CFString, size, nil)
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: t, attributes: [
-            NSAttributedString.Key(kCTFontAttributeName as String): font, NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true]))
+        let line = CTLineCreateWithAttributedString(
+            NSAttributedString(
+                string: t,
+                attributes: [
+                    NSAttributedString.Key(kCTFontAttributeName as String): font,
+                    NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true
+                ]))
         return (line, CTLineGetTypographicBounds(line, nil, nil, nil))
     }
 
@@ -116,7 +127,8 @@ struct StampPicture: View {
         let best = progress.best(stamp)
         let colour = (date == nil ? Theme.haze : Theme.ink(stamp.ink)).resolve(in: surroundings).cgColor
         VectorCanvas(size: CGSize(width: stamp.width, height: stamp.height)) {
-            stamp.draw(in: $0, colour: colour, entry: date.map { .init(time: best?.total.clock, date: Stamp.day($0, .abbreviated)?.uppercased()) })
+            stamp.draw(
+                in: $0, colour: colour, entry: date.map { .init(time: best?.total.clock, date: Stamp.day($0, .abbreviated)?.uppercased()) })
         }
         .aspectRatio(stamp.width / stamp.height, contentMode: .fit)
         .accessibilityHidden(true)
@@ -154,11 +166,11 @@ struct PassportCover: View {
     var body: some View {
         let u = type ?? unit
         VStack(spacing: 0) {
-            Text("Passport").font(.custom("BodoniSvtyTwoITCTT-Book", fixedSize: 58 * u))
+            Text("Passport").font(.bodoni(fixed: 58 * u))
             Spacer(minLength: 0)
             PassportCrest().frame(width: 170 * u, height: 170 * u)
             Spacer(minLength: 0)
-            Text("Hoist").font(.custom("BodoniSvtyTwoITCTT-Book", fixedSize: 34 * u))
+            Text("Hoist").font(.bodoni(fixed: 34 * u))
         }
         .lineLimit(1)
         .foregroundStyle(Theme.gilt)
@@ -180,10 +192,11 @@ struct PagePrint: View {
                 lines.addLines(stride(from: 0, through: W, by: 5).map { CGPoint(x: $0, y: y + sin($0 / 26 + y / 40) * 5) })
             }
             for k in 0..<9 {
-                lines.addLines((0...240).map { i in
-                    let a = Double(i) / 120 * .pi, r = min(W, H) * 0.4 * (0.74 + 0.26 * cos(a * 8 + Double(k) / 9 * .pi * 2))
-                    return CGPoint(x: W / 2 + r * cos(a), y: H / 2 + r * sin(a))
-                })
+                lines.addLines(
+                    (0...240).map { i in
+                        let a = Double(i) / 120 * .pi, r = min(W, H) * 0.4 * (0.74 + 0.26 * cos(a * 8 + Double(k) / 9 * .pi * 2))
+                        return CGPoint(x: W / 2 + r * cos(a), y: H / 2 + r * sin(a))
+                    })
             }
             ctx.stroke(lines, with: .color(Theme.haze.opacity(0.2)), lineWidth: 0.6)
         }

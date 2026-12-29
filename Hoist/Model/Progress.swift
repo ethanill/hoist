@@ -6,7 +6,13 @@ enum Difficulty: Int, CaseIterable, Identifiable, Codable {
     case easy = 1, medium, hard
     var id: Int { rawValue }
     var count: Int { self == .easy ? 10 : 25 }
-    var name: String { switch self { case .easy: "Easy"; case .medium: "Medium"; case .hard: "Hard" } }
+    var name: String {
+        switch self {
+        case .easy: "Easy";
+        case .medium: "Medium";
+        case .hard: "Hard"
+        }
+    }
     /// The stamp that shows its best time.
     var stamp: String { name.lowercased() }
 }
@@ -18,6 +24,11 @@ struct Score: Codable, Equatable {
     var total: Double { seconds + Double(mistakes) * 10 }
 }
 
+extension Double {
+    /// 83.4 becomes "1:23".
+    var clock: String { let s = Int(self); return "\(s / 60):" + String(format: "%02d", s % 60) }
+}
+
 /// Everything the app remembers between launches.
 @Observable
 final class Progress {
@@ -26,18 +37,37 @@ final class Progress {
         var boxes: [String: Int] = [:]
         var best: [Int: Score] = [:]
         var designs: [Recipe] = []
-        // Anything added since the first version has to be optional, or progress saved without it could not be read.
         /// Each stamp in the passport, with the day it was earned as "2026-12-26". Empty for one earned before days were kept.
-        var stamps: [String: String]?
+        var stamps: [String: String] = [:]
         /// Stamps that have not been seen in the passport yet.
-        var fresh: [String]?
+        var fresh: [String] = []
         /// The levels of Flaggle that have been finished without a mistake, whether or not that was the best time.
-        var flawless: Set<Int>?
+        var flawless: Set<Int> = []
         /// The best score on each map of Orienteering, and the maps that have been finished without a mistake.
-        var routes: [String: Score]?
-        var cleanRoutes: Set<String>?
+        var routes: [String: Score] = [:]
+        var cleanRoutes: Set<String> = []
         /// The best score in The Gauntlet.
         var gauntlet: Score?
+
+        init() {}
+
+        /// Read a part at a time. One that is damaged, or that an older version did not save, starts again without taking the rest with it.
+        init(from decoder: Decoder) throws {
+            let parts = try decoder.container(keyedBy: CodingKeys.self)
+            func read<T: Decodable>(_ key: CodingKeys, _ part: inout T) {
+                if let saved = try? parts.decode(T.self, forKey: key) { part = saved }
+            }
+            read(.painted, &painted)
+            read(.boxes, &boxes)
+            read(.best, &best)
+            read(.designs, &designs)
+            read(.stamps, &stamps)
+            read(.fresh, &fresh)
+            read(.flawless, &flawless)
+            read(.routes, &routes)
+            read(.cleanRoutes, &cleanRoutes)
+            gauntlet = try? parts.decode(Score.self, forKey: .gauntlet)
+        }
     }
 
     private static let key = "progress"
@@ -48,18 +78,18 @@ final class Progress {
         self.store = store
         saved = store.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
         // The top prize was once for finishing Flaggle on Hard. It is for The Gauntlet now, and has to be won there.
-        if saved.gauntlet == nil, saved.stamps?[Stamp.prize] != nil || saved.fresh?.contains(Stamp.prize) == true {
+        if saved.gauntlet == nil, stamps[Stamp.prize] != nil || freshStamps.contains(Stamp.prize) {
             var s = saved
-            s.stamps?[Stamp.prize] = nil
-            s.fresh?.removeAll { $0 == Stamp.prize }
+            s.stamps[Stamp.prize] = nil
+            s.fresh.removeAll { $0 == Stamp.prize }
             saved = s
         }
         // What was done before there was a passport, or a stamp for it, counts too, but nobody knows the day.
         let due = Stamp.due(done).filter { stamps[$0] == nil }
-        if saved.stamps == nil || !due.isEmpty {
+        if !due.isEmpty {
             var s = saved
-            s.stamps = stamps.merging(due.map { ($0, "") }) { old, _ in old }
-            s.fresh = freshStamps + due
+            for id in due { s.stamps[id] = "" }
+            s.fresh += due
             saved = s
         }
     }
@@ -81,13 +111,13 @@ final class Progress {
     // Flaggle
     func best(_ d: Difficulty) -> Score? { saved.best[d.rawValue] }
     /// A best time without a mistake counts too, as only that was saved at first.
-    func flawless(_ d: Difficulty) -> Bool { saved.flawless?.contains(d.rawValue) == true || best(d)?.mistakes == 0 }
+    func flawless(_ d: Difficulty) -> Bool { saved.flawless.contains(d.rawValue) || best(d)?.mistakes == 0 }
     /// Returns true when this is a new best.
     @discardableResult
     func record(_ score: Score, _ d: Difficulty) -> Bool {
         let old = saved.best[d.rawValue], isBest = old.map { score.total < $0.total } ?? true
         // Before a new best takes the place of the old one, which may have been the flawless round.
-        if score.mistakes == 0 || flawless(d) { saved.flawless = (saved.flawless ?? []).union([d.rawValue]) }
+        if score.mistakes == 0 || flawless(d) { saved.flawless.insert(d.rawValue) }
         if isBest { saved.best[d.rawValue] = score }
         var now = done
         now.round = (d, score)
@@ -97,26 +127,23 @@ final class Progress {
     }
 
     // Orienteering
-    func best(_ r: Region) -> Score? { saved.routes?[r.id] }
-    func flawless(_ r: Region) -> Bool { saved.cleanRoutes?.contains(r.id) == true }
+    func best(_ r: Region) -> Score? { saved.routes[r.id] }
+    func flawless(_ r: Region) -> Bool { saved.cleanRoutes.contains(r.id) }
     /// Returns true when this is a new best.
     @discardableResult
     func record(_ score: Score, _ r: Region) -> Bool {
-        let isBest = best(r).map { score.total < $0.total } ?? true
-        var s = saved
-        if score.mistakes == 0 { s.cleanRoutes = (s.cleanRoutes ?? []).union([r.id]) }
-        let again = isBest && best(r) != nil
-        if isBest { s.routes = (s.routes ?? [:]).merging([r.id: score]) { $1 } }
-        saved = s
+        let old = best(r), isBest = old.map { score.total < $0.total } ?? true
+        if score.mistakes == 0 { saved.cleanRoutes.insert(r.id) }
+        if isBest { saved.routes[r.id] = score }
         // The stamp of a map shows the best time, as that of a level does.
-        stampWhatIsDue(again: again ? [r.id] : [])
+        stampWhatIsDue(again: isBest && old != nil ? [r.id] : [])
         return isBest
     }
 
     // The Gauntlet
     var gauntlet: Score? { saved.gauntlet }
     /// What is still to be done before it opens, or nil once it is open.
-    var gauntletLocked: String? { Gauntlet.locked(hard: best(.hard) != nil, maps: saved.routes?.count ?? 0) }
+    var gauntletLocked: String? { Gauntlet.locked(hard: best(.hard) != nil, maps: saved.routes.count) }
     /// What goes over its patch: a padlock until it is open, and a ribbon once it has been finished.
     var gauntletBadge: String? { gauntletLocked != nil ? "padlock" : gauntlet != nil ? "cleared" : nil }
     /// Returns true when this is a new best.
@@ -136,14 +163,18 @@ final class Progress {
 
     // The passport
     var done: Stamp.Done {
-        Stamp.Done(painted: saved.painted, known: knownCount, designs: saved.designs.count,
-                   best: Dictionary(uniqueKeysWithValues: Difficulty.allCases.compactMap { d in best(d).map { (d, $0) } }), routes: Set((saved.routes ?? [:]).keys), cleanRoutes: saved.cleanRoutes ?? [], gauntlet: saved.gauntlet != nil)
+        Stamp.Done(
+            painted: saved.painted, known: knownCount, designs: saved.designs.count,
+            best: Dictionary(uniqueKeysWithValues: Difficulty.allCases.compactMap { d in best(d).map { (d, $0) } }),
+            routes: Set(saved.routes.keys), cleanRoutes: saved.cleanRoutes, gauntlet: gauntlet != nil)
     }
     /// The time to go on a stamp, if it is one that shows a best time.
-    func best(_ s: Stamp) -> Score? { s.id == Stamp.prize ? gauntlet : Difficulty.allCases.first { $0.stamp == s.id }.flatMap { best($0) } ?? saved.routes?[s.id] }
+    func best(_ s: Stamp) -> Score? {
+        s.id == Stamp.prize ? gauntlet : Difficulty.allCases.first { $0.stamp == s.id }.flatMap { best($0) } ?? saved.routes[s.id]
+    }
     /// The day each stamp was earned. See `Saved.stamps`.
-    var stamps: [String: String] { saved.stamps ?? [:] }
-    var freshStamps: [String] { saved.fresh ?? [] }
+    var stamps: [String: String] { saved.stamps }
+    var freshStamps: [String] { saved.fresh }
     /// Stamps earned a moment ago, or stamped again with a better time, to tell the reader about.
     private(set) var news: [String] = []
 
@@ -164,8 +195,8 @@ final class Progress {
         var s = saved
         let day = Date.now.formatted(.iso8601.year().month().day())
         for id in ids {
-            s.stamps = (s.stamps ?? [:]).merging([id: day]) { $1 }
-            if s.fresh?.contains(id) != true { s.fresh = (s.fresh ?? []) + [id] }
+            s.stamps[id] = day
+            if !s.fresh.contains(id) { s.fresh.append(id) }
         }
         saved = s
     }

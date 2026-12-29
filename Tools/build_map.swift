@@ -20,7 +20,9 @@ struct Edge: Hashable {
     var ends: (Point, Point) { (Point(Double(a.x), Double(a.y)) / 1e5, Point(Double(b.x), Double(b.y)) / 1e5) }
 }
 var owners: [Edge: [String]] = [:]
-for (code, land) in lands { for r in land { for (p, q) in zip(r, r.dropFirst()) where p != q { owners[Edge(p, q), default: []].append(code) } } }
+for (code, land) in lands {
+    for r in land { for (p, q) in zip(r, r.dropFirst()) where p != q { owners[Edge(p, q), default: []].append(code) } }
+}
 /// The map is cut where the day changes and at the pole. Those cuts are not coasts.
 func cut(_ e: Edge) -> Bool { let (p, q) = e.ends; return (abs(p.x) > 179.99 && abs(q.x) > 179.99) || (p.y < -89.9 && q.y < -89.9) }
 let coasts = owners.filter { $0.value.count == 1 && !cut($0.key) }.map(\.key.ends), borders = owners.filter { Set($0.value).count > 1 }
@@ -29,7 +31,8 @@ let coasts = owners.filter { $0.value.count == 1 && !cut($0.key) }.map(\.key.end
 
 /// How far `p` is from a line between two points, in degrees.
 func away(_ p: Point, _ a: Point, _ b: Point, _ squash: Double) -> Double {
-    let s = Point(squash, 1), d = (b - a) * s, v = (p - a) * s, l = (d * d).sum(), t = l > 0 ? min(max((d * v).sum() / l, 0), 1) : 0, g = v - d * t
+    let s = Point(squash, 1), d = (b - a) * s, v = (p - a) * s, l = (d * d).sum(), t = l > 0 ? min(max((d * v).sum() / l, 0), 1) : 0,
+        g = v - d * t
     return (g * g).sum().squareRoot()
 }
 /// The point that looks like the middle of an outline: far from its edges, without straying from where its weight is.
@@ -39,38 +42,54 @@ func middle(_ r: [Point]) -> Point {
     for (p, q) in zip(r, r.dropFirst()) { let k = p.x * q.y - q.x * p.y; weight += (p + q) * k; sum += k }
     let centre = abs(sum) > 1e-9 ? weight / (3 * sum) : (b.low + b.high) / 2
     func edge(_ p: Point) -> Double { inside(p, r) ? zip(r, r.dropFirst()).reduce(1e9) { min($0, away(p, $1.0, $1.1, squash)) } : -1e9 }
-    let grid = (0...24).flatMap { i in (0...24).map { b.low + size * Point(Double(i), Double($0)) / 24 } }, enough = 0.45 * max(grid.map(edge).max()!, 0)
-    func score(_ p: Point) -> Double { let off = (p - centre) * Point(squash, 1); return min(edge(p), enough) - 0.5 * (off * off).sum().squareRoot() }
+    let grid = (0...24).flatMap { i in (0...24).map { b.low + size * Point(Double(i), Double($0)) / 24 } },
+        enough = 0.45 * max(grid.map(edge).max()!, 0)
+    func score(_ p: Point) -> Double {
+        let off = (p - centre) * Point(squash, 1); return min(edge(p), enough) - 0.5 * (off * off).sum().squareRoot()
+    }
     var best = centre, most = score(centre), step = size / 24
     for p in grid { let s = score(p); if s > most { (best, most) = (p, s) } }
     for _ in 0..<5 {
         step /= 2
         let from = best
-        for i in -2...2 { for j in -2...2 { let p = from + step * Point(Double(i), Double(j)), s = score(p); if s > most { (best, most) = (p, s) } } }
+        for i in -2...2 {
+            for j in -2...2 { let p = from + step * Point(Double(i), Double(j)), s = score(p); if s > most { (best, most) = (p, s) } }
+        }
     }
     return best
 }
 
-let source = "Tools/globe/places.txt", lines = try! String(contentsOfFile: source, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+let source = "Tools/globe/places.txt",
+    lines = try! String(contentsOfFile: source, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
 var stands: [(code: String, at: Point, size: Double)] = []
 var told: [String] = []
 let placed = lines.map { l -> String in
     var p = l.split(separator: " ").map(String.init)
-    guard !l.hasPrefix("#"), p.count > 3, let land = lands[p[0]] else { precondition(l.isEmpty || l.hasPrefix("#"), "no land for \(l)"); return l }
-    let was = Point(Double(p[2])!, Double(p[1])!), sizes = land.map(area), all = sizes.reduce(0, +), largest = sizes.indices.max { sizes[$0] < sizes[$1] }!
+    guard !l.hasPrefix("#"), p.count > 3, let land = lands[p[0]] else {
+        precondition(l.isEmpty || l.hasPrefix("#"), "no land for \(l)"); return l
+    }
+    let was = Point(Double(p[2])!, Double(p[1])!), sizes = land.map(area), all = sizes.reduce(0, +),
+        largest = sizes.indices.max { sizes[$0] < sizes[$1] }!
     // Kiribati opens the show, so its place is chosen.
     if p[0] == "ki" { stands.append((p[0], was, all)); return l }
     let home = land.indices.min { a, b in
-        func near(_ i: Int) -> Double { inside(was, land[i]) ? 0 : zip(land[i], land[i].dropFirst()).reduce(1e9) { min($0, away(was, $1.0, $1.1, cos(was.y * .pi / 180))) } }
+        func near(_ i: Int) -> Double {
+            inside(was, land[i])
+                ? 0 : zip(land[i], land[i].dropFirst()).reduce(1e9) { min($0, away(was, $1.0, $1.1, cos(was.y * .pi / 180))) }
+        }
         return near(a) < near(b)
     }!
     let at: Point
-    if sizes[largest] > 0.55 * all { at = middle(land[largest]) }
-    else if sizes[home] > 0.35 * all { at = middle(land[home]) }
-    else {
+    if sizes[largest] > 0.55 * all {
+        at = middle(land[largest])
+    } else if sizes[home] > 0.35 * all {
+        at = middle(land[home])
+    } else {
         // A scatter of islands: the middle of them all, counting across the day line if need be.
         let far = land.contains { box($0).high.x > 170 } && land.contains { box($0).low.x < -170 }
-        let sum = zip(land, sizes).reduce(Point.zero) { s, r in var m = middle(r.0); if far, m.x < 0 { m.x += 360 }; return s + m * r.1 }
+        let sum = zip(land, sizes).reduce(Point.zero) { s, r in
+            var m = middle(r.0); if far, m.x < 0 { m.x += 360 }; return s + m * r.1
+        }
         at = Point((sum.x / all + 540).truncatingRemainder(dividingBy: 360) - 180, sum.y / all)
     }
     stands.append((p[0], at, all))
@@ -103,7 +122,11 @@ func distances(_ edges: [(Point, Point)], most: Double) -> [Float] {
 }
 func write(_ px: [UInt8], _ name: String) {
     var px = px
-    let image = px.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)!.makeImage()! }
+    let image = px.withUnsafeMutableBytes {
+        CGContext(
+            data: $0.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W, space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: 0)!.makeImage()!
+    }
     let d = CGImageDestinationCreateWithURL(out.appendingPathComponent(name) as CFURL, "public.png" as CFString, 1, nil)!
     CGImageDestinationAddImage(d, image, nil)
     CGImageDestinationFinalize(d)
@@ -115,7 +138,9 @@ precondition(names.count < 255)
 func raster() -> [UInt8] {
     var ground = [UInt8](repeating: 0, count: W * H)
     ground.withUnsafeMutableBytes { bytes in
-        let c = CGContext(data: bytes.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)!
+        let c = CGContext(
+            data: bytes.baseAddress, width: W, height: H, bitsPerComponent: 8, bytesPerRow: W, space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: 0)!
         c.setShouldAntialias(false)
         for (i, land) in names.enumerated().map({ ($0 + 1, lands[$1]!) }) {
             c.setFillColor(gray: Double(i) / 255, alpha: 1)
@@ -132,13 +157,20 @@ let reach = 1.2, islet = 0.2
 var coast = distances(coasts, most: reach).enumerated().map { i, d in ground[i] > 0 ? d : -d }
 for s in stands where s.size < 0.15 {
     let y0 = Int((90 - s.at.y) * per), x0 = Int((s.at.x + 180) * per), squash = cos(s.at.y * .pi / 180), n = Int(per * (islet + reach)) + 1
-    for y in y0 - n...y0 + n { for x in x0 - Int(Double(n) / squash) - 1...x0 + Int(Double(n) / squash) + 1 where y >= 0 && y < H {
-        let d = Point((Double(x) + 0.5) / per - 180 - s.at.x, 90 - (Double(y) + 0.5) / per - s.at.y) * Point(squash, 1), i = y * W + ((x % W) + W) % W
-        coast[i] = max(coast[i], Float(islet - (d * d).sum().squareRoot()))
-    } }
+    for y in y0 - n...y0 + n {
+        for x in x0 - Int(Double(n) / squash) - 1...x0 + Int(Double(n) / squash) + 1 where y >= 0 && y < H {
+            let d = Point((Double(x) + 0.5) / per - 180 - s.at.x, 90 - (Double(y) + 0.5) / per - s.at.y) * Point(squash, 1),
+                i = y * W + ((x % W) + W) % W
+            coast[i] = max(coast[i], Float(islet - (d * d).sum().squareRoot()))
+        }
+    }
 }
 // Well away from the coast a rougher measure will do, which makes the picture smaller.
-write(coast.map { d in let v = min(max(Double(d) / reach, -1), 1) * 127, step = abs(d) > 0.35 ? 4.0 : 1; return UInt8(min((v / step).rounded() * step + 128, 255)) }, "land.png")
+write(
+    coast.map { d in
+        let v = min(max(Double(d) / reach, -1), 1) * 127, step = abs(d) > 0.35 ? 4.0 : 1;
+        return UInt8(min((v / step).rounded() * step + 128, 255))
+    }, "land.png")
 
 // Borders. The lands are painted in four colours, numbered 0 to 3, so that no two that touch share one. Each picture is for one half of
 // that number: light where it is 1 and dark where it is 0, so half grey runs exactly along the borders between the two, however closely
@@ -148,8 +180,14 @@ for o in borders.values { for a in o { for b in o where a != b { beside[a, defau
 var colour: [String: Int] = [:]
 func paint(_ left: Set<String>) -> Bool {
     // Whoever has the least choice goes first.
-    func choice(_ c: String) -> [Int] { let used = Set((beside[c] ?? []).compactMap { colour[$0] }); return (0..<4).filter { !used.contains($0) } }
-    guard let next = left.min(by: { a, b in let (p, q) = (choice(a).count, choice(b).count); return p != q ? p < q : (beside[a]!.count, a) > (beside[b]!.count, b) }) else { return true }
+    func choice(_ c: String) -> [Int] {
+        let used = Set((beside[c] ?? []).compactMap { colour[$0] }); return (0..<4).filter { !used.contains($0) }
+    }
+    guard
+        let next = left.min(by: { a, b in
+            let (p, q) = (choice(a).count, choice(b).count); return p != q ? p < q : (beside[a]!.count, a) > (beside[b]!.count, b)
+        })
+    else { return true }
     for k in choice(next) { colour[next] = k; if paint(left.subtracting([next])) { return true } }
     colour[next] = nil
     return false
@@ -160,16 +198,21 @@ ground = raster()
 // Just off the coast counts as the land it is beside, or a border would fray where it meets the sea.
 for _ in 0..<4 {
     let was = ground
-    for y in 1..<H - 1 { for x in 0..<W where was[y * W + x] == 0 {
-        ground[y * W + x] = [y * W + (x + 1) % W, y * W + (x + W - 1) % W, (y + 1) * W + x, (y - 1) * W + x].map { was[$0] }.max()!
-    } }
+    for y in 1..<H - 1 {
+        for x in 0..<W where was[y * W + x] == 0 {
+            ground[y * W + x] = [y * W + (x + 1) % W, y * W + (x + W - 1) % W, (y + 1) * W + x, (y - 1) * W + x].map { was[$0] }.max()!
+        }
+    }
 }
 let brink = 0.35
 for (bit, name) in [(1, "border-a"), (2, "border-b")] {
     let lines = borders.filter { Set($0.value.map { colour[$0]! & bit }).count > 1 }.map(\.key.ends)
-    write(distances(lines, most: brink).enumerated().map { i, d in
-        let one = ground[i] > 0 && (colour[names[Int(ground[i]) - 1]] ?? 0) & bit > 0
-        return UInt8((Double(one ? d : -d) / brink * 127 + 128).rounded())
-    }, name + ".png")
+    write(
+        distances(lines, most: brink).enumerated().map { i, d in
+            let one = ground[i] > 0 && (colour[names[Int(ground[i]) - 1]] ?? 0) & bit > 0
+            return UInt8((Double(one ? d : -d) / brink * 127 + 128).rounded())
+        }, name + ".png")
 }
-print("\(lands.count) lands, \(coasts.count) lengths of coast, \(borders.count) of border. Moved more than 6°: \(told.joined(separator: ", "))")
+print(
+    "\(lands.count) lands, \(coasts.count) lengths of coast, \(borders.count) of border. Moved more than 6°: \(told.joined(separator: ", "))"
+)

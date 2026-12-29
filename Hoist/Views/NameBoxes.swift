@@ -58,7 +58,9 @@ struct NameBoxes {
     }
 
     /// Fills one line after another, or gives each name a line `alone`. Boxes on a line are all as tall as the tallest.
-    private static func flow(_ names: [String], size: CGFloat, tall: CGFloat, width: CGFloat, gap: CGFloat = 5, alone: Bool = false) -> [CGRect] {
+    private static func flow(_ names: [String], size: CGFloat, tall: CGFloat, width: CGFloat, gap: CGFloat = 5, alone: Bool = false)
+        -> [CGRect]
+    {
         let font = UIFont.systemFont(ofSize: size, weight: .semibold), side = pad(size)
         var out: [CGRect] = [], line = 0, x: CGFloat = 0, y: CGFloat = 0, height: CGFloat = 0
         func close() {
@@ -66,7 +68,9 @@ struct NameBoxes {
             line = out.count
         }
         for name in names {
-            let text = (name as NSString).boundingRect(with: CGSize(width: width - side * 2 - 1, height: .infinity), options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil)
+            let text = (name as NSString).boundingRect(
+                with: CGSize(width: width - side * 2 - 1, height: .infinity), options: .usesLineFragmentOrigin, attributes: [.font: font],
+                context: nil)
             let box = CGSize(width: min(width, ceil(text.width) + 1 + side * 2), height: max(tall, ceil(text.height) + 6))
             if x > 0, alone || x + box.width > width {
                 close()

@@ -3,33 +3,45 @@ import { atlas, country, lookAlikes, thumb } from './atlas.js';
 import { cloth, drawing, pickOut } from './art.js';
 import { distance } from './color.js';
 import { able } from './globe.js';
-import { h, icon, iconButton, vector } from './dom.js';
+import { backButton, bar, h, icon, iconButton, vector } from './dom.js';
 import { go, leave, rename } from './app.js';
+import { clamp } from './maths.js';
 import { progress } from './progress.js';
 import { find } from './search.js';
 import { Stage, still } from './stage.js';
 
 const continents = ['Africa', 'Asia', 'Europe', 'North America', 'South America', 'Oceania'];
 
-export const flagImage = (code, props) => h(`img.flag${code === 'np' ? '.cut' : ''}`, { src: thumb(code), alt: '', decoding: 'async', draggable: 'false', ...props });
+export const flagImage = (code, props) => h(`img.flag${code === 'np' ? '.cut' : ''}`, {
+  src: thumb(code), alt: '', decoding: 'async', draggable: 'false', ...props,
+});
 /** A flag hanging in a 3:2 space from the same line as its neighbours, whatever its proportions. */
 export const hung = (code, props) => h('span.hung', null, flagImage(code, props));
 
 /** The little globe in the corner of the index, just as the opening leaves it. */
 const orb = () => h('a.round.orb', { href: '#/globe', title: 'Globe', 'aria-label': 'Globe of flags' },
-  h('picture', null, h('source', { srcset: 'data/globe/small-dark.webp', media: '(prefers-color-scheme: dark)' }), h('img', { src: 'data/globe/small.webp', alt: '', width: 44, height: 44, draggable: 'false' })));
+  h('picture', null,
+    h('source', { srcset: 'data/globe/small-dark.webp', media: '(prefers-color-scheme: dark)' }),
+    h('img', { src: 'data/globe/small.webp', alt: '', width: 44, height: 44, draggable: 'false' })));
 
 export function indexPage() {
   const list = h('div.list'), scrub = h('div.scrub', { 'aria-hidden': 'true' }), scroll = h('div.scroll', null, list);
   const title = h('h1.title', null, 'Flag Index');
-  const box = h('input', { type: 'search', placeholder: 'Country, capital or symbol', 'aria-label': 'Search by country, capital or symbol', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', oninput: render });
+  const box = h('input', {
+    type: 'search', placeholder: 'Country, capital or symbol', 'aria-label': 'Search by country, capital or symbol',
+    autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', oninput: render,
+  });
   const clear = h('button.clear', { 'aria-label': 'Clear text', onclick() { box.value = ''; render(); box.focus(); } }, icon('close'));
-  const where = h('select', { 'aria-label': 'Continent', onchange: render }, h('option', { value: '' }, 'All continents'), continents.map(c => h('option', { value: c }, c)));
+  const where = h('select', { 'aria-label': 'Continent', onchange: render },
+    h('option', { value: '' }, 'All continents'), continents.map(c => h('option', { value: c }, c)));
   box.addEventListener('keydown', e => { if (e.key === 'Enter') box.blur(); });
 
   function cell(c, why = []) {
     const done = progress.painted(c.code);
-    return h('a.cell', { href: `#/flags/${c.code}`, 'data-code': c.code, 'aria-label': [c.spokenName, ...why, ...(done ? ['coloured from memory'] : [])].join(', ') },
+    return h('a.cell', {
+      href: `#/flags/${c.code}`, 'data-code': c.code,
+      'aria-label': [c.spokenName, ...why, ...(done ? ['coloured from memory'] : [])].join(', '),
+    },
       hung(c.code, { loading: 'lazy', width: 540, height: 360 }),
       h('span.name', null, c.name, done && icon('brush', 'badge')),
       why.map(w => h('span.why', null, w)));
@@ -43,7 +55,8 @@ export function indexPage() {
     clear.hidden = !box.value;
     where.parentElement.classList.toggle('on', !!only);
     list.classList.toggle('searching', !!sought);
-    list.replaceChildren(...letters.map(l => h('section.letter', { 'data-letter': l }, h('h2', null, l), h('div.grid', null, named.filter(c => c.letter === l).map(c => cell(c))))));
+    list.replaceChildren(...letters.map(l => h('section.letter', { 'data-letter': l },
+      h('h2', null, l), h('div.grid', null, named.filter(c => c.letter === l).map(c => cell(c))))));
     if (showing.length) {
       list.append(h('section.found', null,
         h('h2', null, `${showing.length} ${showing.length === 1 ? 'flag' : 'flags'} with “${found.insteadOf ?? sought}”`),
@@ -52,7 +65,8 @@ export function indexPage() {
     }
     if (!named.length && !showing.length) {
       list.append(h('div.empty', { role: 'status' }, icon('flag'), h('h2', null, `No flag matches “${sought}”`),
-        h('p', null, only ? `You are only searching ${only}. Choose All continents to widen the search.` : 'Try a country, a capital, or something on a flag, such as bird, green star or cross.')));
+        h('p', null, only ? `You are only searching ${only}. Choose All continents to widen the search.`
+          : 'Try a country, a capital, or something on a flag, such as bird, green star or cross.')));
     }
     scrub.hidden = !!sought;
     scrub.replaceChildren(...letters.map(l => h('b', null, l)));
@@ -62,7 +76,8 @@ export function indexPage() {
   // Touch the letters and slide to jump.
   let current = null;
   const jump = e => {
-    const all = [...scrub.children], r = all[0].getBoundingClientRect(), i = Math.min(Math.max(Math.floor((e.clientY - r.top) / r.height), 0), all.length - 1);
+    const all = [...scrub.children], r = all[0].getBoundingClientRect();
+    const i = clamp(Math.floor((e.clientY - r.top) / r.height), 0, all.length - 1);
     if (all[i] === current) return;
     current?.classList.remove('on');
     current = all[i];
@@ -74,7 +89,7 @@ export function indexPage() {
   for (const end of ['pointerup', 'pointercancel']) scrub.addEventListener(end, () => { current?.classList.remove('on'); current = null; });
 
   const el = h('main.page.index', { tabindex: '-1' },
-    h('header.bar', null, h('span'), title, able ? orb() : h('span')),
+    bar(null, title, able ? orb() : null),
     h('div.search', null, icon('search'), box, clear, h('label.pick', { title: 'Continent' }, icon('filter'), where)), scroll, scrub);
   render();
   let known = progress.paintedCount;
@@ -99,7 +114,12 @@ export function flagCanvas(code, props) {
   };
   // The small picture stands in until the shapes arrive.
   holder.append(flagImage(code, { class: 'stand-in' }));
-  drawing(code).then(d => { base = vector(d.art.w, d.art.h, ctx => d.draw(ctx)); holder.prepend(base); base.redraw(); holder.querySelector('.stand-in')?.remove(); }, () => {});
+  drawing(code).then(d => {
+    base = vector(d.art.w, d.art.h, ctx => d.draw(ctx));
+    holder.prepend(base);
+    base.redraw();
+    holder.querySelector('.stand-in')?.remove();
+  }, () => {});
   return holder;
 }
 
@@ -125,8 +145,8 @@ function measured(c, flag) {
 export function flagPage(code) {
   const stage = new Stage({ className: 'header' }), scroll = h('div.scroll'), all = atlas.countries;
   const el = h('main.page.detail', { tabindex: '-1' },
-    h('header.bar', null, iconButton('back', 'Back', () => leave('#/flags')), h('span'),
-      h('span.pair', null, iconButton('up', 'Previous flag', () => step(-1)), iconButton('down', 'Next flag', () => step(1)))), scroll);
+    bar(backButton(() => leave('#/flags')), null, h('span.pair', null,
+      iconButton('up', 'Previous flag', () => step(-1)), iconButton('down', 'Next flag', () => step(1)))), scroll);
   const page = { el, title: country(code).spokenName, tab: 'flags', leave: () => leave('#/flags') };
 
   function step(n) { select(all[(all.indexOf(country(code)) + n + all.length) % all.length].code); }
@@ -150,18 +170,23 @@ export function flagPage(code) {
       } }, swatch(p, code), h('span', null, h('b', null, p.title), h('span', null, p.text)));
       return row;
     });
-    const rows = h('div.parts', null, parts), pairs = lookAlikes(code);
+    const rows = h('div.parts', null, parts), pairs = lookAlikes(code), closer = `#/flags/${code}/zoom`;
+    const facts = [['Adopted', c.adopted], ['Proportions', c.ratio], ['Capital', c.capital], ['Continent', c.continent]];
     scroll.replaceChildren(h('div.column', null,
       h('div.hoisted', null, stage.el),
-      h('h1.country.settle', { class: `country settle${c.spokenName.length > 17 ? ' long' : ''}` }, c.spokenName),
-      h('a.pinned.settle', { href: `#/flags/${code}/zoom`, 'aria-label': `Flag of ${c.spokenName}, ${c.ratio}. Opens full screen.`, onclick(e) { e.preventDefault(); e.stopPropagation(); go(`#/flags/${code}/zoom`, { plain: true }); } }, measured(c, flag)),
+      h(`h1.country.settle${c.spokenName.length > 17 ? '.long' : ''}`, null, c.spokenName),
+      h('a.pinned.settle', {
+        href: closer, 'aria-label': `Flag of ${c.spokenName}, ${c.ratio}. Opens full screen.`,
+        onclick(e) { e.preventDefault(); e.stopPropagation(); go(closer, { plain: true }); },
+      }, measured(c, flag)),
       h('div.about.settle', null,
-        h('dl', null, [['Adopted', c.adopted], ['Proportions', c.ratio], ['Capital', c.capital], ['Continent', c.continent]].map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))),
+        h('dl', null, facts.map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))),
         h('p', null, c.history),
         h('section', null, h('h2', null, 'Reading the flag'), h('p.quiet', null, 'Tap a part to pick it out above.'), rows),
         pairs.length > 0 && h('section', null, h('h2', null, 'Easily confused with'), pairs.map(p => {
           const other = country(p.a === code ? p.b : p.a);
-          return h('button.alike', { onclick: () => select(other.code) }, flagImage(other.code, { class: `flag${other.code === 'np' ? ' cut' : ''}` }), h('span', null, h('b', null, other.spokenName), h('span', null, p.tell)));
+          return h('button.alike', { onclick: () => select(other.code) }, flagImage(other.code, { class: `flag${other.code === 'np' ? ' cut' : ''}` }),
+            h('span', null, h('b', null, other.spokenName), h('span', null, p.tell)));
         })),
         able && h('button.filled', { onclick: () => go('#/globe', { raise: code }) }, 'See it on the globe'))));
   }
@@ -193,11 +218,14 @@ export function zoomPage(code) {
   const el = h('main.page.zoom', { tabindex: '-1' }, canvas, iconButton('close', 'Close', () => leave(`#/flags/${code}`), '.float'));
   let d = null, view = { k: 1, x: 0, y: 0 }, drawn = { ...view }, timer = 0, lastTap = 0, moved = false;
 
-  const fit = () => { const W = el.clientWidth, H = el.clientHeight, w = Math.min(W - 24, (H - 160) * c.aspect); return { W, H, w, h: w / c.aspect }; };
+  const fit = () => {
+    const W = el.clientWidth, H = el.clientHeight, w = Math.min(W - 24, (H - 160) * c.aspect);
+    return { W, H, w, h: w / c.aspect };
+  };
   function keep() {
     const { W, H, w, h } = fit(), rx = Math.max(0, (w * view.k - W) / 2 + 12), ry = Math.max(0, (h * view.k - H) / 2 + 12);
-    view.x = Math.min(Math.max(view.x, -rx), rx);
-    view.y = Math.min(Math.max(view.y, -ry), ry);
+    view.x = clamp(view.x, -rx, rx);
+    view.y = clamp(view.y, -ry, ry);
   }
   function draw() {
     if (!d) return;
@@ -223,11 +251,15 @@ export function zoomPage(code) {
     timer = setTimeout(draw, 120);
   }
   function zoom(k, px, py) {
-    const { W, H } = fit(), to = Math.min(Math.max(k, 1), 12), f = to / view.k, ax = px - W / 2, ay = py - H / 2;
+    const { W, H } = fit(), to = clamp(k, 1, 12), f = to / view.k, ax = px - W / 2, ay = py - H / 2;
     view = { k: to, x: ax - (ax - view.x) * f, y: ay - (ay - view.y) * f };
     move();
   }
-  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); touches.set(e.pointerId, [e.clientX, e.clientY]); moved = touches.size > 1; });
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    moved = touches.size > 1;
+  });
   canvas.addEventListener('pointermove', e => {
     const old = touches.get(e.pointerId);
     if (!old) return;
@@ -244,10 +276,15 @@ export function zoomPage(code) {
   canvas.addEventListener('pointerup', e => {
     touches.delete(e.pointerId);
     if (moved) return;
-    if (e.timeStamp - lastTap < 320) { lastTap = 0; if (view.k > 1.01) { view = { k: 1, x: 0, y: 0 }; move(); } else zoom(4, e.clientX, e.clientY); } else lastTap = e.timeStamp;
+    if (e.timeStamp - lastTap >= 320) { lastTap = e.timeStamp; return; }
+    lastTap = 0;
+    if (view.k > 1.01) { view = { k: 1, x: 0, y: 0 }; move(); } else zoom(4, e.clientX, e.clientY);
   });
   canvas.addEventListener('pointercancel', e => touches.delete(e.pointerId));
-  el.addEventListener('wheel', e => { e.preventDefault(); zoom(view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY); }, { passive: false });
+  el.addEventListener('wheel', e => {
+    e.preventDefault();
+    zoom(view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), e.clientX, e.clientY);
+  }, { passive: false });
   new ResizeObserver(() => { view = { k: 1, x: 0, y: 0 }; draw(); }).observe(el);
   drawing(code).then(x => { d = x; draw(); }, () => {});
   return { el, title: c.spokenName, leave: () => leave(`#/flags/${code}`) };

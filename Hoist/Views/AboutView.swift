@@ -16,7 +16,9 @@ struct AboutView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if s == sources.about.first {
                             Text(s.title).font(.bodoni(54, relativeTo: .largeTitle)).accessibilityAddTraits(.isHeader)
-                        } else { heading(s.title) }
+                        } else {
+                            heading(s.title)
+                        }
                         Text(s.text).lineSpacing(4)
                         if s == sources.about.first { Text(credit).tint(Theme.ink) }
                         if let l = s.link { OutsideLink(link: l).padding(.top, 2) }

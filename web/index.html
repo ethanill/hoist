@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Everything comes from this site itself, and nothing else may be loaded or run. Pictures drawn here are data: and blob:. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Hoist: flags of the world</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Every country's flag, what it means, and games to learn them by heart.">
@@ -18,8 +20,11 @@
 <link rel="icon" href="icons/192.png">
 <link rel="apple-touch-icon" href="icons/180.png">
 <link rel="stylesheet" href="style.css">
-<link rel="modulepreload" href="js/app.js"><link rel="modulepreload" href="js/glass.js"><link rel="modulepreload" href="js/atlas.js"><link rel="modulepreload" href="js/beast.js"><link rel="modulepreload" href="js/art.js"><link rel="modulepreload" href="js/painter.js"><link rel="modulepreload" href="js/flags.js"><link rel="modulepreload" href="js/globe.js"><link rel="modulepreload" href="js/world.js"><link rel="modulepreload" href="js/figure.js"><link rel="modulepreload" href="js/games.js"><link rel="modulepreload" href="js/passport.js"><link rel="modulepreload" href="js/learn.js"><link rel="modulepreload" href="js/flaggle.js"><link rel="modulepreload" href="js/orienteering.js"><link rel="modulepreload" href="js/gauntlet.js"><link rel="modulepreload" href="js/generator.js">
-<link rel="preload" href="data/flags.json" as="fetch" crossorigin><link rel="preload" href="data/kit.json" as="fetch" crossorigin><link rel="preload" href="data/extra.json" as="fetch" crossorigin><link rel="preload" href="data/maps/regions.json" as="fetch" crossorigin>
+<!-- MODULES: a preload for every file in js/, from Tools/build_web.sh -->
+<link rel="preload" href="data/flags.json" as="fetch" crossorigin>
+<link rel="preload" href="data/kit.json" as="fetch" crossorigin>
+<link rel="preload" href="data/extra.json" as="fetch" crossorigin>
+<link rel="preload" href="data/maps/regions.json" as="fetch" crossorigin>
 <script type="module" src="js/app.js"></script>
 </head>
 <body>

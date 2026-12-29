@@ -1,6 +1,7 @@
 // Flags as vector shapes, drawn on a canvas in a space `w` × 1000 with y pointing down.
-import { atlas, country, thumb } from './atlas.js';
-import { distance, grey, mixed, rgb } from './color.js';
+import { atlas, read, thumb } from './atlas.js';
+import { distance, grey, mixed, name, rgb } from './color.js';
+import { clamp } from './maths.js';
 import { dyer, placeEmblem } from './mixer.js';
 import { Seeded, shuffled } from './random.js';
 
@@ -9,16 +10,20 @@ const loading = new Map();
 /** The artwork of one flag. */
 export function drawing(code) {
   if (!loading.has(code)) {
-    const p = fetch(`data/art/${code}.json`).then(r => { if (!r.ok) throw Error(`art ${code}: ${r.status}`); return r.json(); }).then(a => new Drawing(a));
+    const p = read(`art/${code}`).then(a => new Drawing(a));
     p.catch(() => loading.delete(code)); // so that it can be tried again
     loading.set(code, p);
   }
   return loading.get(code);
 }
 
-const css = (c, a) => { if (a === undefined || a === 1) return c; const [r, g, b] = rgb(c); return `rgba(${r * 255},${g * 255},${b * 255},${a})`; };
+function css(c, alpha) {
+  if (alpha === undefined || alpha === 1) return c;
+  const [r, g, b] = rgb(c);
+  return `rgba(${r * 255},${g * 255},${b * 255},${alpha})`;
+}
 
-export class Drawing {
+class Drawing {
   constructor(art) {
     this.art = art;
     this.paths = art.paths.map(p => new Path2D(p.d));
@@ -33,7 +38,7 @@ export class Drawing {
   draw(ctx, { only, recolor } = {}) {
     this.art.paths.forEach((s, i) => {
       if (only && !only.has(i)) return;
-      const f = s.f && (recolor ? recolor(i, s.f) : s.f), k = s.s && (recolor ? recolor(i, s.s) : s.s), rule = s.eo ? 'evenodd' : 'nonzero';
+      const own = c => c && (recolor ? recolor(i, c) : c), f = own(s.f), k = own(s.s), rule = s.eo ? 'evenodd' : 'nonzero';
       ctx.save();
       this.clip(ctx, i);
       const fill = () => {
@@ -63,11 +68,12 @@ function pen(ctx, s) {
 
 function gradient(ctx, g, path, rule, art) {
   const paint = g.l ? ctx.createLinearGradient(...g.l) : ctx.createRadialGradient(g.r[3], g.r[4], 0, g.r[0], g.r[1], g.r[2]);
-  for (const [at, c, a] of g.st) paint.addColorStop(Math.min(Math.max(at, 0), 1), css(c, a));
+  for (const [at, c, a] of g.st) paint.addColorStop(clamp(at), css(c, a));
   ctx.save();
   ctx.clip(path, rule);
   // Fill the whole flag, seen from inside the gradient's own space.
-  const back = new DOMMatrix(g.m).inverse(), at = [[0, 0], [art.w, 0], [0, art.h], [art.w, art.h]].map(([x, y]) => back.transformPoint({ x, y }));
+  const back = new DOMMatrix(g.m).inverse();
+  const at = [[0, 0], [art.w, 0], [0, art.h], [art.w, art.h]].map(([x, y]) => back.transformPoint({ x, y }));
   const xs = at.map(p => p.x), ys = at.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys);
   ctx.transform(...g.m);
   ctx.fillStyle = paint;
@@ -112,13 +118,29 @@ export function picture({ w, h, draw }, width) {
   return c;
 }
 
-/** What a painted flag is a painting of. */
+/** A picture from a file, once it is ready to be drawn. */
+export async function photo(src) {
+  const i = new Image();
+  i.src = src;
+  await i.decode();
+  return i;
+}
+
 const seedOf = (text, start) => [...new TextEncoder().encode(text)].reduce((h, b) => (h * 31n + BigInt(b)) & ((1n << 64n) - 1n), start);
+/** What a painted flag is a painting of. */
 export const cloth = {
-  country: code => ({ key: code, seed: seedOf(code, 7n), async image() { const i = new Image(); i.src = thumb(code); await i.decode(); return i; } }),
-  design: r => ({ key: JSON.stringify(r), seed: seedOf(r.layout + r.colours + (r.emblem ?? ''), 11n), image: async () => picture(await compose(r), 512) }),
+  country: code => ({ key: code, seed: seedOf(code, 7n), image: () => photo(thumb(code)) }),
+  design: r => ({
+    key: JSON.stringify(r),
+    seed: seedOf(r.layout + r.colours + (r.emblem ?? ''), 11n),
+    image: async () => picture(await compose(r), 512),
+  }),
   /** White cloth with nothing on it, for when showing a flag would give away the answer. */
-  blank: { key: 'blank', seed: 3n, image: async () => picture({ w: 3, h: 2, draw(c) { c.fillStyle = '#fff'; c.fillRect(0, 0, 3, 2); } }, 48) },
+  blank: {
+    key: 'blank',
+    seed: 3n,
+    image: async () => picture({ w: 3, h: 2, draw(c) { c.fillStyle = '#fff'; c.fillRect(0, 0, 3, 2); } }, 48),
+  },
 };
 
 // Colouring
@@ -150,7 +172,8 @@ export class PaintSheet {
       }
     });
     this.pieces = d.art.paths.flatMap((s, i) => {
-      const piece = (region, path, d) => ({ shape: i, s, region, path, fill: !!s.f, stroke: !!s.s, rule: s.eo ? 'evenodd' : 'nonzero', box: bounds(d, s.s ? (s.w ?? 1) * 2 : 0) });
+      const rule = s.eo ? 'evenodd' : 'nonzero', pad = s.s ? (s.w ?? 1) * 2 : 0;
+      const piece = (region, path, d) => ({ shape: i, s, region, path, fill: !!s.f, stroke: !!s.s, rule, box: bounds(d, pad) });
       if (!split.has(i)) return [piece(whole.get(i), d.paths[i], s.d)];
       return s.d.split(/(?=M)/).map((sub, k) => ({ ...piece(split.get(i).get(k), new Path2D(sub), sub), fill: true, stroke: false }));
     });
@@ -191,13 +214,19 @@ export class PaintSheet {
   get spots() {
     if (this.found) return this.found;
     const W = 66, H = 44, sx = this.w / W, sy = this.h / H, spot = (x, y) => [(x + 0.5) * sx, (y + 0.5) * sy];
-    const map = Array.from({ length: W * H }, (_, i) => this.exact(...spot(i % W, Math.floor(i / W))) ?? -1), room = new Float64Array(W * H);
+    const map = Array.from({ length: W * H }, (_, i) => this.exact(...spot(i % W, Math.floor(i / W))) ?? -1);
+    const room = new Float64Array(W * H);
     const near = (x, y, dx, dy) => {
       const nx = x + dx, ny = y + dy, step = Math.hypot(dx * sx, dy * sy);
       return nx < 0 || ny < 0 || nx >= W || ny >= H || map[ny * W + nx] !== map[y * W + x] ? step / 2 : room[ny * W + nx] + step;
     };
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) room[y * W + x] = Math.min(near(x, y, -1, 0), near(x, y, 0, -1), near(x, y, -1, -1), near(x, y, 1, -1));
-    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) room[y * W + x] = Math.min(room[y * W + x], near(x, y, 1, 0), near(x, y, 0, 1), near(x, y, 1, 1), near(x, y, -1, 1));
+    // Once down the map and once back up, so that each place has heard from all round it.
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      room[y * W + x] = Math.min(near(x, y, -1, 0), near(x, y, 0, -1), near(x, y, -1, -1), near(x, y, 1, -1));
+    }
+    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
+      room[y * W + x] = Math.min(room[y * W + x], near(x, y, 1, 0), near(x, y, 0, 1), near(x, y, 1, 1), near(x, y, -1, 1));
+    }
 
     const anchors = this.regions.map((_, r) => {
       let best = -1;
@@ -247,8 +276,7 @@ export class PaintSheet {
 }
 
 /** Describes a flag for screen readers without naming the country. */
-export function describe(code, nameOf) {
-  const kit = atlas.kit[code], names = [...new Set(kit.palette.map(nameOf))];
+export function describe(code) {
+  const kit = atlas.kit[code], names = [...new Set(kit.palette.map(name))];
   return `Flag in ${new Intl.ListFormat('en').format(names)}${kit.motif ? ', with an emblem' : ''}`;
 }
-export { country };

@@ -1,24 +1,27 @@
 // The opening, in which a figure raises a flag and the whole world follows, and the globe it leaves behind to spin.
 import { country, thumb } from './atlas.js';
-import { h, iconButton } from './dom.js';
-import { clamp, smooth } from './figure.js';
+import { photo } from './art.js';
+import { backButton, h, unloaded } from './dom.js';
 import { leave } from './app.js';
-import { EDGE, edge } from './passage.js';
+import { clamp, smooth } from './maths.js';
+import { EDGE, sheet } from './passage.js';
 import { still } from './stage.js';
-import { closest, degrees, dress, HOME, latitude, layout, LEAVES, LENGTH, LETTERS, longitude, north, PAUSE, pinch, small, south, THERE, WHOLE, world, wrap } from './world.js';
+import {
+  closest, degrees, dress, HOME, latitude, layout, LEAVES, LENGTH, LETTERS, longitude, north, PAUSE, pinch, small, south, THERE, WHOLE, world, wrap,
+} from './world.js';
 
 const night = matchMedia('(prefers-color-scheme: dark)'), touch = matchMedia('(pointer: coarse)');
 /** Browsers without it do without the globe. */
 export const able = 'WebGL2RenderingContext' in window;
 
-const load = src => new Promise((done, fail) => { const i = new Image; i.onload = () => done(i); i.onerror = fail; i.src = src; });
-/** A sheet of paper that a brush can draw across the page. At 1 it has gone, and at 0 it covers everything. */
-const sheet = () => h('div.paper', null, h('i.left', { style: { '--edge': edge() } }), h('i.full'), h('i.right', { style: { '--edge': edge() } }));
+/** Draws the paper across a page. At 1 it has gone, and at 0 it covers everything. */
 const slide = (paper, W, k) => { paper.style.transform = `translate3d(${-EDGE + (W + EDGE) * k}px,0,0)`; };
 /** Where the little globe is in the corner of the index, measured from `box`. */
 function corner(box) {
   const r = document.querySelector('.index:not([hidden]) .orb img')?.getBoundingClientRect();
-  return r?.width ? { x: r.left - box.left, y: r.top - box.top, width: r.width, height: r.height } : { x: box.width - 58, y: 6, width: 44, height: 44 };
+  return r?.width ? {
+    x: r.left - box.left, y: r.top - box.top, width: r.width, height: r.height,
+  } : { x: box.width - 58, y: 6, width: 44, height: 44 };
 }
 /** Shows or hides the little globe, so that there is only ever one. It comes back just before the other has quite landed on it. */
 const orb = shown => document.documentElement.classList.toggle('away', !shown);
@@ -31,11 +34,12 @@ export function curtain() {
   let seen = true, before = true;
   try { seen = !!sessionStorage.opened; before = !!localStorage.opened; } catch { /* no storage: no opening */ }
   if (!able || seen || history.state || document.hidden || !['', '#/', '#/flags'].includes(location.hash) || (before && still())) return null;
-  const paper = sheet(), word = h('p.word', null, [...'Hoist'].map(l => h('span', { style: { opacity: 0 } }, l)), h('i')), el = h('div.opening', { 'aria-hidden': 'true' }, paper, word);
+  const paper = sheet(), word = h('p.word', null, [...'Hoist'].map(l => h('span', { style: { opacity: 0 } }, l)), h('i'));
+  const el = h('div.opening', { 'aria-hidden': 'true' }, paper, word);
   slide(paper, innerWidth, 0);
   document.body.append(el);
   const ready = (async () => {
-    const [w, ki] = await Promise.all([world(), load(thumb('ki')).catch(() => null)]);
+    const [w, ki] = await Promise.all([world(), photo(thumb('ki')).catch(() => null)]);
     if (!w || !ki) return null;
     w.meet(w.hero, ki);
     dress(w, night.matches);
@@ -111,9 +115,15 @@ async function play({ el, paper, word, ready }) {
 const cap = (x, most) => clamp(x, -most, most);
 
 export function globePage() {
-  const canvas = h('div.sky', { tabindex: '0', role: 'application', 'aria-label': 'Globe of flags. The arrow keys turn it, plus and minus zoom, and Enter picks the flag in the middle.' }), names = h('canvas.captions');
-  const paper = sheet(), hint = h('p.hint', { 'aria-hidden': 'true' }), name = h('b'), capital = h('span'), see = h('a.filled', null, 'See this flag'), card = h('div.picked', { hidden: true }, h('div', { 'aria-live': 'polite' }, name, capital), see);
-  const back = iconButton('back', 'Back', () => leave('#/flags')), wait = h('div.empty', { hidden: true }, h('h2', null, 'The globe could not be loaded'), h('p', null, 'Check your connection, then try again.'), h('button.filled', { onclick: () => begin() }, 'Try again'));
+  const canvas = h('div.sky', {
+    tabindex: '0', role: 'application',
+    'aria-label': 'Globe of flags. The arrow keys turn it, plus and minus zoom, and Enter picks the flag in the middle.',
+  });
+  const names = h('canvas.captions');
+  const paper = sheet(), hint = h('p.hint', { 'aria-hidden': 'true' }), name = h('b'), capital = h('span');
+  const see = h('a.filled', null, 'See this flag');
+  const card = h('div.picked', { hidden: true }, h('div', { 'aria-live': 'polite' }, name, capital), see);
+  const back = backButton(() => leave('#/flags')), wait = unloaded('The globe', () => begin(), { hidden: true });
   const el = h('main.page.globe', { tabindex: '-1' }, paper, canvas, names, wait, h('div.way', null, back), hint, card);
 
   const now = { ...HOME, zoom: 0, star: null, since: 9, focus: 0, leave: 0 };
@@ -125,7 +135,10 @@ export function globePage() {
 
   // Drawing
 
-  const wake = () => { stale = true; if (!running && w && el.isConnected && !el.hidden && !(mode === 'raising' && rise.man === null)) { running = true; last = 0; requestAnimationFrame(tick); } };
+  const wake = () => {
+    stale = true;
+    if (!running && w && el.isConnected && !el.hidden && !(mode === 'raising' && rise.man === null)) { running = true; last = 0; requestAnimationFrame(tick); }
+  };
   function tick(time) {
     if (!running) return;
     if (el.hidden || !el.isConnected || w.lost || (mode === 'raising' && rise.man === null)) { running = false; return; }
@@ -191,19 +204,32 @@ export function globePage() {
 
   /** Names under the figures, once you are close enough to want them. */
   function label(W, H) {
-    const near = (W < H ? smooth(0.66, 0.86, now.zoom) : smooth(0.84, 0.97, now.zoom)) * (now.star === null ? 1 : 0.35), k = Math.min(devicePixelRatio || 1, 2), x = names.getContext('2d');
+    const near = (W < H ? smooth(0.66, 0.86, now.zoom) : smooth(0.84, 0.97, now.zoom)) * (now.star === null ? 1 : 0.35);
+    const k = Math.min(devicePixelRatio || 1, 2), x = names.getContext('2d');
     if (mode !== 'open' || near <= 0) { if (names.width) names.width = 0; return; }
-    if (names.width !== Math.round(W * k) || names.height !== Math.round(H * k)) { names.width = Math.round(W * k); names.height = Math.round(H * k); }
-    const { paperColour, inkColour } = label.is ??= { paperColour: getComputedStyle(el).getPropertyValue('--paper'), inkColour: getComputedStyle(el).getPropertyValue('--ink') };
+    if (names.width !== Math.round(W * k) || names.height !== Math.round(H * k)) {
+      names.width = Math.round(W * k);
+      names.height = Math.round(H * k);
+    }
+    const { paperColour, inkColour } = label.is ??= {
+      paperColour: getComputedStyle(el).getPropertyValue('--paper'), inkColour: getComputedStyle(el).getPropertyValue('--ink'),
+    };
     x.setTransform(k, 0, 0, k, 0, 0);
     x.clearRect(0, 0, W, H);
-    Object.assign(x, { textAlign: 'center', lineJoin: 'round', lineWidth: 3.5, strokeStyle: paperColour, fillStyle: inkColour, font: '500 11.5px -apple-system, system-ui, sans-serif' });
+    Object.assign(x, {
+      textAlign: 'center', lineJoin: 'round', lineWidth: 3.5, strokeStyle: paperColour, fillStyle: inkColour,
+      font: '500 11.5px -apple-system, system-ui, sans-serif',
+    });
     for (const o of w.hits) {
       // Where a figure has had to be small to fit, there is no room for a name either.
       const seen = near * smooth(0.72, 0.84, o.facing) * smooth(0.6, 0.8, o.fits);
       if (seen <= 0 || o.man === now.star) continue;
       const [px, py] = w.place(o.foot, W, H), lines = [''];
-      for (const word of country(w.men[o.man].code).spokenName.split(' ')) { const n = lines.length - 1; if (lines[n] && (lines[n] + ' ' + word).length > 15) lines.push(word); else lines[n] += (lines[n] ? ' ' : '') + word; }
+      for (const word of country(w.men[o.man].code).spokenName.split(' ')) {
+        const n = lines.length - 1;
+        if (lines[n] && (lines[n] + ' ' + word).length > 15) lines.push(word);
+        else lines[n] += (lines[n] ? ' ' : '') + word;
+      }
       x.globalAlpha = seen;
       lines.forEach((l, i) => { x.strokeText(l, px, py + 12 + i * 13); x.fillText(l, px, py + 12 + i * 13); });
     }
@@ -211,7 +237,12 @@ export function globePage() {
 
   // Turning
 
-  const keep = () => { now.zoom = Math.max(now.zoom, 0); now.lat = clamp(now.lat, south(now.zoom), north(now.zoom)); now.lon = wrap(now.lon); now.zoom = Math.min(now.zoom, limit(now.lat, now.lon)); };
+  const keep = () => {
+    now.zoom = Math.max(now.zoom, 0);
+    now.lat = clamp(now.lat, south(now.zoom), north(now.zoom));
+    now.lon = wrap(now.lon);
+    now.zoom = Math.min(now.zoom, limit(now.lat, now.lon));
+  };
   const limit = (lat, lon) => w ? closest(w.men, lat, lon) : 1;
   /** True while there is something still to move. */
   function turn(dt, quiet) {
@@ -228,13 +259,24 @@ export function globePage() {
       moving = true;
     } else if (!fingers.size) {
       if (idle && !quiet) now.lon -= dt * 5; // it turns west with the sun until it is touched
-      else if (Math.abs(vx) + Math.abs(vy) > 0.05) { now.lon += vx * dt; now.lat += vy * dt; const f = Math.exp(-dt * 3.2); vx *= f; vy *= f; moving = true; }
+      else if (Math.abs(vx) + Math.abs(vy) > 0.05) {
+        now.lon += vx * dt;
+        now.lat += vy * dt;
+        const f = Math.exp(-dt * 3.2);
+        vx *= f;
+        vy *= f;
+        moving = true;
+      }
     }
     keep();
     return moving;
   }
   const touched = () => { goal = null; if (idle) { idle = false; hint.classList.remove('on'); } wake(); };
-  const within = (lat, lon, zoom) => { zoom = Math.max(zoom, 0); lat = clamp(lat, south(zoom), north(zoom)); return { lat, lon, zoom: Math.min(zoom, limit(lat, lon)) }; };
+  const within = (lat, lon, zoom) => {
+    zoom = Math.max(zoom, 0);
+    lat = clamp(lat, south(zoom), north(zoom));
+    return { lat, lon, zoom: Math.min(zoom, limit(lat, lon)) };
+  };
   const aim = (lat, lon, zoom) => { goal = within(lat, lon, zoom); vx = vy = 0; wake(); };
   /** Where to be to see one country's flag. */
   const there = (man, zoom = 0) => within(latitude(w.men[man].home), longitude(w.men[man].home), Math.max(zoom, 0.66));
@@ -243,7 +285,7 @@ export function globePage() {
     chosen = i;
     wake();
     if (i === null) { card.classList.remove('on'); see.tabIndex = -1; return; }
-    const image = await load(thumb(w.men[i].code)).catch(() => null);
+    const image = await photo(thumb(w.men[i].code)).catch(() => null);
     if (chosen !== i || !w) return;
     if (image) w.meet(i, image);
     Object.assign(now, { star: i, since: still() ? 9 : -0.15 });
@@ -266,7 +308,10 @@ export function globePage() {
 
   const fingers = new Map();
   let moved = 0, apart = 0, zoomed = 0;
-  const under = (e, slack) => { const r = el.getBoundingClientRect(); return w ? w.find(e.clientX - r.left, e.clientY - r.top, size.W, size.H, slack) : null; };
+  const under = (e, slack) => {
+    const r = el.getBoundingClientRect();
+    return w ? w.find(e.clientX - r.left, e.clientY - r.top, size.W, size.H, slack) : null;
+  };
   const span = () => { const [a, b] = [...fingers.values()]; return Math.max(Math.hypot(a.x - b.x, a.y - b.y), 1); };
   canvas.addEventListener('pointerdown', e => {
     if (mode === 'raising' && rise.man !== null) return hurry();
@@ -286,7 +331,9 @@ export function globePage() {
     const dx = e.clientX - f.x, dy = e.clientY - f.y, at = performance.now();
     if (moved < 6 && Math.hypot(dx, dy) < 6) return;
     moved += Math.hypot(dx, dy);
-    const k = degrees(now.zoom, size.W, size.H) / fingers.size, ax = -dx * k / Math.max(Math.cos(now.lat * Math.PI / 180), 0.35), ay = dy * k, dt = Math.max((at - f.at) / 1000, 0.008), m = Math.min(dt * 14, 1), close = Math.min(now.zoom, 1), less = small(now.zoom);
+    const k = degrees(now.zoom, size.W, size.H) / fingers.size, ax = -dx * k / Math.max(Math.cos(now.lat * Math.PI / 180), 0.35);
+    const ay = dy * k, dt = Math.max((at - f.at) / 1000, 0.008), m = Math.min(dt * 14, 1), close = Math.min(now.zoom, 1);
+    const less = small(now.zoom);
     now.lon += ax;
     now.lat += ay;
     vx = cap(vx + (ax / dt - vx) * m, (150 - 110 * close) * less);
@@ -306,7 +353,13 @@ export function globePage() {
     const i = under(e, e.pointerType === 'mouse' ? 14 : 24);
     if (i !== chosen || i === null) choose(i === chosen ? null : i);
   });
-  canvas.addEventListener('wheel', e => { if (mode !== 'open') return; e.preventDefault(); touched(); now.zoom -= e.deltaY * (e.ctrlKey ? 0.009 : 0.001) * (e.deltaMode ? 16 : 1); keep(); }, { passive: false });
+  canvas.addEventListener('wheel', e => {
+    if (mode !== 'open') return;
+    e.preventDefault();
+    touched();
+    now.zoom -= e.deltaY * (e.ctrlKey ? 0.009 : 0.001) * (e.deltaMode ? 16 : 1);
+    keep();
+  }, { passive: false });
   for (const n of ['gesturestart', 'gesturechange']) canvas.addEventListener(n, e => e.preventDefault());
   el.addEventListener('keydown', e => {
     if (mode !== 'open' || !w || e.metaKey || e.ctrlKey || e.altKey || e.target.closest('a, button')) return;
@@ -316,7 +369,10 @@ export function globePage() {
       if (i !== null) { touched(); choose(i); }
       return;
     }
-    const d = { ArrowLeft: [-1, 0, 0], ArrowRight: [1, 0, 0], ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], '+': [0, 0, 1], '=': [0, 0, 1], '-': [0, 0, -1], _: [0, 0, -1] }[e.key];
+    const d = {
+      ArrowLeft: [-1, 0, 0], ArrowRight: [1, 0, 0], ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], '+': [0, 0, 1], '=': [0, 0, 1],
+      '-': [0, 0, -1], _: [0, 0, -1],
+    }[e.key];
     if (!d) return;
     e.preventDefault();
     const from = goal ?? now, by = 14 * (1 - 0.8 * Math.min(now.zoom, 1)) * small(now.zoom);
@@ -380,7 +436,7 @@ export function globePage() {
       [mode, idle] = [quiet ? 'open' : 'raising', false];
       canvas.replaceChildren();
       slide(paper, innerWidth, 1);
-      const image = load(thumb(code)).catch(() => null), ready = begin();
+      const image = photo(thumb(code)).catch(() => null), ready = begin();
       Promise.all([world(), image, quiet && ready]).then(([next, flag]) => {
         if (rise !== mine || !next) return;
         const man = next.men.findIndex(m => m.code === code);

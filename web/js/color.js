@@ -12,7 +12,7 @@ export function rgb(hex) {
   return c;
 }
 
-export const hex = (r, g, b) => '#' + [r, g, b].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+const hex = (r, g, b) => '#' + [r, g, b].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
 
 export function luminance(c) {
   const [r, g, b] = rgb(c).map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
@@ -48,10 +48,12 @@ export function name(c) {
 
 /** Names for a set of colours, with the shade added where two would otherwise sound the same. */
 export function names(colours) {
-  const out = new Map(), kinds = Map.groupBy ? Map.groupBy(colours, name) : colours.reduce((m, c) => m.set(name(c), [...(m.get(name(c)) ?? []), c]), new Map());
+  const out = new Map();
+  const kinds = Map.groupBy ? Map.groupBy(colours, name) : colours.reduce((m, c) => m.set(name(c), [...(m.get(name(c)) ?? []), c]), new Map());
   for (const [kind, all] of kinds) {
     const shades = [...all].sort((a, b) => luminance(a) - luminance(b)), n = shades.length;
-    shades.forEach((c, i) => out.set(c, n === 1 ? kind : i === 0 ? `dark ${kind}` : i === n - 1 ? `light ${kind}` : n === 3 ? kind : `${kind}, shade ${i + 1} of ${n}`));
+    const called = i => n === 1 ? kind : i === 0 ? `dark ${kind}` : i === n - 1 ? `light ${kind}` : n === 3 ? kind : `${kind}, shade ${i + 1} of ${n}`;
+    shades.forEach((c, i) => out.set(c, called(i)));
   }
   return out;
 }

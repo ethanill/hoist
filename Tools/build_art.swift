@@ -20,8 +20,9 @@ let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
 let overrides = try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: overridesPath))) as! [String: [String: Any]]
 
 func context(_ w: Int, _ h: Int, aa: Bool = true) -> CGContext {
-    let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: srgb,
-                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    let c = CGContext(
+        data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: srgb,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     c.setShouldAntialias(aa)
     c.interpolationQuality = .high
     return c
@@ -58,15 +59,17 @@ func visibility(_ d: FlagDrawing) -> (stats: [Stat], w: Int, h: Int) {
     }
     var st = [Stat](repeating: Stat(), count: d.paths.count)
     let px = pixels(c)
-    for y in 0..<h { for x in 0..<w {
-        let o = y * c.bytesPerRow + x * 4
-        guard px[o + 3] == 255 else { continue }
-        let id = Int(px[o]) << 16 | Int(px[o + 1]) << 8 | Int(px[o + 2])
-        guard id > 0, id <= st.count else { continue }
-        st[id - 1].count += 1
-        st[id - 1].x0 = min(st[id - 1].x0, x); st[id - 1].x1 = max(st[id - 1].x1, x)
-        st[id - 1].y0 = min(st[id - 1].y0, y); st[id - 1].y1 = max(st[id - 1].y1, y)
-    } }
+    for y in 0..<h {
+        for x in 0..<w {
+            let o = y * c.bytesPerRow + x * 4
+            guard px[o + 3] == 255 else { continue }
+            let id = Int(px[o]) << 16 | Int(px[o + 1]) << 8 | Int(px[o + 2])
+            guard id > 0, id <= st.count else { continue }
+            st[id - 1].count += 1
+            st[id - 1].x0 = min(st[id - 1].x0, x); st[id - 1].x1 = max(st[id - 1].x1, x)
+            st[id - 1].y0 = min(st[id - 1].y0, y); st[id - 1].y1 = max(st[id - 1].y1, y)
+        }
+    }
     return (st, w, h)
 }
 
@@ -99,10 +102,13 @@ func edit(_ doc: [String: Any], _ o: [String: Any]) -> [String: Any] {
     var shapes: [[String: Any]] = []
     let split = Set(o["split"] as? [Int] ?? []), replace = o["replace"] as? [String: [[String: Any]]] ?? [:]
     for (i, s) in (doc["paths"] as! [[String: Any]]).enumerated() {
-        if let r = replace[String(i)] { shapes += r }
-        else if split.contains(i) {
+        if let r = replace[String(i)] {
+            shapes += r
+        } else if split.contains(i) {
             for sub in CGPath.flag(s["d"] as! String).subpaths { var c = s; c["d"] = encode(sub); shapes.append(c) }
-        } else { shapes.append(s) }
+        } else {
+            shapes.append(s)
+        }
     }
     for (i, c) in o["recolor"] as? [String: String] ?? [:] { shapes[Int(i)!]["f"] = c }
     var gone = Set<Int>()
@@ -133,7 +139,7 @@ func cluster(_ c: RGB, _ reps: inout [RGB]) -> RGB {
 let codes = try! fm.contentsOfDirectory(atPath: rawDir).filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }.sorted()
 var names = Set<RGB>()
 var kit: [String: [String: Any]] = [:]
-var shares: [String: [String: Double]] = [:] // how much of each flag is each colour, as it is seen
+var shares: [String: [String: Double]] = [:]  // how much of each flag is each colour, as it is seen
 var diffs: [(String, Double)] = []
 var cells: [(String, FlagDrawing, Set<Int>, String, Set<Int>)] = []
 
@@ -193,7 +199,9 @@ for code in codes {
 
     // 3. Paintable regions.
     let total = Double(st.reduce(0) { $0 + $1.count })
-    for i in d.paths.indices { if let c = art.paths[i].f ?? art.paths[i].s { shares[code, default: [:]][c.hex, default: 0] += Double(st[i].count) / total } }
+    for i in d.paths.indices {
+        if let c = art.paths[i].f ?? art.paths[i].s { shares[code, default: [:]][c.hex, default: 0] += Double(st[i].count) / total }
+    }
     var reps: [RGB] = []
     struct Unit { var paths: [Int]; var color: RGB; var area: Double; var sub: Int? }
     var units: [Unit] = [], small: [RGB: Unit] = [:]
@@ -209,7 +217,8 @@ for code in codes {
         }
         let subs = d.paths[i].subpaths
         if s.f != nil, s.s == nil, s.eo == nil, (2...3).contains(subs.count),
-           zip(subs, subs.dropFirst()).allSatisfy({ !$0.boundingBoxOfPath.insetBy(dx: 1, dy: 1).intersects($1.boundingBoxOfPath) }) {
+            zip(subs, subs.dropFirst()).allSatisfy({ !$0.boundingBoxOfPath.insetBy(dx: 1, dy: 1).intersects($1.boundingBoxOfPath) })
+        {
             for k in subs.indices { units.append(Unit(paths: [i], color: col, area: area / Double(subs.count), sub: k)) }
         } else {
             units.append(Unit(paths: [i], color: col, area: area))
@@ -236,13 +245,19 @@ for code in codes {
     flip(g, art); d.draw(in: g, only: field)
     var seenColors: [RGB] = [], key = ""
     let gp = pixels(g)
-    for y in 0..<gh { for x in 0..<gw {
-        let q = y * g.bytesPerRow + x * 4
-        guard gp[q + 3] > 127 else { key += "."; continue }
-        let c = RGB(Double(gp[q]) / 255, Double(gp[q + 1]) / 255, Double(gp[q + 2]) / 255)
-        let k = seenColors.firstIndex { $0.distance(to: c) < 0.22 } ?? { seenColors.append(c); return seenColors.count - 1 }()
-        key += String(UnicodeScalar(UInt8(97 + min(k, 25))))
-    } }
+    for y in 0..<gh {
+        for x in 0..<gw {
+            let q = y * g.bytesPerRow + x * 4
+            guard gp[q + 3] > 127 else { key += "."; continue }
+            let c = RGB(Double(gp[q]) / 255, Double(gp[q + 1]) / 255, Double(gp[q + 2]) / 255)
+            let k =
+                seenColors.firstIndex { $0.distance(to: c) < 0.22 }
+                ?? {
+                    seenColors.append(c); return seenColors.count - 1
+                }()
+            key += String(UnicodeScalar(UInt8(97 + min(k, 25))))
+        }
+    }
     var palette: [RGB: Double] = [:]
     for u in units { palette[u.color, default: 0] += u.area }
     var fieldColors: [RGB: Double] = [:]
@@ -252,9 +267,14 @@ for code in codes {
             fieldColors[reps.first { $0.distance(to: c) < 0.22 } ?? c, default: 0] += Double(st[i].count) / total * share
         }
     }
-    let motifColors = Set(motif.filter { st[$0].count > 0 }.flatMap { [art.paths[$0].f, art.paths[$0].s].compactMap { $0 } }.map { c in reps.first { $0.distance(to: c) < 0.22 } ?? c })
-    kit[code] = ["layout": key, "palette": palette.sorted { $0.value > $1.value }.map(\.key.hex),
-                 "field": fieldColors.filter { $0.value > 0.002 }.sorted { $0.value > $1.value }.map(\.key.hex), "motif": motifColors.count]
+    let motifColors = Set(
+        motif.filter { st[$0].count > 0 }.flatMap { [art.paths[$0].f, art.paths[$0].s].compactMap { $0 } }.map { c in
+            reps.first { $0.distance(to: c) < 0.22 } ?? c
+        })
+    kit[code] = [
+        "layout": key, "palette": palette.sorted { $0.value > $1.value }.map(\.key.hex),
+        "field": fieldColors.filter { $0.value > 0.002 }.sorted { $0.value > $1.value }.map(\.key.hex), "motif": motifColors.count
+    ]
 
     // 4. Write art + thumbnail.
     var doc = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
@@ -312,7 +332,8 @@ for (n, start) in stride(from: 0, to: cells.count, by: per).enumerated() {
             c.restoreGState()
         }
         NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
-        ("\(cell.0)  \(cell.3)" as NSString).draw(at: NSPoint(x: x + 3, y: y + 68), withAttributes: [.font: NSFont.boldSystemFont(ofSize: 12)])
+        ("\(cell.0)  \(cell.3)" as NSString).draw(
+            at: NSPoint(x: x + 3, y: y + 68), withAttributes: [.font: NSFont.boldSystemFont(ofSize: 12)])
     }
     write(c, "\(report)/sheet\(n).png")
 }

@@ -8,9 +8,12 @@ struct Region: Decodable, Identifiable, Hashable, Sendable {
     let codes: [String]
 
     static let all = Atlas.load("maps/regions", [Region].self)
+
+    var map: RegionMap { Atlas.load("maps/\(id)", RegionMap.self) }
 }
 
-/// The outlines of a region, in whole numbers, from Tools/build_regions.swift. What has to be in view is `w` by `h`, and there is land past that.
+/// The outlines of a region, in whole numbers, from Tools/build_regions.swift. What has to be in view is `w` by `h`, and there is land
+/// past that.
 struct RegionMap: Decodable, Sendable {
     struct Land: Decodable, Sendable {
         /// Where its flag goes, and about how far it is across.
@@ -24,7 +27,8 @@ struct RegionMap: Decodable, Sendable {
     let rest: [String]
 }
 
-/// How a map fits the space it has, which country is being pointed at, and where the flags and names go once they are planted. No drawing in it.
+/// How a map fits the space it has, which country is being pointed at, and where the flags and names go once they are planted. No drawing
+/// in it.
 /// `web/js/chart.js` is a copy, and its tests compare it with this one.
 enum Chart {
     /// Kept clear round the countries, so that one that goes on past the edge can be told from one that ends just inside it.
@@ -40,7 +44,11 @@ enum Chart {
             var n: [Double] = [], value = 0.0, negative = false, reading = false
             func end() { if reading { n.append(negative ? -value : value) }; (value, negative, reading) = (0, false, false) }
             for ch in r.utf8 {
-                if (48...57).contains(ch) { value = value * 10 + Double(ch - 48); reading = true } else { end(); negative = ch == UInt8(ascii: "-") }
+                if (48...57).contains(ch) {
+                    value = value * 10 + Double(ch - 48); reading = true
+                } else {
+                    end(); negative = ch == UInt8(ascii: "-")
+                }
             }
             end()
             return stride(from: 1, to: n.count, by: 2).map { CGPoint(x: n[$0 - 1], y: n[$0]) }
@@ -68,10 +76,14 @@ enum Chart {
     static func placed(_ map: RegionMap, _ codes: [String], _ fit: Fit) -> [Spot] {
         var spots = codes.map { code -> Spot in
             let land = map.lands[code]!
-            return Spot(code: code, x: fit.x + land.at[0] * fit.k, y: fit.y + land.at[1] * fit.k, r: land.size * fit.k < small ? 14 * fit.u : 0)
+            return Spot(
+                code: code, x: fit.x + land.at[0] * fit.k, y: fit.y + land.at[1] * fit.k, r: land.size * fit.k < small ? 14 * fit.u : 0)
         }
         for i in spots.indices where spots[i].r > 0 {
-            let a = spots[i], room = spots.indices.filter { $0 != i && spots[$0].r > 0 }.map { hypot(a.x - spots[$0].x, a.y - spots[$0].y) / 2 - 1 }.min() ?? .infinity
+            let a = spots[i],
+                room =
+                    spots.indices.filter { $0 != i && spots[$0].r > 0 }.map { hypot(a.x - spots[$0].x, a.y - spots[$0].y) / 2 - 1 }.min()
+                    ?? .infinity
             spots[i].r = max(6, min(a.r, room))
         }
         return spots
@@ -90,7 +102,8 @@ enum Chart {
         for r in rings {
             guard var b = r.last else { continue }
             for a in r {
-                let dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy, t = l > 0 ? min(max(((x - a.x) * dx + (y - a.y) * dy) / l, 0), 1) : 0
+                let dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy,
+                    t = l > 0 ? min(max(((x - a.x) * dx + (y - a.y) * dy) / l, 0), 1) : 0
                 let ox = x - a.x - dx * t, oy = y - a.y - dy * t
                 near = min(near, ox * ox + oy * oy)
                 b = a
@@ -100,7 +113,8 @@ enum Chart {
     }
 
     /// The country a flag held over a point would be planted in. A ring comes before the land it is on, and just missing a coast counts.
-    /// One that has its flag already is never the answer, and nor is anything under it. `lands` has the outlines of each country, `done` those planted.
+    /// One that has its flag already is never the answer, and nor is anything under it. `lands` has the outlines of each country, `done`
+    /// those planted.
     static func aimed(_ spots: [Spot], _ lands: [String: [Outline]], _ done: Set<String>, _ fit: Fit, at p: CGPoint) -> String? {
         let px = Double(p.x), py = Double(p.y), left = spots.filter { !done.contains($0.code) }
         func off(_ s: Spot) -> Double { hypot(s.x - px, s.y - py) }
@@ -126,7 +140,7 @@ enum Chart {
                     let all = sofar + [words[from...].joined(separator: " ")], w = all.map(wide).max()!
                     if w < least - 0.01 { (best, least) = (all, w) }
                 } else if from + 1 <= words.count - left + 1 {
-                    for i in from + 1 ... words.count - left + 1 { cut(i, left - 1, sofar + [words[from..<i].joined(separator: " ")]) }
+                    for i in from + 1...words.count - left + 1 { cut(i, left - 1, sofar + [words[from..<i].joined(separator: " ")]) }
                 }
             }
             cut(0, n, [])
@@ -146,16 +160,18 @@ enum Chart {
     /// How tall a pole may be, and how much less it is liked.
     private static let poles = [(1.0, 0.0), (1.65, 5), (0.76, 4), (2.3, 9)]
 
-    /// Puts the flags and the names where they keep out of each other's way and on the map. It is settled for the whole round at the start, so
-    /// nothing moves as more are planted.
+    /// Puts the flags and the names where they keep out of each other's way and on the map. It is settled for the whole round at the
+    /// start, so nothing moves as more are planted.
     static func arranged(_ pins: [Pin], in size: CGSize, u: Double) -> [Way] {
         let tall = 32 * u, room = CGRect(x: 3, y: 3, width: size.width - 6, height: size.height - 6)
         var ways = pins.map { p -> [Way] in
             poles.flatMap { k, less -> [Way] in
                 let x = p.x, y = p.y, w = p.w, h = p.h, up = tall * k, top = y - up
                 let flag = CGRect(x: x + u, y: top, width: p.fw, height: p.fh), pole = CGRect(x: x - u, y: top, width: 2 * u, height: up)
-                let spots: [(Double, Double, Double)] = [(x - w / 2, y + 4, 0), (x - 8, y + 4, 2), (x - w + 8, y + 4, 2), (x + 7, y - h * 0.6, 4), (x - w - 7, y - h * 0.6, 4),
-                                                         (x + (p.fw - w) / 2, top - h - 3, 6), (x + p.fw + 6, top + (p.fh - h) / 2, 5), (x - w - 5, top + (p.fh - h) / 2, 5)]
+                let spots: [(Double, Double, Double)] = [
+                    (x - w / 2, y + 4, 0), (x - 8, y + 4, 2), (x - w + 8, y + 4, 2), (x + 7, y - h * 0.6, 4), (x - w - 7, y - h * 0.6, 4),
+                    (x + (p.fw - w) / 2, top - h - 3, 6), (x + p.fw + 6, top + (p.fh - h) / 2, 5), (x - w - 5, top + (p.fh - h) / 2, 5)
+                ]
                 return spots.map { lx, ly, l in
                     let name = CGRect(x: lx, y: ly, width: w, height: h)
                     var cost = less + l
@@ -168,14 +184,25 @@ enum Chart {
         func spot(_ p: Pin) -> CGRect { let r = max(p.r, 7 * u); return CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r) }
         func clash(_ a: Way, _ b: Way) -> Double {
             var c = 0.0
-            for (p, q, k) in [(a.flag, b.flag, 0.5), (a.name, b.name, 0.8), (a.name, b.flag, 0.6), (a.flag, b.name, 0.6), (a.name, b.pole, 1.5), (a.pole, b.name, 1.5)] { let o = over(p, q); if o > 0 { c += 12 + o * k } }
+            for (p, q, k) in [
+                (a.flag, b.flag, 0.5), (a.name, b.name, 0.8), (a.name, b.flag, 0.6), (a.flag, b.name, 0.6), (a.name, b.pole, 1.5),
+                (a.pole, b.name, 1.5)
+            ] { let o = over(p, q); if o > 0 { c += 12 + o * k } }
             return c
         }
         // Nor should one cover the spot where another is still to go.
-        for i in ways.indices { for w in ways[i].indices { for (j, p) in pins.enumerated() where i != j { ways[i][w].cost += 0.2 * (over(ways[i][w].flag, spot(p)) + over(ways[i][w].name, spot(p))) } } }
+        for i in ways.indices {
+            for w in ways[i].indices {
+                for (j, p) in pins.enumerated() where i != j {
+                    ways[i][w].cost += 0.2 * (over(ways[i][w].flag, spot(p)) + over(ways[i][w].name, spot(p)))
+                }
+            }
+        }
         var now = ways.map { $0[0] }
         /// What a way costs beside everything but its own pin, i, and one other, j.
-        func cost(_ w: Way, _ i: Int, _ j: Int = -1) -> Double { now.indices.reduce(w.cost) { $1 == i || $1 == j ? $0 : $0 + clash(w, now[$1]) } }
+        func cost(_ w: Way, _ i: Int, _ j: Int = -1) -> Double {
+            now.indices.reduce(w.cost) { $1 == i || $1 == j ? $0 : $0 + clash(w, now[$1]) }
+        }
         for _ in 0..<12 {
             var moved = false
             for i in ways.indices {
@@ -184,17 +211,21 @@ enum Chart {
                 now[i] = best
             }
             // Two that are still in each other's way may both have to give.
-            for i in now.indices { for j in now.indices where !moved && j > i {
-                let both = clash(now[i], now[j])
-                guard both > 0 else { continue }
-                let first = ways[i].map { cost($0, i, j) }, second = ways[j].map { cost($0, j, i) }
-                var least = cost(now[i], i, j) + cost(now[j], j, i) + both, best: (Way, Way)?
-                for (m, v) in ways[i].enumerated() { for (n, w) in ways[j].enumerated() {
-                    let c = first[m] + second[n]
-                    if c < least - 0.001 { let all = c + clash(v, w); if all < least - 0.001 { (best, least) = ((v, w), all) } }
-                } }
-                if let best { (now[i], now[j]) = best; moved = true }
-            } }
+            for i in now.indices {
+                for j in now.indices where !moved && j > i {
+                    let both = clash(now[i], now[j])
+                    guard both > 0 else { continue }
+                    let first = ways[i].map { cost($0, i, j) }, second = ways[j].map { cost($0, j, i) }
+                    var least = cost(now[i], i, j) + cost(now[j], j, i) + both, best: (Way, Way)?
+                    for (m, v) in ways[i].enumerated() {
+                        for (n, w) in ways[j].enumerated() {
+                            let c = first[m] + second[n]
+                            if c < least - 0.001 { let all = c + clash(v, w); if all < least - 0.001 { (best, least) = ((v, w), all) } }
+                        }
+                    }
+                    if let best { (now[i], now[j]) = best; moved = true }
+                }
+            }
             if !moved { break }
         }
         return now

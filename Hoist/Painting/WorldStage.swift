@@ -25,6 +25,12 @@ final class Globe {
 
     func isReady(dark: Bool) -> Bool { world != nil && art[dark] != nil }
 
+    /// The same, but quietly, a moment after a page has come up, so that the globe is there by the time it is asked for.
+    func readAhead() async {
+        guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+        _ = await ready(dark: UITraitCollection.current.userInterfaceStyle == .dark)
+    }
+
     func paint(_ man: Int) -> FlagPaint? {
         if let p = paints[man] { return p }
         guard let world, let image = FlagThumb.image(GlobePlace.all[man].code).cgImage else { return nil }
@@ -34,8 +40,10 @@ final class Globe {
     }
 
     fileprivate func draw(_ v: World.View, in stage: MTKView) {
-        guard let world, let art = art[v.dark] ?? art[!v.dark], let pass = stage.currentRenderPassDescriptor, let drawable = stage.currentDrawable,
-              let b = world.painter.queue.makeCommandBuffer() else { return }
+        guard let world, let art = art[v.dark] ?? art[!v.dark], let pass = stage.currentRenderPassDescriptor,
+            let drawable = stage.currentDrawable,
+            let b = world.painter.queue.makeCommandBuffer()
+        else { return }
         world.draw(v, art, paint: v.live > 0 ? v.star.flatMap(paint) : nil, in: pass, b)
         b.present(drawable)
         b.commit()
@@ -52,17 +60,13 @@ final class WorldStage: MTKView, MTKViewDelegate {
 
     init() {
         super.init(frame: .zero, device: nil)
-        isOpaque = false
-        backgroundColor = .clear
-        clearColor = MTLClearColorMake(0, 0, 0, 0)
-        colorPixelFormat = Painter.format
-        sampleCount = Painter.samples
-        preferredFramesPerSecond = ProcessInfo.processInfo.isLowPowerModeEnabled ? 30 : 60
-        isPaused = true
+        clearForPaint()
         delegate = self
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (v: WorldStage, _) in
             guard v.device != nil else { return }
-            Task { _ = await Globe.shared.ready(dark: v.dark); v.setNeedsDisplay() }
+            Task {
+                _ = await Globe.shared.ready(dark: v.dark); v.setNeedsDisplay()
+            }
         }
     }
     required init(coder: NSCoder) { fatalError() }

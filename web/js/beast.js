@@ -1,19 +1,27 @@
 // The beast at the way into The Gauntlet. It fills the page, its eyes follow the reader, and its jaws are the button. It is put together from
 // the parts sewn by Tools/make_patches.swift, which are three pixels to a point. Everything here is in points for a phone, and `k` scales it.
 import { h } from './dom.js';
+import { clamp } from './maths.js';
 import { still } from './stage.js';
 
 const parts = {};
 const names = [...'abcd'].flatMap(n => [`top-${n}`, `low-${n}`]).concat('eye-l', 'eye-r', 'pupil', 'twill', 'fur');
 let ready, all = false;
 /** Fetches the parts, and those of the bite, which has to be there at once when it is wanted. */
-const fetched = () => ready ??= Promise.all([...names, 'wall-top', 'wall-low', 'frame'].map(n => { const i = parts[n] = new Image(); i.src = `data/gauntlet/${n}.webp`; return i.decode(); })).then(() => { all = true; });
+const fetched = () => ready ??= Promise.all([...names, 'wall-top', 'wall-low', 'frame'].map(n => {
+  const i = parts[n] = new Image();
+  i.src = `data/gauntlet/${n}.webp`;
+  return i.decode();
+})).then(() => { all = true; });
 
-const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
 const EYES = [300, 104], MAW = [358, 148];
 /** The teeth along each jaw: how far across, from -1 to 1, which one, and its size. */
-const top = [[-.93, 'a', .72], [-.79, 'c', .86], [-.625, 'b', .8], [-.47, 'a', .82], [-.315, 'd', .8], [-.157, 'a', .78], [0, 'd', .76], [.157, 'a', .78], [.315, 'd', .8], [.47, 'a', .82], [.625, 'b', .8], [.79, 'c', .86], [.93, 'a', .72]];
-const low = [[-.865, 'c', .74], [-.705, 'b', .76], [-.545, 'a', .84], [-.39, 'd', .76], [-.235, 'a', .8], [-.078, 'd', .72], [.078, 'a', .78], [.235, 'd', .74], [.39, 'a', .82], [.545, 'd', .78], [.705, 'b', .76], [.865, 'c', .74]];
+const top = [
+  [-.93, 'a', .72], [-.79, 'c', .86], [-.625, 'b', .8], [-.47, 'a', .82], [-.315, 'd', .8], [-.157, 'a', .78], [0, 'd', .76],
+  [.157, 'a', .78], [.315, 'd', .8], [.47, 'a', .82], [.625, 'b', .8], [.79, 'c', .86], [.93, 'a', .72]];
+const low = [
+  [-.865, 'c', .74], [-.705, 'b', .76], [-.545, 'a', .84], [-.39, 'd', .76], [-.235, 'a', .8], [-.078, 'd', .72],
+  [.078, 'a', .78], [.235, 'd', .74], [.39, 'a', .82], [.545, 'd', .78], [.705, 'b', .76], [.865, 'c', .74]];
 
 /** Makes a canvas w by h points, drawn at `k` times the size. */
 function sized(canvas, w, h, k) {
@@ -94,7 +102,12 @@ function eyes(c, look, lid) {
 /** The beast's back against the night, with its eyes about `x`, `y`, all in points. */
 function den(c, w, tall, x, y) {
   let a = 3;
-  const chance = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2 ** 32; };
+  const chance = () => {
+    a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 2 ** 32;
+  };
   // It has broad shoulders where there is room for them.
   const rx = 232 + Math.max(0, w - 390) * .32, ry = 452, cy = y + 364, n = Math.round((rx + ry) / 7.1), head = new Path2D();
   for (let i = 0; i < n * 2; i++) {
@@ -121,16 +134,23 @@ function den(c, w, tall, x, y) {
   c.fillRect(0, 0, w, tall);
 }
 
-/** The beast for a page: a canvas for its back, one for its eyes, and the button, which has `label` on it and `says` more to a screen reader. `lair` holds them all, and `page` is what is shown and hidden. */
+/** The beast for a page: a canvas for its back, one for its eyes, and the button, which has `label` on it and `says` more to a screen reader.
+    `lair` holds them all, and `page` is what is shown and hidden. */
 export function beast({ page, lair, label, says, onclick }) {
-  const back = h('canvas.den', { 'aria-hidden': 'true' }), face = h('canvas.eyes', { 'aria-hidden': 'true' }), mouth = h('canvas', { 'aria-hidden': 'true' }), words = h('b', null, label);
+  const canvas = kind => h(`canvas${kind}`, { 'aria-hidden': 'true' });
+  const back = canvas('.den'), face = canvas('.eyes'), mouth = canvas(''), words = h('b', null, label);
   const maw = h('button.maw', { 'aria-label': says, onclick() { if (gone) return; gone = true; want = 2; go(); onclick(); } }, mouth, words);
-  let k = 0, was = '', running = false, last = 0, time = 0, aim = null, seen = 0, gone = false, open = 0, want = 0, look = [0, 0], next = 2.2, shut = 0, eye, jaw, fur;
+  let k = 0, was = '', eye, jaw, fur, running = false, last = 0, time = 0;
+  /** Where the reader last pointed, and when. Its eyes go there, or wander. */
+  let aim = null, seen = 0, look = [0, 0];
+  /** How far the mouth is open, how far it should be, and whether it has been entered. Then how long until it blinks, and how shut its eyes are. */
+  let open = 0, want = 0, gone = false, next = 2.2, shut = 0;
 
   function fit() {
     if (page.hidden || !page.isConnected || !all) return;
     // The menu is under the page on a phone, and over it on a wide screen.
-    const style = getComputedStyle(lair), room = page.clientHeight - parseFloat(style.paddingBottom) - parseFloat(style.getPropertyValue('scroll-margin-top'));
+    const style = getComputedStyle(lair);
+    const room = page.clientHeight - parseFloat(style.paddingBottom) - parseFloat(style.getPropertyValue('scroll-margin-top'));
     k = clamp(Math.min(page.clientWidth / 390, room / 648), .74, 1.7);
     lair.style.setProperty('--k', k.toFixed(4));
     const bulk = face.offsetWidth / EYES[0]; // its eyes are bigger where its head is
@@ -156,7 +176,8 @@ export function beast({ page, lair, label, says, onclick }) {
 
   function step(now) {
     if (page.hidden || !page.isConnected || document.hidden || still()) { running = false; return; }
-    const dt = Math.min((now - last) / 1000, .05), idle = [Math.sin(time * .7) * .55 + Math.sin(time * .23) * .3, Math.sin(time * .5 + 1) * .3], to = aim && now - seen < 4000 ? aim : idle;
+    const dt = Math.min((now - last) / 1000, .05), idle = [Math.sin(time * .7) * .55 + Math.sin(time * .23) * .3, Math.sin(time * .5 + 1) * .3];
+    const to = aim && now - seen < 4000 ? aim : idle;
     last = now;
     time += dt;
     look = look.map((v, i) => v + (to[i] - v) * Math.min(1, dt * 7));
@@ -175,14 +196,15 @@ export function beast({ page, lair, label, says, onclick }) {
 
   const watch = e => {
     if (page.hidden) return;
-    const b = face.getBoundingClientRect();
-    aim = [clamp((e.clientX - b.left - b.width / 2) / (innerWidth * .4), -1, 1), clamp((e.clientY - b.top - b.height / 2) / (innerHeight * .4), -1, 1)];
+    const b = face.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2;
+    aim = [clamp(x / (innerWidth * .4), -1, 1), clamp(y / (innerHeight * .4), -1, 1)];
     seen = performance.now();
   };
   addEventListener('pointermove', watch, { passive: true });
   addEventListener('pointerdown', watch, { passive: true });
   document.addEventListener('visibilitychange', go);
-  for (const [name, to] of Object.entries({ pointerenter: .45, pointerleave: 0, pointerdown: 1, pointercancel: 0, focus: .45, blur: 0 })) maw.addEventListener(name, () => { if (!gone) { want = to; go(); } });
+  const gapes = { pointerenter: .45, pointerleave: 0, pointerdown: 1, pointercancel: 0, focus: .45, blur: 0 };
+  for (const [name, to] of Object.entries(gapes)) maw.addEventListener(name, () => { if (!gone) { want = to; go(); } });
   new ResizeObserver(fit).observe(lair);
   new ResizeObserver(fit).observe(page);
 

@@ -1,7 +1,7 @@
 // New Nation: the stripes of one flag, the colours of another, the emblem of a third.
 import { atlas, country } from './atlas.js';
 import { cloth, compose, picture } from './art.js';
-import { h, icon, iconButton, vector } from './dom.js';
+import { backButton, bar, h, icon, iconButton, vector } from './dom.js';
 import { go, leave } from './app.js';
 import { emblemCrop, flagImage } from './flags.js';
 import { first, meanings, nameOf, shuffle } from './mixer.js';
@@ -18,7 +18,7 @@ export function generatorPage() {
   const save = iconButton('save', 'Save to your inventions', () => { progress.toggleDesign(recipe); render(); });
   const shuffler = h('button.filled', { onclick() { set(shuffle(recipe, locked), true); } }, icon('shuffle'), 'Shuffle');
   const el = h('main.page.generator', { tabindex: '-1' },
-    h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('h1.title', null, 'New Nation'), h('span.pair', null, save, iconButton('share', 'Share', share))),
+    bar(backButton(() => leave('#/games')), 'New Nation', h('span.pair', null, save, iconButton('share', 'Share', share))),
     h('div.showing', null, h('div.frame', null, flag, stage.el), title), h('div.scroll', null, made), h('div.foot', null, shuffler));
   let timer = 0;
 
@@ -41,14 +41,29 @@ export function generatorPage() {
     v.redraw();
   }
 
-  function part(slot, title, code) {
-    const isLocked = locked.has(slot), kept = slot === 'colours' ? 'these' : 'this';
+  function part(slot, code) {
+    const title = { layout: 'Layout', colours: 'Colours', emblem: 'Emblem' }[slot], isLocked = locked.has(slot), kept = slot === 'colours' ? 'these' : 'this', from = code && country(code).spokenName;
     const look = !code ? icon('none') : slot === 'layout' ? flagImage(code) : slot === 'emblem' ? emblemCrop(code)
       : h('span.swatch.wide', null, atlas.kit[code].palette.map(c => h('i', { style: { background: c } })));
+    const lock = () => { if (isLocked) locked.delete(slot); else locked.add(slot); render(); };
     return h('div.ingredient', null,
-      h('button.from', { disabled: !code, 'aria-label': code ? `${title}, from ${country(code).spokenName}. Opens the flag it came from.` : `${title}, none this time`, onclick: () => go(`#/flags/${code}`, { flag: null }) },
-        h('span.look', null, look), h('span', null, h('span', null, title), h('b', null, code ? country(code).spokenName : 'None this time'))),
-      iconButton(isLocked ? 'lock' : 'open', isLocked ? `Unlock ${slot}` : `Keep ${kept} ${slot} when shuffling`, () => { if (isLocked) locked.delete(slot); else locked.add(slot); render(); }, isLocked ? '.locked' : ''));
+      h('button.from', {
+        disabled: !code,
+        'aria-label': code ? `${title}, from ${from}. Opens the flag it came from.` : `${title}, none this time`,
+        onclick: () => go(`#/flags/${code}`, { flag: null }),
+      }, h('span.look', null, look), h('span', null, h('span', null, title), h('b', null, from ?? 'None this time'))),
+      iconButton(isLocked ? 'lock' : 'open', isLocked ? `Unlock ${slot}` : `Keep ${kept} ${slot} when shuffling`, lock, isLocked ? '.locked' : ''));
+  }
+
+  /** One of the reader's own, to go back to. */
+  function invention(d) {
+    const spot = h('span.hung');
+    compose(d).then(c => {
+      const v = vector(c.w, c.h, c.draw, { class: 'flag', style: { '--aspect': String(c.w / c.h) } });
+      spot.append(v);
+      v.redraw();
+    }, () => {});
+    return h('button.cell', { onclick() { set(d); el.querySelector('.scroll').scrollTop = 0; } }, spot, h('span.name', null, nameOf(d)));
   }
 
   function render() {
@@ -57,18 +72,20 @@ export function generatorPage() {
     save.replaceChildren(icon(saved ? 'saved' : 'save'));
     save.setAttribute('aria-label', save.title = saved ? 'Remove from your inventions' : 'Save to your inventions');
     shuffler.disabled = locked.size === 3;
-    made.replaceChildren(
-      h('div.parts', null, h('p.quiet', null, 'Lock the parts you love, then shuffle the rest.'), h('div.rows', null, part('layout', 'Layout', recipe.layout), part('colours', 'Colours', recipe.colours), part('emblem', 'Emblem', recipe.emblem))),
-      ...(all.length ? [h('section', null, h('h2', null, 'The real stories behind it'), all.map(m => h('p.meaning', null, h('b', null, `${m.title}, from ${country(m.source).spokenName}`), m.text)))] : []),
-      ...(progress.designs.length ? [h('section', null, h('h2', null, 'Your inventions'), h('div.grid', null, progress.designs.map(d => {
-        const spot = h('span.hung');
-        compose(d).then(c => { const v = vector(c.w, c.h, c.draw, { class: 'flag', style: { '--aspect': String(c.w / c.h) } }); spot.append(v); v.redraw(); }, () => {});
-        return h('button.cell', { onclick: () => { set(d); el.querySelector('.scroll').scrollTop = 0; } }, spot, h('span.name', null, nameOf(d)));
-      })))] : []));
+    made.replaceChildren(...[
+      h('div.parts', null, h('p.quiet', null, 'Lock the parts you love, then shuffle the rest.'),
+        h('div.rows', null, ['layout', 'colours', 'emblem'].map(slot => part(slot, recipe[slot])))),
+      all.length > 0 && h('section', null, h('h2', null, 'The real stories behind it'),
+        all.map(m => h('p.meaning', null, h('b', null, `${m.title}, from ${country(m.source).spokenName}`), m.text))),
+      progress.designs.length > 0 && h('section', null, h('h2', null, 'Your inventions'), h('div.grid', null, progress.designs.map(invention))),
+    ].filter(Boolean));
   }
 
   async function share() {
-    const name = nameOf(recipe), blob = await new Promise(async done => picture(await compose(recipe), 2400).toBlob(done, 'image/png'));
+    const name = nameOf(recipe);
+    let drawn;
+    try { drawn = await compose(recipe); } catch { return; } // nor can it be on show then
+    const blob = await new Promise(done => picture(drawn, 2400).toBlob(done, 'image/png'));
     const file = new File([blob], `${name}.png`, { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file], title: `Flag of ${name}` }).catch(() => {});
     const url = URL.createObjectURL(file);

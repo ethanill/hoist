@@ -93,7 +93,8 @@ void main() {
   float rim = smoothstep(0.36, 0.46, pool) * (1.0 - smoothstep(0.46, 0.60, pool));
   // Past the fly it blooms into the paper: cloudy, further out than the strokes, and with no edge of its own.
   float gone = spent(u, v), beyond = sat((u - FRAY + 0.06) / (REACH + 0.06)), bloom = cloud(u * 8.0 + uSeed, v * 5.0, 41);
-  g = mix(g, 0.8, smoothstep(0.0, 0.4, gone)) * (1.0 - mix(0.62, 0.4, uDark) * smoothstep(0.1, 0.8, gone)) * (1.0 - smoothstep(bloom - 0.35, bloom + 0.4, beyond)) * (1.0 - smoothstep(0.45, 1.0, beyond));
+  g = mix(g, 0.8, smoothstep(0.0, 0.4, gone)) * (1.0 - mix(0.62, 0.4, uDark) * smoothstep(0.1, 0.8, gone));
+  g *= (1.0 - smoothstep(bloom - 0.35, bloom + 0.4, beyond)) * (1.0 - smoothstep(0.45, 1.0, beyond));
   float hem = mix(0.05, 0.24, gone);
   float edge = smoothstep(0.0, hem, v + (rough - 0.5) * 0.05) * smoothstep(0.0, hem, 1.0 - v + (rough - 0.5) * 0.05);
   float hoist = smoothstep(0.0, 0.07, u + (rough - 0.5) * 0.06);
@@ -173,7 +174,10 @@ export class Painter {
         p[type] = s;
       }
       gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error([name, gl.getProgramInfoLog(p), gl.getShaderInfoLog(p[gl.VERTEX_SHADER]), gl.getShaderInfoLog(p[gl.FRAGMENT_SHADER])].join('\n'));
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+        const logs = [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].map(type => gl.getShaderInfoLog(p[type]));
+        throw Error([name, gl.getProgramInfoLog(p), ...logs].join('\n'));
+      }
       this.programs[name] = { program: p, at: Object.fromEntries(uniforms.map(u => [u, gl.getUniformLocation(p, u)])) };
     }
     gl.enable(gl.BLEND);
@@ -207,13 +211,19 @@ export class Painter {
     // A few loaded strokes carry the drawing, and the hems close it.
     for (let i = 0; i < 16; i++) strokes.push((i + r()) / 16, r() * 0.7, end, 0.0085, r() * 999, 0.18, 0, r() * 0.24);
     strokes.push(0, 0, end, 0.0085, 3, 0.2, 1, 0, 0.9999, 0, end, 0.0085, 5, 0.2, 1, 0.05);
-    for (let i = 0; i < DROPS; i++) drops.push(r(), 0.1 + 0.6 * r(), (r() - 0.35) * 0.1, (r() - 0.5) * 0.12, 0.014 * r() ** 2.4 + 0.004, r(), 0.16 + 0.2 * r(), 0);
+    for (let i = 0; i < DROPS; i++) {
+      drops.push(r(), 0.1 + 0.6 * r(), (r() - 0.35) * 0.1, (r() - 0.5) * 0.12, 0.014 * r() ** 2.4 + 0.004, r(), 0.16 + 0.2 * r(), 0);
+    }
     const array = data => {
       const vao = gl.createVertexArray(), buffer = gl.createBuffer();
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
-      for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(i, 1); }
+      for (const i of [0, 1]) {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16);
+        gl.vertexAttribDivisor(i, 1);
+      }
       return { vao, buffer, count: data.length / 8 };
     };
     const w = image.naturalWidth || image.width, h = image.naturalHeight || image.height;
@@ -247,7 +257,10 @@ export class Painter {
       gl.uniform2f(at.uView, f.w, f.h);
       gl.uniform2f(at.uOrigin, f.x, f.y);
       gl.uniform2f(at.uSize, f.width, f.height);
-      for (const [k, v] of [['uTime', f.time], ['uHead', f.head], ['uTail', f.tail], ['uGust', f.gust], ['uDark', f.dark ? 1 : 0], ['uPixel', f.pixel], ['uMargin', f.margin], ['uSeed', paint.seed]]) gl.uniform1f(at[k], v);
+      const now = {
+        uTime: f.time, uHead: f.head, uTail: f.tail, uGust: f.gust, uDark: f.dark ? 1 : 0, uPixel: f.pixel, uMargin: f.margin, uSeed: paint.seed,
+      };
+      for (const k in now) gl.uniform1f(at[k], now[k]);
     };
     use('wash');
     gl.bindVertexArray(this.bare);

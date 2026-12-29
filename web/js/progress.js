@@ -1,17 +1,33 @@
 // Everything the site remembers between visits, kept on this device only.
 import { atlas } from './atlas.js';
-import { levels, locked } from './round.js';
+import { levels, locked, total } from './round.js';
 import { due } from './stamps.js';
 
 const KEY = 'progress';
+const isObject = o => !!o && typeof o === 'object' && !Array.isArray(o), list = l => (Array.isArray(l) ? l : []);
 // stamps: each stamp in the passport, with the day it was earned as 2026-12-26. Empty for one earned before days were kept.
 // fresh: stamps that have not been seen in the passport yet.
 // flawless: the levels that have been finished without a mistake, whether or not that was the best time.
 // routes: the best score on each map of Orienteering. cleanRoutes: the maps that have been finished without a mistake.
 // gauntlet: the best score in The Gauntlet.
 // came: a fingerprint of the progress last brought from the old address, which may be handed over again and again.
-let saved = { painted: [], boxes: {}, best: {}, designs: [], stamps: null, fresh: [], flawless: [], routes: {}, cleanRoutes: [], gauntlet: null };
-try { saved = { ...saved, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* no storage, or damaged */ }
+const nothing = { painted: [], boxes: {}, best: {}, designs: [], stamps: null, fresh: [], flawless: [], routes: {}, cleanRoutes: [], gauntlet: null };
+const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }; // no storage, or damaged
+let saved = mend(read());
+
+/** What was saved, without anything that is not what it should be. One damaged part must not keep the rest from being used, or the site from opening. */
+export function mend(more) {
+  const kept = { ...nothing, ...(isObject(more) ? more : {}) };
+  const some = (o, good) => Object.fromEntries(Object.entries(isObject(o) ? o : {}).filter(([, v]) => good(v)));
+  const text = v => typeof v === 'string', score = s => Number.isFinite(s?.seconds) && Number.isInteger(s.mistakes);
+  for (const k of ['painted', 'fresh', 'flawless', 'cleanRoutes']) kept[k] = list(kept[k]).filter(text);
+  for (const k of ['best', 'routes']) kept[k] = some(kept[k], score);
+  kept.boxes = some(kept.boxes, Number.isInteger);
+  kept.designs = list(kept.designs).filter(r => text(r?.layout) && text(r.colours));
+  kept.stamps = isObject(kept.stamps) ? some(kept.stamps, text) : null;
+  kept.gauntlet = score(kept.gauntlet) ? kept.gauntlet : null;
+  return kept;
+}
 
 function keep() {
   try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* private browsing: lasts until the tab closes */ }
@@ -20,8 +36,6 @@ const same = (a, b) => a.layout === b.layout && a.colours === b.colours && a.emb
 
 /** Three right in a row counts as known. */
 const KNOWN = 3;
-/** Each mistake costs ten seconds, so guessing is never the fast way through. */
-export const total = s => s.seconds + s.mistakes * 10;
 
 export const progress = {
   painted: code => saved.painted.includes(code),
@@ -85,7 +99,10 @@ export const progress = {
   },
 
   // The passport
-  get done() { return { painted: saved.painted, known: this.known, designs: saved.designs.length, best: saved.best, routes: Object.keys(saved.routes), cleanRoutes: saved.cleanRoutes, gauntlet: !!saved.gauntlet }; },
+  get done() {
+    const { painted, designs, best, routes, cleanRoutes, gauntlet } = saved;
+    return { painted, known: this.known, designs: designs.length, best, routes: Object.keys(routes), cleanRoutes, gauntlet: !!gauntlet };
+  },
   get stamps() { return saved.stamps ?? {}; },
   /** The time to go on a stamp, if it is one that shows a best time. */
   stamped: id => (id === 'prize' ? saved.gauntlet : saved.best[id] ?? saved.routes[id]) ?? null,
@@ -99,9 +116,9 @@ export const progress = {
    */
   receive(more) {
     const text = JSON.stringify(more), came = [...text].reduce((n, c) => Math.imul(n ^ c.codePointAt(0), 16777619) >>> 0, 2166136261);
-    if (!more || typeof more !== 'object' || saved.came === came) return;
-    const entries = o => (o && typeof o === 'object' ? Object.entries(o) : []), list = l => (Array.isArray(l) ? l : []);
-    const whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most, flag = c => atlas.byCode.has(c), stamp = id => atlas.stamps.some(s => s.id === id);
+    if (!isObject(more) || saved.came === came) return;
+    const entries = o => (isObject(o) ? Object.entries(o) : []), whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
+    const flag = c => atlas.byCode.has(c), stamp = id => atlas.stamps.some(s => s.id === id), art = c => Object.hasOwn(atlas.kit, c);
     const was = this.stamps, won = new Set();
 
     saved.painted = [...new Set([...saved.painted, ...list(more.painted).filter(flag)])];
@@ -115,13 +132,14 @@ export const progress = {
     // A level cannot have been finished without a mistake if it has not been finished.
     for (const { id } of levels) if (list(more.flawless).includes(id) && saved.best[id] && !saved.flawless.includes(id)) saved.flawless.push(id);
     for (const r of list(more.designs)) {
-      if (!r || !(r.layout in atlas.kit) || !(r.colours in atlas.kit) || !(r.emblem === null || atlas.kit[r.emblem]?.motif > 0) || !whole(r.turn, 2 ** 32)) continue;
-      if (!this.hasDesign(r)) saved.designs.push({ layout: r.layout, colours: r.colours, emblem: r.emblem, turn: r.turn });
+      const real = r && art(r.layout) && art(r.colours) && (r.emblem === null || art(r.emblem) && atlas.kit[r.emblem].motif > 0) && whole(r.turn, 2 ** 32);
+      if (real && !this.hasDesign(r)) saved.designs.push({ layout: r.layout, colours: r.colours, emblem: r.emblem, turn: r.turn });
     }
     const theirs = entries(more.stamps).filter(([id, day]) => stamp(id) && /^(\d{4}-\d\d-\d\d)?$/.test(day));
     if (theirs.length) {
       // The stamp of a level has the day of the best time.
-      saved.stamps = { ...was, ...Object.fromEntries(theirs.map(([id, day]) => [id, (won.has(id) ? day || was[id] : was[id] || day) || ''])) };
+      const earned = ([id, day]) => [id, (won.has(id) ? day || was[id] : was[id] || day) || ''];
+      saved.stamps = { ...was, ...Object.fromEntries(theirs.map(earned)) };
       saved.fresh = [...new Set([...saved.fresh, ...list(more.fresh).filter(id => id in saved.stamps && !(id in was))])];
     }
     saved.came = came;
@@ -137,7 +155,8 @@ export const progress = {
     }
     const ids = due(this.done).filter(id => !(id in this.stamps));
     if (saved.stamps && !ids.length) return;
-    Object.assign(saved, { stamps: { ...saved.stamps, ...Object.fromEntries(ids.map(id => [id, ''])) }, fresh: [...saved.fresh, ...ids] });
+    saved.stamps = { ...saved.stamps, ...Object.fromEntries(ids.map(id => [id, ''])) };
+    saved.fresh = [...saved.fresh, ...ids];
     keep();
   },
 };

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// What the Games tab leads to: the games, and the passport with a stamp for everything achieved in them.
-/// On the page they are Flaggle, Orienteering, True Colours (`learn`), Name That Flag (`cards`), False Flag (`pairs`), New Nation (`generator`) and The Gauntlet.
+/// On the page they are Flaggle, Orienteering, True Colours (`learn`), Name That Flag (`cards`), False Flag (`pairs`), New Nation
+/// (`generator`) and The Gauntlet.
 enum Game: String, Hashable, Identifiable {
     case flaggle, orienteering, learn, cards, pairs, generator, gauntlet, passport
     var id: Game { self }
@@ -9,7 +10,8 @@ enum Game: String, Hashable, Identifiable {
     var fillsScreen: Bool { self == .cards || self == .pairs }
 }
 
-/// The way in to the games. Each has a panel with its embroidered patch, and under them is a passport to fill. Flaggle and Orienteering lead, as equals.
+/// The way in to the games. Each has a panel with its embroidered patch, and under them is a passport to fill. Flaggle and Orienteering
+/// lead, as equals.
 /// The Gauntlet comes last, as it opens only to those who have come far enough in both.
 struct GamesView: View {
     @Binding var path: [Game]
@@ -20,7 +22,8 @@ struct GamesView: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var header = Cloth.any()
     @State private var today = Atlas.shared.today()
-    @State private var playing = ["activity", "tab"].compactMap { UserDefaults.standard.string(forKey: $0).flatMap(Game.init) }.first(where: \.fillsScreen)
+    @State private var playing = ["activity", "tab"].compactMap { UserDefaults.standard.string(forKey: $0).flatMap(Game.init) }.first(
+        where: \.fillsScreen)
     // The generator's flag is kept here, so that its name is on show and it is still there to go back to.
     @State private var recipe = GeneratorView.first()
     @State private var locked: Set<Mixer.Slot> = []
@@ -46,7 +49,9 @@ struct GamesView: View {
                         .frame(height: top)
                         .padding(.bottom, 8)
                         panels(width: min(room.size.width, 1120) - 40)
-                        passport(width: room.size.width).padding(.top, 24)
+                        // It opens by itself, so nothing is painted on the way.
+                        PassportPanel(words: words(.passport), room: min(room.size.width, 1120) - 40) { path.append(.passport) }
+                            .padding(.top, 24)
                     }
                     .foregroundStyle(Theme.ink)
                     .padding(.horizontal, 20)
@@ -75,29 +80,39 @@ struct GamesView: View {
             }
             .onAppear {
                 today = Atlas.shared.today()
-                if progress.gauntletLocked != nil { path.removeAll { $0 == .gauntlet } } // opened there from outside
+                if progress.gauntletLocked != nil { path.removeAll { $0 == .gauntlet } }  // opened there from outside
             }
         }
     }
 
-    /// Flaggle and Orienteering across the top, alike in every size, and the others in pairs. With more room, those two are side by side and the other four are below.
+    /// Flaggle and Orienteering across the top, alike in every size, and the others in pairs. With more room, those two are side by side
+    /// and the other four are below.
     /// The Gauntlet is at the end, the whole way across.
     private func panels(width: CGFloat) -> some View {
         let wide = width >= 700, gap: CGFloat = width >= 480 ? 18 : 12
         // Large text needs the whole width.
         let single = textSize >= .xxLarge && !wide || textSize.isAccessibilitySize
         let leads: [Game] = [.flaggle, .orienteering]
-        let rows: [[Game]] = single ? [[.learn], [.cards], [.pairs], [.generator]] : wide ? [[.learn, .cards, .pairs, .generator]] : [[.learn, .cards], [.pairs, .generator]]
+        let rows: [[Game]] =
+            single
+            ? [[.learn], [.cards], [.pairs], [.generator]]
+            : wide ? [[.learn, .cards, .pairs, .generator]] : [[.learn, .cards], [.pairs, .generator]]
         func line(_ row: [Game]) -> some View {
             HStack(spacing: gap) {
                 ForEach(row) { game in
-                    entry(game, width: (width - gap * CGFloat(row.count - 1)) / CGFloat(row.count), stacked: textSize.isAccessibilitySize || !single && !leads.contains(game) && game != .gauntlet)
+                    entry(
+                        game, width: (width - gap * CGFloat(row.count - 1)) / CGFloat(row.count),
+                        stacked: textSize.isAccessibilitySize || !single && !leads.contains(game) && game != .gauntlet)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
         }
         return VStack(spacing: gap) {
-            if wide { line(leads) } else { AsHighAsEachOther(gap: gap) { ForEach(leads) { entry($0, width: width, stacked: textSize.isAccessibilitySize) } } }
+            if wide {
+                line(leads)
+            } else {
+                AsHighAsEachOther(gap: gap) { ForEach(leads) { entry($0, width: width, stacked: textSize.isAccessibilitySize) } }
+            }
             ForEach(rows, id: \.self) { line($0) }
             line([.gauntlet])
         }
@@ -105,7 +120,8 @@ struct GamesView: View {
 
     /// `stacked` is with the patch over the words, and not beside them.
     private func entry(_ game: Game, width: CGFloat, stacked: Bool) -> some View {
-        let (title, text, now) = words(game), lead = [.flaggle, .orienteering, .gauntlet].contains(game), shut = game == .gauntlet && progress.gauntletLocked != nil
+        let (title, text, now) = words(game), lead = [.flaggle, .orienteering, .gauntlet].contains(game),
+            shut = game == .gauntlet && progress.gauntletLocked != nil
         let edge: CGFloat = width < 200 ? 14 : width < 360 && stacked ? 20 : lead && width > 440 ? 24 : 16
         let inside = width - 2 * edge, small = inside < 200
         let patch: CGFloat = lead && !stacked ? (width > 440 ? 156 : 112) : small ? 92 : 108
@@ -132,78 +148,111 @@ struct GamesView: View {
         .frame(width: width)
         .frame(maxHeight: .infinity)
         // Still shut, it is only an outline, like a stamp that has not been earned.
-        .background { if shut { RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line) } else { RoundedRectangle(cornerRadius: 14).fill(Theme.cloud) } }
+        .background {
+            if shut {
+                RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line)
+            } else {
+                RoundedRectangle(cornerRadius: 14).fill(Theme.cloud)
+            }
+        }
         .contentShape(.rect)
         // And it is a sign, not a button.
-        return Group { if shut { panel } else { Button { open(game) } label: { panel }.buttonStyle(.plain) } }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(title). \(text) \(now)" + (game == .gauntlet && progress.gauntletBadge == "cleared" ? ". Cleared" : ""))
-            .accessibilityAddTraits(shut ? .isStaticText : .isButton)
+        return Group {
+            if shut {
+                panel
+            } else {
+                Button {
+                    open(game)
+                } label: {
+                    panel
+                }.buttonStyle(.plain)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title). \(text) \(now)" + (game == .gauntlet && progress.gauntletBadge == "cleared" ? ". Cleared" : ""))
+        .accessibilityAddTraits(shut ? .isStaticText : .isButton)
     }
 
     private func open(_ game: Game) {
-        if game.fillsScreen { Passage.turn { playing = game } } else { Passage.turn(keepsTabs: game != .gauntlet) { path.append(game) } } // which darkens the tab bar as well
+        if game.fillsScreen { return Passage.turn { playing = game } }
+        // The Gauntlet darkens the tab bar as well.
+        Passage.turn(keepsTabs: game != .gauntlet) { path.append(game) }
     }
 
-    /// The way in to the passport. It is the passport itself, so as not to be taken for another game: the cover, and past its
-    /// edge a page with the top prize once it is won, the latest stamps, and outlines of those to come.
-    private func passport(width: CGFloat) -> some View {
-        let got = progress.stamps, new = progress.freshStamps.count, room = min(width, 1120) - 40, large = textSize.isAccessibilitySize
-        let title = "Passport", text = "Earn stamps for maps you finish, fast times and flags you know by heart."
-        let now = "\(got.count) of \(Stamp.all.count) stamps" + (new > 0 ? ", \(new) new" : "")
-        func when(_ s: Stamp) -> String { s.id == Stamp.prize ? "9" : got[s.id]! }
-        let latest = Stamp.all.filter { got[$0.id] != nil }.enumerated().sorted { (when($1.element), $0.offset) < (when($0.element), $1.offset) }.map(\.element)
-        let shown = (latest + Stamp.all.filter { got[$0.id] == nil }).prefix(room >= 900 ? 4 : room >= 660 ? 3 : 2)
-        // Each stamp fits a box, as some are much wider than others.
-        let box = room >= 900 ? CGSize(width: 86, height: 80) : room >= 660 ? CGSize(width: 74, height: 74) : CGSize(width: 84, height: 50)
-        let wide = room >= 660, shape = UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5, bottomTrailingRadius: 16, topTrailingRadius: 16)
-        // It opens by itself, so nothing is painted on the way.
-        return Button { path.append(.passport) } label: {
+    /// What a panel says: its name, what it is, and how far the reader has got.
+    typealias Words = (title: String, text: String, now: String)
+
+    private func words(_ game: Game) -> Words {
+        switch game {
+        case .learn:
+            return (
+                "True Colours", "Colour a flag from memory. There's a new one every day.",
+                progress.painted.contains(today.code) ? "Today's flag is done: \(today.spokenName)" : "Today's flag: \(today.spokenName)"
+            )
+        case .flaggle:
+            let best = Difficulty.allCases.compactMap { d in progress.best(d).map { "\(d.name.lowercased()) \($0.total.clock)" } }
+            return (
+                "Flaggle", "Jumbled flags, a list of names and a ticking clock. Match them all.",
+                best.isEmpty ? "Easy, medium or hard" : "Best: " + best.joined(separator: ", ")
+            )
+        case .orienteering:
+            let done = Region.all.count { progress.best($0) != nil }
+            return (
+                "Orienteering", "Ten flags, one map. Plant each flag where it belongs.",
+                done == 0 ? "\(Region.all.count) maps to explore" : "\(done) of \(Region.all.count) maps finished"
+            )
+        case .generator:
+            return ("New Nation", "Mash up real flags and invent your own country.", "Latest: \(Mixer.name(recipe))")
+        case .cards:
+            return (
+                "Name That Flag", "One flag at a time. Say whose it is, then turn the card.",
+                "\(progress.knownCount) of \(Atlas.shared.countries.count) known"
+            )
+        case .pairs:
+            return ("False Flag", "Two flags that could be twins. Don't pick the impostor.", "\(LookAlike.all.count) pairs")
+        case .gauntlet:
+            return (
+                "The Gauntlet", "Ten chances, no mercy and something that bites.",
+                progress.gauntletLocked ?? progress.gauntlet.map { "Best: \($0.total.clock)" } ?? "It's open. Good luck."
+            )
+        case .passport:
+            let new = progress.freshStamps.count
+            return (
+                "Passport", "Earn stamps for maps you finish, fast times and flags you know by heart.",
+                "\(progress.stamps.count) of \(Stamp.all.count) stamps" + (new > 0 ? ", \(new) new" : "")
+            )
+        }
+    }
+
+    /// The patch of a game. The picture has room round it for its shadow, which the padding takes back, so that the edge of the patch
+    /// lines up with the title.
+    private func picture(_ game: Game, _ size: CGFloat) -> some View {
+        Patch(name: game.rawValue, over: game == .gauntlet ? progress.gauntletBadge : nil, size: size)
+    }
+}
+
+/// The way in to the passport. It is the passport itself, so as not to be taken for another game: the cover, and past its
+/// edge a page with the top prize once it is won, the latest stamps, and outlines of those to come.
+private struct PassportPanel: View {
+    let words: GamesView.Words
+    /// How wide the panel is.
+    let room: CGFloat
+    let open: () -> Void
+
+    @Environment(Progress.self) private var progress
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    /// Very large text has the whole width, and the page of stamps gives way to it.
+    private var large: Bool { textSize.isAccessibilitySize }
+    private var wide: Bool { room >= 660 }
+    private var widest: Bool { room >= 900 }
+    private let shape = UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5, bottomTrailingRadius: 16, topTrailingRadius: 16)
+
+    var body: some View {
+        Button(action: open) {
             HStack(spacing: 0) {
-                HStack(spacing: 20) {
-                    if wide, !large { PassportCrest().frame(width: 88, height: 88) }
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(title).font(.bodoni(34)).lineLimit(1).minimumScaleFactor(0.7).padding(.trailing, wide || large ? 0 : 52) // clear of the emblem
-                        Text(text).font(.subheadline)
-                        Text(now).font(.subheadline).opacity(0.78).padding(.top, 3)
-                    }
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .foregroundStyle(Theme.gilt)
-                .padding(.vertical, 14)
-                .padding(.leading, wide ? 34 : 28)
-                .padding(.trailing, wide ? 24 : 14)
-                .frame(maxHeight: .infinity)
-                .overlay(alignment: .topTrailing) { if !wide, !large { PassportCrest().frame(width: 40, height: 40).padding(.top, 12).padding(.trailing, 14) } }
-                .background {
-                    shape.fill(Theme.cover)
-                        .overlay(alignment: .leading) {
-                            // The crease next to the spine.
-                            LinearGradient(colors: [.clear, .black.opacity(0.32), .white.opacity(0.1), .clear], startPoint: .leading, endPoint: .trailing).frame(width: 8).padding(.leading, 11)
-                        }
-                        .shadow(color: .black.opacity(large ? 0 : 0.34), radius: 5, x: 3)
-                }
-                .frame(width: large ? nil : room * (room >= 900 ? 0.59 : wide ? 0.58 : 0.66))
-                .zIndex(1)
-                if !large {
-                    Group {
-                        let stamps = ForEach(Array(shown.enumerated()), id: \.element.id) { i, s in
-                            StampPicture(stamp: s)
-                                .frame(width: min(box.width, box.height * s.width / s.height))
-                                .opacity(got[s.id] == nil ? 0.62 : 1)
-                                .rotationEffect(.degrees([-7, 6, -3, 6][i]))
-                        }
-                        if wide { HStack(spacing: room >= 900 ? 16 : 12) { stamps }.padding(.leading, 14) } else { VStack(spacing: 8) { stamps }.padding(.leading, 14) }
-                    }
-                    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-                    .background { PagePrint().frame(width: 560, height: 200).opacity(0.55) }
-                    .background(Theme.leaf)
-                    .clipShape(.rect(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 12, topTrailingRadius: 12))
-                    .padding([.vertical, .trailing], 5)
-                    .padding(.leading, -14)
-                }
+                cover.frame(width: large ? nil : room * (widest ? 0.59 : wide ? 0.58 : 0.66)).zIndex(1)
+                if !large { page }
             }
             .frame(minHeight: 132)
             .fixedSize(horizontal: false, vertical: true)
@@ -212,37 +261,73 @@ struct GamesView: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title). \(text) \(now)")
+        .accessibilityLabel("\(words.title). \(words.text) \(words.now)")
         .accessibilityAddTraits(.isButton)
     }
 
-    private func words(_ game: Game) -> (title: String, text: String, now: String) {
-        switch game {
-        case .learn:
-            return ("True Colours", "Colour a flag from memory. There's a new one every day.",
-                    progress.painted.contains(today.code) ? "Today's flag is done: \(today.spokenName)" : "Today's flag: \(today.spokenName)")
-        case .flaggle:
-            let best = Difficulty.allCases.compactMap { d in progress.best(d).map { "\(d.name.lowercased()) \($0.total.clock)" } }
-            return ("Flaggle", "Jumbled flags, a list of names and a ticking clock. Match them all.", best.isEmpty ? "Easy, medium or hard" : "Best: " + best.joined(separator: ", "))
-        case .orienteering:
-            let done = Region.all.count { progress.best($0) != nil }
-            return ("Orienteering", "Ten flags, one map. Plant each flag where it belongs.", done == 0 ? "\(Region.all.count) maps to explore" : "\(done) of \(Region.all.count) maps finished")
-        case .generator:
-            return ("New Nation", "Mash up real flags and invent your own country.", "Latest: \(Mixer.name(recipe))")
-        case .cards:
-            return ("Name That Flag", "One flag at a time. Say whose it is, then turn the card.", "\(progress.knownCount) of \(Atlas.shared.countries.count) known")
-        case .pairs:
-            return ("False Flag", "Two flags that could be twins. Don't pick the impostor.", "\(LookAlike.all.count) pairs")
-        case .gauntlet:
-            return ("The Gauntlet", "Ten chances, no mercy and something that bites.", progress.gauntletLocked ?? progress.gauntlet.map { "Best: \($0.total.clock)" } ?? "It's open. Good luck.")
-        case .passport:
-            return ("", "", "")
+    private var cover: some View {
+        HStack(spacing: 20) {
+            if wide, !large { PassportCrest().frame(width: 88, height: 88) }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(words.title).font(.bodoni(34)).lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.trailing, wide || large ? 0 : 52)  // clear of the emblem
+                Text(words.text).font(.subheadline)
+                Text(words.now).font(.subheadline).opacity(0.78).padding(.top, 3)
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(Theme.gilt)
+        .padding(.vertical, 14)
+        .padding(.leading, wide ? 34 : 28)
+        .padding(.trailing, wide ? 24 : 14)
+        .frame(maxHeight: .infinity)
+        .overlay(alignment: .topTrailing) {
+            if !wide, !large { PassportCrest().frame(width: 40, height: 40).padding(.top, 12).padding(.trailing, 14) }
+        }
+        .background {
+            shape.fill(Theme.cover)
+                .overlay(alignment: .leading) {
+                    // The crease next to the spine.
+                    LinearGradient(
+                        colors: [.clear, .black.opacity(0.32), .white.opacity(0.1), .clear], startPoint: .leading, endPoint: .trailing
+                    )
+                    .frame(width: 8)
+                    .padding(.leading, 11)
+                }
+                .shadow(color: .black.opacity(large ? 0 : 0.34), radius: 5, x: 3)
         }
     }
 
-    /// The patch of a game. The picture has room round it for its shadow, which the padding takes back, so that the edge of the patch lines up with the title.
-    private func picture(_ game: Game, _ size: CGFloat) -> some View {
-        Patch(name: game.rawValue, over: game == .gauntlet ? progress.gauntletBadge : nil, size: size)
+    private var page: some View {
+        // Each stamp fits a box, as some are much wider than others.
+        let box = widest ? CGSize(width: 86, height: 80) : wide ? CGSize(width: 74, height: 74) : CGSize(width: 84, height: 50)
+        let layout = wide ? AnyLayout(HStackLayout(spacing: widest ? 16 : 12)) : AnyLayout(VStackLayout(spacing: 8))
+        return layout {
+            ForEach(Array(shown.enumerated()), id: \.element.id) { i, s in
+                StampPicture(stamp: s)
+                    .frame(width: min(box.width, box.height * s.width / s.height))
+                    .opacity(progress.stamps[s.id] == nil ? 0.62 : 1)
+                    .rotationEffect(.degrees([-7, 6, -3, 6][i]))
+            }
+        }
+        .padding(.leading, 14)
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+        .background { PagePrint().frame(width: 560, height: 200).opacity(0.55) }
+        .background(Theme.leaf)
+        .clipShape(.rect(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 12, topTrailingRadius: 12))
+        .padding([.vertical, .trailing], 5)
+        .padding(.leading, -14)
+    }
+
+    private var shown: [Stamp] {
+        let got = progress.stamps
+        func when(_ s: Stamp) -> String { s.id == Stamp.prize ? "9" : got[s.id]! }
+        let latest = Stamp.all.filter { got[$0.id] != nil }.enumerated().sorted {
+            (when($1.element), $0.offset) < (when($0.element), $1.offset)
+        }.map(\.element)
+        return Array((latest + Stamp.all.filter { got[$0.id] == nil }).prefix(widest ? 4 : wide ? 3 : 2))
     }
 }
 
@@ -254,7 +339,9 @@ struct Patch: View {
 
     var body: some View {
         ZStack {
-            ForEach([name, over].compactMap { $0 }, id: \.self) { Image(uiImage: Self.all[$0] ?? UIImage()).resizable().interpolation(.high) }
+            ForEach([name, over].compactMap { $0 }, id: \.self) {
+                Image(uiImage: Self.picture("games/\($0)")).resizable().interpolation(.high)
+            }
         }
         .frame(width: size, height: size)
         .padding(.horizontal, -0.053 * size)
@@ -263,24 +350,36 @@ struct Patch: View {
         .accessibilityHidden(true)
     }
 
-    private static let all = Dictionary(uniqueKeysWithValues: ["flaggle", "orienteering", "learn", "cards", "pairs", "generator", "gauntlet", "padlock", "cleared"].map { name in
-        (name, Atlas.url("games/\(name)", "png").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage())
-    })
+    @MainActor private static var read: [String: UIImage] = [:]
+    /// Read once, when it is first needed, and kept.
+    @MainActor static func picture(_ path: String) -> UIImage {
+        if let hit = read[path] { return hit }
+        let new = UIImage.bundled(path)
+        read[path] = new
+        return new
+    }
+    /// What goes over a level or a map that has been finished without a mistake.
+    @MainActor static var ribbon: UIImage { picture("levels/flawless") }
 }
 
 /// One view above another, all of them as high as the highest.
 private struct AsHighAsEachOther: Layout {
     let gap: CGFloat
 
-    private func high(_ views: Subviews, _ width: CGFloat?) -> CGFloat { views.map { $0.sizeThatFits(.init(width: width, height: nil)).height }.max() ?? 0 }
+    private func high(_ views: Subviews, _ width: CGFloat?) -> CGFloat {
+        views.map { $0.sizeThatFits(.init(width: width, height: nil)).height }.max() ?? 0
+    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let wide = subviews.map { $0.sizeThatFits(.init(width: proposal.width, height: nil)).width }.max() ?? 0
-        return CGSize(width: wide, height: high(subviews, proposal.width) * CGFloat(subviews.count) + gap * CGFloat(max(0, subviews.count - 1)))
+        return CGSize(
+            width: wide, height: high(subviews, proposal.width) * CGFloat(subviews.count) + gap * CGFloat(max(0, subviews.count - 1)))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let h = high(subviews, proposal.width)
-        for (i, v) in subviews.enumerated() { v.place(at: CGPoint(x: bounds.minX, y: bounds.minY + CGFloat(i) * (h + gap)), proposal: .init(width: bounds.width, height: h)) }
+        for (i, v) in subviews.enumerated() {
+            v.place(at: CGPoint(x: bounds.minX, y: bounds.minY + CGFloat(i) * (h + gap)), proposal: .init(width: bounds.width, height: h))
+        }
     }
 }

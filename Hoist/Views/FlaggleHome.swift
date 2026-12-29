@@ -11,11 +11,6 @@ struct FlaggleHome: View {
     @State private var playing: Difficulty? = Difficulty(rawValue: UserDefaults.standard.integer(forKey: "play"))
     @State private var header = Cloth.any()
 
-    /// An embroidered patch for each level, and a ribbon to go over it, from Tools/make_patches.swift.
-    private static let patches = Dictionary(uniqueKeysWithValues: (Difficulty.allCases.map(\.stamp) + ["flawless"]).map { name in
-        (name, Atlas.url("levels/\(name)", "png").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage())
-    })
-
     /// Side by side where there is room for it, otherwise one above the other.
     private var across: Bool { (width == .regular || height == .compact) && !textSize.isAccessibilitySize }
 
@@ -23,7 +18,7 @@ struct FlaggleHome: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 PaintedFlag(cloth: header)
-                    .frame(height: across ? 170 : 124) // so that all three levels are in view on a phone
+                    .frame(height: across ? 170 : 124)  // so that all three levels are in view on a phone
                     .padding(.horizontal, -20)
                     .padding(.top, -26)
                     .padding(.bottom, -28)
@@ -38,7 +33,11 @@ struct FlaggleHome: View {
                 let layout = across ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 12))
                 layout {
                     ForEach(Difficulty.allCases) { d in
-                        Button { Passage.turn { playing = d } } label: { card(d) }.buttonStyle(.plain)
+                        Button {
+                            Passage.turn { playing = d }
+                        } label: {
+                            card(d)
+                        }.buttonStyle(.plain)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -49,7 +48,7 @@ struct FlaggleHome: View {
             .frame(maxWidth: .infinity)
         }
         .paperPage()
-        .navigationTitle("") // the page says it, larger
+        .navigationTitle("")  // the page says it, larger
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $playing) { d in
             FlaggleGame(difficulty: d) {
@@ -60,13 +59,14 @@ struct FlaggleHome: View {
     }
 
     private func card(_ d: Difficulty) -> some View {
-        let facts = "\(d.count) flags, \(d.limit) chances", best = progress.best(d).map { "Best \($0.total.clock)" }, flawless = progress.flawless(d)
+        let facts = "\(d.count) flags, \(d.limit) chances", best = progress.best(d).map { "Best \($0.total.clock)" },
+            flawless = progress.flawless(d)
         let layout = across ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 14))
         return layout {
             // The picture has room round it for its shadow, which the padding takes back.
             ZStack {
-                patch(d.stamp)
-                if flawless { patch("flawless") }
+                patch(Patch.picture("levels/\(d.stamp)"))
+                if flawless { patch(Patch.ribbon) }
             }
             .frame(width: across ? 108 : 92, height: across ? 108 : 92)
             .padding(.horizontal, -8)
@@ -101,18 +101,15 @@ struct FlaggleHome: View {
         .background(Theme.cloud, in: .rect(cornerRadius: 14))
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(["\(d.name), \(facts). \(d.note)", best, flawless ? "Flawless run" : nil].compactMap { $0 }.joined(separator: ". "))
+        .accessibilityLabel(
+            ["\(d.name), \(facts). \(d.note)", best, flawless ? "Flawless run" : nil].compactMap { $0 }.joined(separator: ". ")
+        )
         .accessibilityAddTraits(.isButton)
     }
 
-    private func patch(_ name: String) -> some View { Image(uiImage: Self.patches[name] ?? UIImage()).resizable().interpolation(.high) }
+    private func patch(_ picture: UIImage) -> some View { Image(uiImage: picture).resizable().interpolation(.high) }
 
     private func score(_ text: String) -> some View {
         Text(text).font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).fixedSize()
     }
-}
-
-extension Double {
-    /// 83.4 becomes "1:23".
-    var clock: String { let s = Int(self); return "\(s / 60):" + String(format: "%02d", s % 60) }
 }
