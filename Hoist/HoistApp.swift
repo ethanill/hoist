@@ -42,6 +42,7 @@ struct RootView: View {
             GamesView(path: $game, browse: browse).tabItem { Label("Games", systemImage: "puzzlepiece") }.tag(Tab.games)
             AboutView().tabItem { Label("About", systemImage: "info.circle") }.tag(Tab.about)
         }
+        .tint(tab == .games && game.last == .gauntlet ? Beast.bone : nil) // for a menu that is over the beast
         .overlay { if opening { Opening { opening = false }.ignoresSafeArea() } }
     }
 

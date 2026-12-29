@@ -1,7 +1,7 @@
 // The Gauntlet: Flaggle on Hard, a map of Orienteering and ten False Flags, one after another, with one clock and one lot of chances.
-import { atlas } from './atlas.js';
 import { count, h, iconButton, patch, pips } from './dom.js';
 import { go, leave } from './app.js';
+import { beast } from './beast.js';
 import { gamePage } from './flaggle.js';
 import { suspects } from './learn.js';
 import { finishedMap, routePage } from './orienteering.js';
@@ -10,29 +10,28 @@ import { progress, total } from './progress.js';
 import { made, mark, resultsPage } from './results.js';
 import { clock, gauntlet, PairRound, Run } from './round.js';
 
-/** One thing to be done, with the patch of its game. `state` is done, now or later. */
-const row = (tag, props, name, title, text, state) => h(`${tag}.leg.is-${state}`, props, h('span.sewn', null, patch(name), state === 'done' && mark('right')), h('span', null, h('b', null, title), h('span', null, text)));
+/** One round, with the patch of its game. `state` is done, now or later. */
+const row = (name, title, text, state) => h(`li.leg.is-${state}`, null, h('span.sewn', null, patch(name), state === 'done' && mark('right')), h('span', null, h('b', null, title), h('span', null, text)));
 
 const games = [['flaggle', 'Flaggle', '25 flags, on Hard', 'matched'], ['orienteering', 'Orienteering', 'Ten flags, on any map it likes', 'planted'], ['pairs', 'False Flag', 'Ten pairs, the closest we have', 'right']];
-/** The three rounds, joined by a running stitch. During a run it shows how far that has got. */
+/** How far a run has got: the three rounds, joined by a running stitch. */
 const legs = run => h('ol.legs', null, games.map(([id, title, text, done], i) => {
-  const r = run?.rounds[i];
-  return row('li', null, id, title, r ? `${r.got} ${done}, ${r.mistakes ? count(r.mistakes, 'mistake') : 'no mistakes'}` : run && i === 1 ? `Your map: ${run.region.name}` : text, r ? 'done' : !run || i === run.next ? 'now' : 'later');
+  const r = run.rounds[i];
+  return row(id, title, r ? `${r.got} ${done}, ${r.mistakes ? count(r.mistakes, 'mistake') : 'no mistakes'}` : i === 1 ? `Your map: ${run.region.name}` : text, r ? 'done' : i === run.next ? 'now' : 'later');
 }));
 
-/** The way in. Until it is open, this says what has to be done first. */
+/** The way in, once it is open: the beast itself. Until then its panel on the Games page says what has to be done first, and leads nowhere. */
 export function gauntletHome() {
-  const body = h('div.column');
-  const el = h('main.page.gauntlet', { tabindex: '-1' }, h('header.bar', null, iconButton('back', 'Back', () => leave('#/games')), h('span'), h('span')), h('div.scroll', null, body));
-  return { el, title: 'The Gauntlet', leave: () => leave('#/games'), shown() {
-    const { locked, gauntlet: best } = progress, maps = atlas.regions.filter(g => progress.route(g.id)).length, hard = !!progress.best('hard'), enough = maps >= gauntlet.maps;
-    body.replaceChildren(...[patch('gauntlet', progress.badge), h('h1', null, 'The Gauntlet'),
-      h('p', null, locked ? "Three rounds, one clock and ten chances for the lot. It won't let you in until you've done both of these." : "Three rounds, one clock and ten chances for the lot. Run out, and it's back to the start."),
-      best && h('p.quiet', null, `Best ${clock(total(best))}`),
-      ...locked
-        ? [h('div.legs.keys', null, row('a', { href: '#/flaggle' }, 'flaggle', 'Flaggle on Hard', hard ? 'Finished' : 'Not finished yet', hard ? 'done' : 'now'),
-          row('a', { href: '#/orienteering' }, 'orienteering', `${gauntlet.maps} maps`, maps ? `${maps} finished${enough ? '' : `, ${gauntlet.maps - maps} to go`}` : 'None finished yet', enough ? 'done' : 'now'))]
-        : [h('button.filled', { onclick: () => go('#/gauntlet/play') }, 'Enter The Gauntlet'), legs()]].filter(Boolean));
+  const lair = h('div.lair'), el = h('main.page.gauntlet', { tabindex: '-1' }, h('header.bar', null, iconButton('back', 'Back', () => leave('#/games'))), h('div.scroll', null, lair));
+  const { back, face, maw, wake } = beast({ page: el, lair, label: 'Enter', says: 'Enter The Gauntlet', onclick: () => go('#/gauntlet/play', { bitten: true }) });
+  const last = h('span'), ribbon = h('img.ribbon', { src: 'data/gauntlet/cleared.webp', alt: 'Cleared', draggable: 'false' });
+  lair.append(back, face, h('h1', null, 'The Gauntlet'), h('p', null, 'Three rounds, one clock, ten chances. ', last), h('div.bitten', null, maw, ribbon),
+    h('ol.trio', { 'aria-label': 'The rounds' }, games.map(([id, title]) => h('li', null, patch(id), title))));
+  return { el, title: 'The Gauntlet', night: true, leave: () => leave('#/games'), shown() {
+    const best = progress.gauntlet;
+    last.textContent = best ? `Best ${clock(total(best))}` : 'Make them last.';
+    ribbon.hidden = !best;
+    wake();
   } };
 }
 

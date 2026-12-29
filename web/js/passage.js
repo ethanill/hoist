@@ -87,3 +87,30 @@ export function turn({ flag, keepsTabs = false, swap, lift }) {
   setTimeout(() => { cover(); end(); }, 2000);
   return true;
 }
+
+const GAPE = 260, SNAP = 190, HELD = 450, PART = 520;
+/** The way into The Gauntlet. The beast on the old page opens wide, fangs shut over everything from above and below, and they part on the new page. */
+export function bite(swap) {
+  if (still() || busy || document.hidden) { clears = performance.now(); swap(); return; }
+  busy = true;
+  const throat = h('i.throat'), jaws = [h('i.jaw.upper'), h('i.jaw.lower')], over = h('div.bite', { 'aria-hidden': 'true' }, throat, jaws);
+  const move = (el, frames, duration, more) => el.animate(frames, { duration, fill: 'both', ...more }).finished, away = i => `translateY(${i ? 101 : -101}%)`;
+  let swapped = false, ended = false;
+  const cover = () => { if (!swapped) { swapped = true; clears = performance.now() + HELD + PART * 0.6; swap(); } };
+  const end = () => { if (!ended) { ended = true; over.remove(); busy = false; } };
+  // Big fangs for a big screen.
+  over.style.setProperty('--j', Math.min(Math.max(Math.min(innerHeight / 620, Math.max(1, innerWidth / 500)), 0.6), 1.7));
+  document.body.append(over);
+  (async () => {
+    move(throat, { opacity: [0, 1] }, 150, { delay: GAPE + 60 });
+    await Promise.all(jaws.map((j, i) => move(j, { transform: [away(i), 'none'] }, SNAP, { delay: GAPE, easing: 'cubic-bezier(.6, 0, 1, .7)' })));
+    cover();
+    move(over, { translate: ['0 0', '0 9px', '-5px -7px', '4px 5px', '-2px -2px', '0 0'] }, 240);
+    await new Promise(r => setTimeout(r, HELD));
+    over.style.pointerEvents = 'none';
+    move(throat, { opacity: [1, 0] }, 160);
+    await Promise.all(jaws.map((j, i) => move(j, { transform: ['none', away(i)] }, PART, { easing: 'cubic-bezier(.5, 0, .15, 1)' })));
+    end();
+  })();
+  setTimeout(() => { cover(); end(); }, 2600);
+}

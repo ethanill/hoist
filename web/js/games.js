@@ -20,8 +20,8 @@ export function gamesPage() {
   stage.changes(anyFlag);
   const games = h('div.panels'), pass = h('div.pass');
   const el = h('main.page.arcade', { tabindex: '-1' }, h('div.scroll', null, h('div.column', null, h('header.masthead', null, stage.el, title), h('div.games', null, games), pass)));
-  // Still locked, a game is only an outline, like a stamp that has not been earned.
-  const entry = (hash, title, text, now, id, over) => h(`a.entry${['flaggle', 'orienteering', 'gauntlet'].includes(id) ? '.lead' : ''}${over === 'padlock' ? '.locked' : ''}`, { href: hash },
+  // Still locked, a game is only an outline, like a stamp that has not been earned, and a sign, not a link.
+  const entry = (hash, title, text, now, id, over) => h(`${over === 'padlock' ? 'div.locked' : 'a'}.entry${['flaggle', 'orienteering', 'gauntlet'].includes(id) ? '.lead' : ''}`, over === 'padlock' ? null : { href: hash },
     h('span.what', null, h('b', null, title), h('span', null, text), h('span.now', null, now)), patch(id, over));
 
   return { el, title: 'Games', shown() {
@@ -34,7 +34,7 @@ export function gamesPage() {
       entry('#/learn/cards', 'Name That Flag', 'One flag at a time. Say whose it is, then turn the card.', `${progress.known} of ${atlas.countries.length} known`, 'cards'),
       entry('#/learn/pairs', 'False Flag', "Two flags that could be twins. Don't pick the impostor.", `${atlas.pairs.length} pairs`, 'pairs'),
       entry('#/generator', 'New Nation', 'Mash up real flags and invent your own country.', `Latest: ${nameOf(r)}`, 'generator'),
-      entry('#/gauntlet', 'The Gauntlet', 'Flaggle on Hard, a mystery map and ten False Flags. Ten chances for the lot.', progress.locked ?? (progress.gauntlet ? `Best: ${clock(total(progress.gauntlet))}` : "It's open. Good luck."), 'gauntlet', progress.badge));
+      entry('#/gauntlet', 'The Gauntlet', 'Ten chances, no mercy and something that bites.', progress.locked ?? (progress.gauntlet ? `Best: ${clock(total(progress.gauntlet))}` : "It's open. Good luck."), 'gauntlet', progress.badge));
     pass.replaceChildren(passportPanel());
     stage.show(stage.wanted ?? anyFlag());
     stage.wake();

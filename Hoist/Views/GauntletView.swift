@@ -15,70 +15,155 @@ struct Relay {
     @MainActor static func start(_ relay: Relay?) -> Date { max(.now, Passage.clears).addingTimeInterval(-(relay?.seconds ?? 0)) }
 }
 
-/// The way in to The Gauntlet. Until it is open, this says what has to be done first.
+/// The way in to The Gauntlet, once it is open: the beast itself. Until then its panel on the Games page says what has to be done first, and leads nowhere.
 struct GauntletHome: View {
     /// Goes to the Flags tab.
     let browse: () -> Void
-    let open: (Game) -> Void
 
     @Environment(Progress.self) private var progress
     @Environment(\.horizontalSizeClass) private var width
     /// Launch with "-leg 2" to start at the second round.
     @State private var playing = UserDefaults.standard.integer(forKey: "leg") > 0
+    @State private var mood = Beast.Mood()
+    /// Where its eyes are in the window.
+    @State private var face = CGRect.zero
 
     var body: some View {
-        let locked = progress.gauntletLocked != nil
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Patch(name: "gauntlet", over: progress.gauntletBadge, size: width == .regular ? 230 : 164)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("The Gauntlet")
-                        .font(.bodoni(58, relativeTo: .largeTitle))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(locked ? "Three rounds, one clock and ten chances for the lot. It won't let you in until you've done both of these."
-                         : "Three rounds, one clock and ten chances for the lot. Run out, and it's back to the start.")
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let best = progress.gauntlet { Text("Best \(best.total.clock)").monospacedDigit().foregroundStyle(Theme.haze).accessibilityLabel("Cleared. Best \(best.total.clock)") }
+        GeometryReader { room in
+            // It is as big as the screen lets it be, whole.
+            let k = min(max(min(room.size.width / 390, room.size.height / 590), 0.86), 1.7), wide = room.size.width > 760 * k
+            ScrollView {
+                VStack(spacing: 0) {
+                    BeastEyes(mood: mood, scale: wide ? 1.3 * k : k, still: playing)
+                        .anchorPreference(key: Eyes.self, value: .center) { $0 }
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { face = $0 }
+                    words(k)
+                    BeastButton(title: "Enter", mood: mood, scale: k, still: playing, action: enter)
+                        .accessibilityLabel("Enter The Gauntlet")
+                        .overlay(alignment: .bottom) { if progress.gauntlet != nil { ribbon(k) } }
+                        .padding(.top, 24 * k)
+                    rounds(k).padding(.top, 40 * k)
                 }
-                if locked { keys } else {
-                    Button("Enter The Gauntlet") { Passage.turn { playing = true } }
-                        .buttonStyle(FilledButton())
-                        .frame(maxWidth: 420)
-                    Legs().padding(.top, 6)
+                .padding(.top, 26 * k)
+                .padding(.bottom, 14)
+                .frame(maxWidth: .infinity, minHeight: room.size.height)
+                .backgroundPreferenceValue(Eyes.self) { eyes in
+                    // It goes on under the bars, and past the end of the page for anyone who pulls it.
+                    let over: CGFloat = 320
+                    GeometryReader { g in
+                        let at = eyes.map { g[$0] } ?? .zero
+                        BeastBack(eyes: CGPoint(x: at.x, y: at.y + over), scale: k)
+                            .frame(width: g.size.width, height: g.size.height + 2 * over)
+                            .offset(y: -over)
+                    }
                 }
             }
-            .foregroundStyle(Theme.ink)
-            .padding(20)
-            .frame(maxWidth: 680)
-            .frame(maxWidth: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
         }
-        .paperPage()
+        .background(Color(RGB(hex: "#1F2D3B")).ignoresSafeArea())
+        .background(TouchWatcher { p in
+            guard !playing, face != .zero else { return }
+            mood.see(CGPoint(x: (p.x - face.midX) / (face.width * 0.55), y: (p.y - face.midY) / (face.width * 0.9)))
+        })
+        .foregroundStyle(Beast.bone)
+        .environment(\.colorScheme, .dark) // whatever the reader has chosen
         .navigationTitle("") // the page says it, larger
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar, .tabBar)
+        .background(Night())
+        .onChange(of: playing) { if !playing { mood.rest() } }
         .fullScreenCover(isPresented: $playing) {
             GauntletGame {
                 playing = false
                 browse()
             }
+            .tint(nil)
         }
     }
 
-    /// The two things that open it, each a way to its game.
-    private var keys: some View {
-        let hard = progress.best(.hard) != nil, maps = Region.all.count { progress.best($0) != nil }
-        return VStack(alignment: .leading, spacing: 26) {
-            Button { open(.flaggle) } label: { LegRow(patch: "flaggle", title: "Flaggle on Hard", text: hard ? "Finished" : "Not finished yet", state: hard ? .done : .now) }
-            Button { open(.orienteering) } label: {
-                LegRow(patch: "orienteering", title: "\(Gauntlet.maps) maps", text: maps == 0 ? "None finished yet" : "\(maps) finished" + (maps < Gauntlet.maps ? ", \(Gauntlet.maps - maps) to go" : ""), state: maps >= Gauntlet.maps ? .done : .now)
+    /// Where its eyes are on the page.
+    private struct Eyes: PreferenceKey {
+        static let defaultValue: Anchor<CGPoint>? = nil
+        static func reduce(value: inout Anchor<CGPoint>?, nextValue: () -> Anchor<CGPoint>?) { value = value ?? nextValue() }
+    }
+
+    private func enter() {
+        mood.want = 2
+        Passage.bite { playing = true }
+    }
+
+    private func words(_ k: CGFloat) -> some View {
+        VStack(spacing: 6 * k) {
+            Text("The Gauntlet")
+                .font(.bodoni(58 * k, relativeTo: .largeTitle))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .accessibilityAddTraits(.isHeader)
+                .shadow(color: .black.opacity(0.5), radius: 3, y: 3)
+            VStack(spacing: 1) {
+                Text("Three rounds, one clock, ten chances.")
+                if let best = progress.gauntlet { Text("Best \(best.total.clock)").monospacedDigit().accessibilityLabel("Cleared. Best \(best.total.clock)") } else { Text("Make them last.") }
+            }
+            .font(width == .regular ? .title3 : .body)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .shadow(color: .black.opacity(0.5), radius: 1.5, y: 1)
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func ribbon(_ k: CGFloat) -> some View {
+        Image(uiImage: Beast.part("cleared")).resizable().scaledToFit().frame(width: 214 * k)
+            .offset(y: 38 * k) // half on the lip and half below it
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private func rounds(_ k: CGFloat) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach([("flaggle", "Flaggle"), ("orienteering", "Orienteering"), ("pairs", "False Flag")], id: \.0) { patch, name in
+                VStack(spacing: 7 * k) {
+                    Patch(name: patch, size: 84 * k)
+                    Text(name).font(.bodoni(18 * k, relativeTo: .headline)).lineLimit(1).minimumScaleFactor(0.6)
+                }
+                .frame(maxWidth: .infinity)
             }
         }
-        .buttonStyle(.plain)
+        .background(alignment: .top) {
+            Stitch().stroke(Color(RGB(hex: "#8797A8")), style: StrokeStyle(lineWidth: 3, dash: [6, 4])).frame(height: 3).padding(.horizontal, 60 * k).padding(.top, 36 * k)
+        }
+        .frame(width: 354 * k)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("The rounds: Flaggle, Orienteering and False Flag")
+    }
+
+    private struct Stitch: Shape {
+        func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.minX, y: r.midY)); $0.addLine(to: CGPoint(x: r.maxX, y: r.midY)) } }
     }
 }
 
-/// One thing to be done, with the patch of its game.
+/// Makes the glass of the back button dark too, which the colour scheme of a toolbar leaves as it is on an iPhone. Only while this page is on show.
+private struct Night: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Shade { Shade() }
+    func updateUIViewController(_ shade: Shade, context: Context) {}
+
+    final class Shade: UIViewController {
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            navigationController?.view.overrideUserInterfaceStyle = .dark
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            navigationController?.view.overrideUserInterfaceStyle = .unspecified
+        }
+    }
+}
+
+/// One round, with the patch of its game.
 private struct LegRow: View {
     enum State { case done, now, later }
     let patch: String, title: String, text: String, state: State
@@ -103,9 +188,9 @@ private struct LegRow: View {
     }
 }
 
-/// The three rounds, joined by a running stitch. During a run it shows how far that has got.
+/// How far a run has got: the three rounds, joined by a running stitch.
 private struct Legs: View {
-    var run: Gauntlet?
+    let run: Gauntlet
 
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
@@ -119,18 +204,17 @@ private struct Legs: View {
     }
 
     private func state(_ leg: Gauntlet.Leg) -> LegRow.State {
-        guard let run else { return .now }
-        return leg.rawValue < run.rounds.count ? .done : leg == run.next ? .now : .later
+        leg.rawValue < run.rounds.count ? .done : leg == run.next ? .now : .later
     }
 
     private func text(_ leg: Gauntlet.Leg) -> String {
-        if let run, run.rounds.indices.contains(leg.rawValue) {
+        if run.rounds.indices.contains(leg.rawValue) {
             let r = run.rounds[leg.rawValue], slips = r.mistakes == 0 ? "no mistakes" : r.mistakes == 1 ? "1 mistake" : "\(r.mistakes) mistakes"
             return "\(r.got) \(["matched", "planted", "right"][leg.rawValue]), \(slips)"
         }
         switch leg {
         case .flaggle: return "25 flags, on Hard"
-        case .map: return run.map { "Your map: \($0.region.name)" } ?? "Ten flags, on any map it likes"
+        case .map: return "Your map: \(run.region.name)"
         case .pairs: return "Ten pairs, the closest we have"
         }
     }

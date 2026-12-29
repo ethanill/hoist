@@ -73,7 +73,7 @@ export const gauntlet = { chances: 10, pairs: 10, flags: 45, get maps() { return
 
 /** What is still to be done before The Gauntlet opens, or null once it is open. */
 export function locked(hard, done) {
-  const left = Math.max(0, gauntlet.maps - done), some = done === 0 ? `${left} maps` : left === 1 ? '1 more map' : `${left} more maps`;
+  const left = Math.max(0, gauntlet.maps - done), some = done === 0 ? `${left} Orienteering maps` : left === 1 ? '1 more Orienteering map' : `${left} more Orienteering maps`;
   if (hard) return left ? `Locked. Finish ${some} to open it.` : null;
   return left ? `Locked. Finish Flaggle on Hard and ${some}.` : 'Locked. Finish Flaggle on Hard to open it.';
 }

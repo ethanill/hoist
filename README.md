@@ -9,7 +9,7 @@ The flags of the world and what they mean, for adults and flag fans. Hoist is a 
 - **Flaggle**: match names to flags against the clock, on three levels.
 - **Orienteering**: put ten flags on a map of neighbouring countries. There are 23 maps.
 - **True Colours**, **Name That Flag**, **False Flag** and **New Nation**: colour a flag from memory, work through a pack of cards, tell lookalikes apart, and make a new flag from parts of real ones.
-- **The Gauntlet**: a hard round of Flaggle, a mystery map and ten False Flags, back to back on ten chances. It opens once you have finished Flaggle on Hard and 12 maps.
+- **The Gauntlet**: a hard round of Flaggle, a mystery map and ten False Flags, back to back on ten chances. It opens once you have finished Flaggle on Hard and 12 Orienteering maps.
 - **Passport**: 38 stamps to earn from the games.
 
 ## Run the app
@@ -44,6 +44,7 @@ The live site is served from `ethanill/hoist-web`, which holds only the built fi
 | Orienteering's maps | `regions.txt` | `Tools/build_regions.sh path/to/ne_50m_admin_0_countries` |
 | Coasts and borders | `natural_earth.swift` | `Tools/build_map.sh` and `Tools/build_regions.sh`, each with that path, then `Tools/build_globe.sh` |
 | A flag or figure on the globe | `globe/places.txt` | `Tools/build_globe.sh` |
+| The patches, and the beast at The Gauntlet | `make_patches.swift` | `Tools/make_patches.sh` |
 
 The flags are the SVG files in [hampusborgos/country-flags](https://github.com/hampusborgos/country-flags), with three newer designs in `Tools/patches`. The maps are `ne_50m_admin_0_countries` from [Natural Earth](https://www.naturalearthdata.com). Download either one before running its script. Each script says more at the top.
 

@@ -494,13 +494,13 @@ final class StampTests: XCTestCase {
     func testTheGauntletOpensAfterHardAndHalfTheMaps() {
         XCTAssertEqual([Gauntlet.maps, Gauntlet.chances, Gauntlet.flags, PairRound.count], [12, 10, 45, 10])
         let p = Progress(store: store()), quick = Score(seconds: 60, mistakes: 0)
-        XCTAssertEqual(p.gauntletLocked, "Locked. Finish Flaggle on Hard and 12 maps.")
+        XCTAssertEqual(p.gauntletLocked, "Locked. Finish Flaggle on Hard and 12 Orienteering maps.")
         for r in Region.all.prefix(11) { p.record(quick, r) }
         p.record(quick, Region.all[0])
-        XCTAssertEqual(p.gauntletLocked, "Locked. Finish Flaggle on Hard and 1 more map.", "the same map again is no further")
+        XCTAssertEqual(p.gauntletLocked, "Locked. Finish Flaggle on Hard and 1 more Orienteering map.", "the same map again is no further")
         p.record(quick, .medium)
         p.record(quick, .hard)
-        XCTAssertEqual(p.gauntletLocked, "Locked. Finish 1 more map to open it.")
+        XCTAssertEqual(p.gauntletLocked, "Locked. Finish 1 more Orienteering map to open it.")
         XCTAssertEqual(p.gauntletBadge, "padlock")
         p.record(quick, Region.all[11])
         XCTAssertNil(p.gauntletLocked)
@@ -597,6 +597,7 @@ final class StampTests: XCTestCase {
         XCTAssertEqual(["flaggle", "orienteering", "learn", "cards", "pairs", "generator", "gauntlet", "passport"].compactMap(Game.init).count, 8)
         XCTAssertEqual(["learn", "cards", "pairs"].compactMap(Game.init).map(\.fillsScreen), [false, true, true])
         for g in ["flaggle", "orienteering", "learn", "cards", "pairs", "generator", "gauntlet", "padlock", "cleared"] { XCTAssertNotNil(Atlas.url("games/\(g)", "png").flatMap { UIImage(contentsOfFile: $0.path) }, "no patch for \(g)") }
+        for n in Beast.names { XCTAssertGreaterThan(Beast.part(n).size.width, 20, "no \(n) for the beast") }
     }
 
     /// At rest two pages lie flat and the rest are out of sight. Halfway over, a page stands on its edge.

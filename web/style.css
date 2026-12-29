@@ -50,7 +50,7 @@ main:focus, main:focus-visible { outline: 0; }
 .tabbed :is(.passport, .generator) { bottom: var(--tabs); }
 :is(.passport, .generator) .scroll::after { content: none; }
 /* What goes on under the menu fades out at the foot of the screen, so that it is not cut off sharply there. */
-.tabbed .page:not(.passport, .generator)::after { content: ""; position: absolute; z-index: 4; inset: auto 0 0; height: calc(var(--tabs) * .620); background: linear-gradient(transparent, color-mix(in srgb, var(--paper) 55%, transparent) 55%, var(--paper) 96%); pointer-events: none; }
+.tabbed .page:not(.passport, .generator, .gauntlet)::after { content: ""; position: absolute; z-index: 4; inset: auto 0 0; height: calc(var(--tabs) * .620); background: linear-gradient(transparent, color-mix(in srgb, var(--paper) 55%, transparent) 55%, var(--paper) 96%); pointer-events: none; }
 .column { max-width: 680px; margin: 0 auto; padding: 20px; }
 .bar { display: grid; grid-template-columns: minmax(calc(2 * var(--button) + 2px), 1fr) auto minmax(calc(2 * var(--button) + 2px), 1fr); align-items: center; padding: calc(var(--top) + 4px) 12px 4px; min-height: calc(var(--top) + var(--button) + 8px); flex: none; z-index: 3; }
 .bar > :last-child { justify-self: end; }
@@ -621,19 +621,61 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 
 /* The Gauntlet */
 .panels > .lead { grid-column: 1 / -1; }
-.entry.locked { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.entry.locked { cursor: default; background: none; box-shadow: inset 0 0 0 1px var(--line); }
 .locked .what { color: var(--haze); }
-.locked .now { color: var(--ink); }
-.gauntlet .column { display: flex; flex-direction: column; align-items: flex-start; padding-top: 0; }
-.gauntlet .column > .patch { --patch: 210px; width: var(--patch); height: var(--patch); margin: calc(var(--patch) * -.042) calc(var(--patch) * -.053) 4px; }
-.gauntlet h1 { font-size: min(3.700rem, 15.500vw); margin-bottom: 8px; }
-.gauntlet .quiet { margin-top: 6px; }
-.gauntlet .filled { margin-top: 18px; max-width: 420px; }
-@media (max-width: 639px) { .gauntlet .column > .patch { --patch: 170px; } }
-@media (max-height: 480px) { .gauntlet .column > .patch { --patch: 110px; } }
+.locked .what > .now { color: var(--ink); max-width: none; }
+/* The way in is the beast itself, drawn by js/beast.js. It is as dark for everyone, and all its sizes are for a phone and multiplied by --k. */
+.gauntlet { --paper: #1a2430; --ink: #f3ecdd; --haze: #c9cbca; background: #1f2d3b; color: var(--ink); }
+.gauntlet .bar { position: absolute; inset: 0 0 auto; }
+.gauntlet .scroll::after { content: none; }
+.lair { --k: 1; position: relative; min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: calc(var(--top) + 74px * var(--k)) 16px calc(var(--tabs) + 4px); scroll-margin-top: var(--top); }
+.lair canvas { display: block; opacity: 0; transition: opacity .250s; }
+.lair.awake canvas { opacity: 1; }
+.den { position: absolute; inset: 0; width: 100%; height: 100%; }
+.eyes { --e: var(--k); position: relative; flex: none; width: calc(300px * var(--e)); height: calc(104px * var(--e)); }
+.lair h1 { position: relative; font-size: min(3.400rem * var(--k), 58px * var(--k) * 1.120, 15.500vw); margin-top: calc(6px * var(--k)); text-shadow: 0 3px 6px rgb(0 0 0 / .55); }
+.lair p { position: relative; font-size: max(1rem, min(1rem * var(--k), 1.350rem)); margin-top: calc(7px * var(--k)); max-width: 21em; text-shadow: 0 1px 3px rgb(0 0 0 / .5); }
+.lair p span { display: block; }
+.bitten { position: relative; margin-top: calc(26px * var(--k)); }
+.maw { position: relative; display: block; width: calc(358px * var(--k)); height: calc(148px * var(--k)); border-radius: calc(27px * var(--k)); background: #1b2229 url(data/gauntlet/fur.webp) 0 0 / calc(85px * var(--k)); box-shadow: 0 calc(4px * var(--k)) calc(12px * var(--k)) rgb(3 8 14 / .6); }
+.maw canvas { width: 100%; height: 100%; }
+/* Its corded edge is sewn on, and is as long as it needs to be. Over a canvas, Safari leaves out a border that is quite clear, picture and all. */
+.maw::after { content: ""; position: absolute; inset: 0; border: calc(30px * var(--k)) solid rgb(0 0 0 / .020); border-image: url(data/gauntlet/frame.webp) 90 round; }
+.maw b { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 calc(56px * var(--k)); font: 400 calc(min(2.750rem, 52px) * var(--k))/1 var(--bodoni); text-shadow: 0 2px 3px #000, 0 0 12px #000; }
+.maw:focus-visible { outline-offset: 5px; border-radius: calc(27px * var(--k)); }
+.bitten .ribbon { position: absolute; left: 50%; bottom: 0; width: calc(214px * var(--k)); translate: -50% 58%; pointer-events: none; }
+.trio { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); width: calc(354px * var(--k)); margin: calc(42px * var(--k)) 0 0; padding: 0; list-style: none; font: 400 calc(min(1.060rem, 22px) * var(--k))/1.100 var(--bodoni); }
+.trio::before { content: ""; position: absolute; left: 17%; right: 17%; top: calc(40px * var(--k)); height: 3px; background: repeating-linear-gradient(90deg, #8797a8 0 6px, transparent 6px 10px); }
+.trio li { position: relative; }
+.trio .patch { display: block; width: calc(84px * var(--k)); height: calc(84px * var(--k)); margin: 0 auto calc(2px * var(--k)); }
+/* The rest of the screen goes with it, and so does the menu. The hems are for Safari: see `dim` in js/app.js. They have to be on top and not too thin. */
+.night, .night body { background: #1f2d3b; }
+.hem { position: fixed; z-index: 50; left: 0; right: 0; height: 6px; background: var(--paper); }
+.hem.over { top: 0; }
+.hem.under { bottom: 0; }
+.night .hem.over { background: #25313f; }
+.night .hem.under { background: #1d2329; }
+.night #tabs { --tint: rgb(24 34 46 / .74); --drop: rgb(255 255 255 / .130); --lit: #cfe6ff; --near: rgb(190 212 240 / .42); --far: rgb(160 190 225 / .07); color: #eef2f6; box-shadow: 0 0 0 .500px rgb(0 0 0 / .5), 0 8px 28px rgb(0 0 0 / .4); }
+@media (max-height: 480px) { .lair { padding-top: 20px; } }
+/* It bites on the way in: a wall of fangs from above and another from below. */
+.bite { position: fixed; inset: 0; z-index: 60; }
+.throat { position: absolute; inset: -20px; background: #05070b; opacity: 0; }
+.jaw { position: absolute; left: -10px; right: -10px; height: calc(50% + 63px * var(--j)); will-change: transform; }
+.jaw.upper { top: 0; transform: translateY(-101%); }
+.jaw.lower { bottom: 0; transform: translateY(101%); }
+.jaw::before, .jaw::after { content: ""; position: absolute; left: 0; right: 0; }
+.jaw::before { height: calc(100% - 150px * var(--j)); background: url(data/gauntlet/fur.webp) 0 0 / calc(85px * var(--j)); }
+.jaw::after { height: calc(151px * var(--j)); background: 0 0 / 100% calc(92px * var(--j)) no-repeat, -20px 0 / calc(234px * var(--j)) calc(151px * var(--j)); }
+.upper::before { top: 0; }
+.lower::before { bottom: 0; }
+.upper::after { bottom: 0; background-image: linear-gradient(rgb(3 6 10) 0 6%, rgb(3 6 10 / .75) 14%, transparent 48%), url(data/gauntlet/wall-top.webp); }
+.lower::after { top: 0; background-image: linear-gradient(transparent 52%, rgb(3 6 10 / .75) 86%, rgb(3 6 10) 94%), url(data/gauntlet/wall-low.webp); background-position: 0 100%, -20px 0; }
+.upper::before { box-shadow: inset 0 -40px 30px -20px rgb(3 6 10 / .9); }
+.lower::before { box-shadow: inset 0 40px 30px -20px rgb(3 6 10 / .9); }
+
 /* The rounds, joined by a running stitch. */
 .legs { position: relative; display: grid; gap: 26px; margin: 24px 0 0; padding: 0; list-style: none; width: 100%; }
-.legs:not(.keys)::before { content: ""; position: absolute; left: 35.500px; top: 40px; bottom: 40px; width: 3px; background: repeating-linear-gradient(color-mix(in srgb, var(--haze) 70%, var(--paper)) 0 6px, transparent 6px 10px); }
+.legs::before { content: ""; position: absolute; left: 35.500px; top: 40px; bottom: 40px; width: 3px; background: repeating-linear-gradient(color-mix(in srgb, var(--haze) 70%, var(--paper)) 0 6px, transparent 6px 10px); }
 .leg { position: relative; display: flex; align-items: center; gap: 16px; font-size: .940rem; font-variant-numeric: tabular-nums; }
 .leg b { display: block; font: 400 1.700rem/1.100 var(--bodoni); }
 .leg .sewn { position: relative; flex: none; display: block; border-radius: 50%; background: var(--paper); }
@@ -737,7 +779,7 @@ dialog div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   body.tabbed { --tabs: 0px; --head: calc(var(--top) + 3.100rem + 18px); }
   .tabbed .page { top: var(--head); }
   /* These have nothing fixed at the top, so they run under it here too. */
-  .tabbed .page:is(.arcade, .colophon, .globe) { top: 0; }
+  .tabbed .page:is(.arcade, .colophon, .globe, .gauntlet) { top: 0; }
   :is(.arcade, .colophon) .scroll { margin-top: 0; }
   :is(.arcade, .colophon) .scroll::before { content: ""; display: block; height: var(--head); }
   #tabs { top: calc(var(--top) + 10px); bottom: auto; width: auto; height: 3.100rem; }
@@ -745,6 +787,10 @@ dialog div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   #tabs .icon { width: 1.350rem; height: 1.350rem; }
   .search { width: min(560px, calc(100% - 32px)); margin: 2px auto 8px; }
   .globe .way { top: calc(var(--top) + 10px); }
+  .gauntlet .bar { top: 6px; }
+  .lair { padding-top: calc(var(--head) + 24px * var(--k)); scroll-margin-top: var(--head); }
+  .eyes { --e: calc(1.360 * var(--k)); }
+  .lair h1 { margin-top: 0; }
   .list { margin: 0 auto; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(max(118px, 5rem), 1fr)); gap: 22px 18px; }
   .name { font-size: .850rem; }
@@ -775,6 +821,6 @@ dialog div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .foot { padding-top: 6px; padding-bottom: calc(6px + var(--bottom)); }
   .filled, .soft { min-height: 44px; padding-block: 8px; }
 }
-@media (hover: hover) { :is(.entry, .booklet):hover .what b, :is(.level, .region):hover b { text-decoration: underline; text-decoration-thickness: 1.500px; text-underline-offset: 5px; } .colophon a:hover, .marked a:hover b { text-decoration-color: currentcolor; } .cell:hover .name, .alike:hover b { text-decoration: underline; text-underline-offset: 2px; } .part:not(:disabled):hover { background: color-mix(in srgb, var(--cloud) 60%, transparent); } }
+@media (hover: hover) { :is(a.entry, .booklet):hover .what b, :is(.level, .region):hover b { text-decoration: underline; text-decoration-thickness: 1.500px; text-underline-offset: 5px; } .colophon a:hover, .marked a:hover b { text-decoration-color: currentcolor; } .cell:hover .name, .alike:hover b { text-decoration: underline; text-underline-offset: 2px; } .part:not(:disabled):hover { background: color-mix(in srgb, var(--cloud) 60%, transparent); } }
 @media (max-height: 480px) and (min-width: 560px) { .sides { max-width: 900px; grid-template-columns: min(34%, 268px) minmax(0, 1fr); } .cue { height: 64px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }

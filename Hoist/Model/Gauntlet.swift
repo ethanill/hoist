@@ -18,7 +18,7 @@ struct Gauntlet {
 
     /// What is still to be done before it opens, or nil once it is open.
     static func locked(hard: Bool, maps done: Int) -> String? {
-        let left = max(0, maps - done), some = done == 0 ? "\(left) maps" : left == 1 ? "1 more map" : "\(left) more maps"
+        let left = max(0, maps - done), some = done == 0 ? "\(left) Orienteering maps" : left == 1 ? "1 more Orienteering map" : "\(left) more Orienteering maps"
         switch (hard, left) {
         case (true, 0): return nil
         case (true, _): return "Locked. Finish \(some) to open it."

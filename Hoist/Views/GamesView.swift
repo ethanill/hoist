@@ -65,7 +65,7 @@ struct GamesView: View {
                 case .flaggle: FlaggleHome(browse: browse)
                 case .orienteering: OrienteeringHome(browse: browse)
                 case .generator: GeneratorView(recipe: $recipe, locked: $locked)
-                case .gauntlet: GauntletHome(browse: browse) { game in Passage.turn(keepsTabs: true) { path.append(game) } }
+                case .gauntlet: GauntletHome(browse: browse)
                 case .passport: PassportView { path.removeAll { $0 == .passport } }
                 case .cards, .pairs: EmptyView()
                 }
@@ -75,6 +75,7 @@ struct GamesView: View {
             }
             .onAppear {
                 today = Atlas.shared.today()
+                if progress.gauntletLocked != nil { path.removeAll { $0 == .gauntlet } } // opened there from outside
             }
         }
     }
@@ -111,38 +112,37 @@ struct GamesView: View {
         // "Orienteering" is the longer name of the two at the top, so the size of both is what lets it fit beside its patch.
         let name: CGFloat = !lead ? min(32, inside * 0.155) : stacked ? 42 : min(width > 440 ? 48 : 42, (inside - 18 - patch * 0.894) / 5)
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 18))
-        return Button { open(game) } label: {
-            layout {
-                if stacked { picture(game, patch) }
-                VStack(alignment: .leading, spacing: 5) {
-                    // The four smaller names are all set at one size, that of the longest one that fits.
-                    Text(title).font(.bodoni(name)).lineLimit(1).minimumScaleFactor(0.6)
-                    Text(text).fixedSize(horizontal: false, vertical: true)
-                    if stacked { Spacer(minLength: 0) }
-                    Text(now).foregroundStyle(shut ? Theme.ink : Theme.haze).padding(.top, 3).fixedSize(horizontal: false, vertical: true)
-                }
-                .foregroundStyle(shut ? Theme.haze : Theme.ink)
-                .font(small ? .footnote : lead && width > 440 ? .body : .subheadline)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                if !stacked { picture(game, patch) }
+        let panel = layout {
+            if stacked { picture(game, patch) }
+            VStack(alignment: .leading, spacing: 5) {
+                // The four smaller names are all set at one size, that of the longest one that fits.
+                Text(title).font(.bodoni(name)).lineLimit(1).minimumScaleFactor(0.6)
+                Text(text).fixedSize(horizontal: false, vertical: true)
+                if stacked { Spacer(minLength: 0) }
+                Text(now).foregroundStyle(shut ? Theme.ink : Theme.haze).padding(.top, 3).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, edge)
-            .padding(.vertical, small ? 14 : 18)
-            .frame(width: width)
-            .frame(maxHeight: .infinity)
-            // Still shut, it is only an outline, like a stamp that has not been earned.
-            .background { if shut { RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line) } else { RoundedRectangle(cornerRadius: 14).fill(Theme.cloud) } }
-            .contentShape(.rect)
+            .foregroundStyle(shut ? Theme.haze : Theme.ink)
+            .font(small ? .footnote : lead && width > 440 ? .body : .subheadline)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            if !stacked { picture(game, patch) }
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title). \(text) \(now)" + (game == .gauntlet && progress.gauntletBadge == "cleared" ? ". Cleared" : ""))
-        .accessibilityAddTraits(.isButton)
+        .padding(.horizontal, edge)
+        .padding(.vertical, small ? 14 : 18)
+        .frame(width: width)
+        .frame(maxHeight: .infinity)
+        // Still shut, it is only an outline, like a stamp that has not been earned.
+        .background { if shut { RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line) } else { RoundedRectangle(cornerRadius: 14).fill(Theme.cloud) } }
+        .contentShape(.rect)
+        // And it is a sign, not a button.
+        return Group { if shut { panel } else { Button { open(game) } label: { panel }.buttonStyle(.plain) } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(title). \(text) \(now)" + (game == .gauntlet && progress.gauntletBadge == "cleared" ? ". Cleared" : ""))
+            .accessibilityAddTraits(shut ? .isStaticText : .isButton)
     }
 
     private func open(_ game: Game) {
-        if game.fillsScreen { Passage.turn { playing = game } } else { Passage.turn(keepsTabs: true) { path.append(game) } }
+        if game.fillsScreen { Passage.turn { playing = game } } else { Passage.turn(keepsTabs: game != .gauntlet) { path.append(game) } } // which darkens the tab bar as well
     }
 
     /// The way in to the passport. It is the passport itself, so as not to be taken for another game: the cover, and past its
@@ -234,7 +234,7 @@ struct GamesView: View {
         case .pairs:
             return ("False Flag", "Two flags that could be twins. Don't pick the impostor.", "\(LookAlike.all.count) pairs")
         case .gauntlet:
-            return ("The Gauntlet", "Flaggle on Hard, a mystery map and ten False Flags. Ten chances for the lot.", progress.gauntletLocked ?? progress.gauntlet.map { "Best: \($0.total.clock)" } ?? "It's open. Good luck.")
+            return ("The Gauntlet", "Ten chances, no mercy and something that bites.", progress.gauntletLocked ?? progress.gauntlet.map { "Best: \($0.total.clock)" } ?? "It's open. Good luck.")
         case .passport:
             return ("", "", "")
         }

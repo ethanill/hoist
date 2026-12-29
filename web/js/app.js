@@ -4,7 +4,7 @@ import { atlas, load, thumb } from './atlas.js';
 import { h } from './dom.js';
 import { mark, slide } from './glass.js';
 import { painter } from './painter.js';
-import { anyFlag, turn } from './passage.js';
+import { anyFlag, bite, turn } from './passage.js';
 import { flagPage, indexPage, zoomPage } from './flags.js';
 import { gamesPage } from './games.js';
 import { cardsPage, learnPage, pairsPage } from './learn.js';
@@ -24,7 +24,10 @@ const app = document.getElementById('app');
 const mains = { flags: ['flags', indexPage], globe: ['flags', globePage], games: ['games', gamesPage], learn: ['games', learnPage], flaggle: ['games', flaggleHome], orienteering: ['games', orienteeringHome], generator: ['games', generatorPage], gauntlet: ['games', gauntletHome], passport: ['games', passportPage], about: ['about', aboutPage] };
 const known = code => atlas.byCode.has(code);
 
-/** A page is { el, title, tab?, shown?(painted), arriving?(), enter?(swap), exit?(gone), gone?(), leave?(), news?(stamps) }. One with a tab keeps the tab bar. */
+/** The Gauntlet has no way in until it is open, not even by its address. */
+const allowed = hash => /^#\/gauntlet\b/.test(hash) && progress.locked ? '#/games' : hash;
+
+/** A page is { el, title, tab?, night?, shown?(painted), arriving?(), enter?(swap), exit?(gone), gone?(), leave?(), news?(stamps) }. One with a tab keeps the tab bar, and one with `night` is dark whatever the reader has chosen. */
 const roots = {};
 function build(hash) {
   const [, id = 'flags', a, b] = hash.split('/');
@@ -34,7 +37,7 @@ function build(hash) {
   if (id === 'learn' && a === 'pairs') return pairsPage();
   if (id === 'flaggle' && levels.some(l => l.id === a)) return gamePage(a);
   if (id === 'orienteering' && atlas.regions.some(r => r.id === a)) return routePage(a);
-  if (id === 'gauntlet' && a === 'play' && !progress.locked) return gauntletPage();
+  if (id === 'gauntlet' && a === 'play') return gauntletPage();
   const main = Object.hasOwn(mains, id) && (able || id !== 'globe') ? id : 'flags', [tab, make] = mains[main];
   // Main pages are made once, and stay as they were left.
   return roots[main] ??= Object.assign(make(), { tab });
@@ -58,8 +61,23 @@ function reveal(next, painted = false) {
   next.el.focus({ preventScroll: true });
 }
 
+const metas = [...document.querySelectorAll('meta[name=theme-color]')].map(m => [m, m.content]);
+/** Turns the lights out for a dark page, or on again. Browsers have bars round the page that go with it. */
+function dim(night) {
+  if (night === document.documentElement.classList.contains('night')) return;
+  document.documentElement.classList.toggle('night', night);
+  for (const [m, colour] of metas) m.content = night ? '#25313f' : colour;
+  // Safari takes the colours of its bars from what is fixed to the edges of the page, and only looks again when there is something new there.
+  if (!('GestureEvent' in window)) return;
+  document.querySelectorAll('.hem').forEach(e => e.remove());
+  const hems = [h('i.hem.over'), h('i.hem.under')];
+  document.body.append(...hems);
+  if (!night) setTimeout(() => hems.forEach(e => e.remove()), 2000); // after the bite, which is on top of them, has gone
+}
+
 function frame(p) {
   document.body.classList.toggle('tabbed', !!p.tab);
+  dim(!!p.night);
   document.title = p.title ? `${p.title} | Hoist` : 'Hoist: flags of the world';
   if (p.tab) mark(p.tab);
 }
@@ -74,8 +92,8 @@ function forget(pages) {
 const roaming = /^#\/(flags\/\w\w|globe)$/;
 
 /** Moves forward to a page. `flag` is what to paint on the way: any flag unless one is given, null for a page that paints its own.
-    `raise` is for the globe: the country whose flag is raised on the way in. */
-export function go(hash, { flag, plain = false, raise } = {}) {
+    `raise` is for the globe: the country whose flag is raised on the way in. `bitten` is for The Gauntlet, which swallows the reader. */
+export function go(hash, { flag, plain = false, raise, bitten = false } = {}) {
   if (hash === location.hash) return;
   if (hash === '#/flags' && page === roots.globe && (!at || stack[at - 1] === roots.flags)) return leave(hash);
   const next = build(hash), keepsTabs = !!next.tab && !!page?.tab;
@@ -111,7 +129,7 @@ export function go(hash, { flag, plain = false, raise } = {}) {
     } });
   } else {
     if (!next.el.isConnected) { next.el.hidden = true; app.append(next.el); }
-    turn({ flag: flag ?? anyFlag(), keepsTabs, swap: () => show(true) });
+    if (bitten) bite(() => show(true)); else turn({ flag: flag ?? anyFlag(), keepsTabs, swap: () => show(true) });
   }
 }
 
@@ -151,7 +169,7 @@ export function rename(hash, title) {
 
 addEventListener('popstate', e => {
   let to = e.state?.at;
-  if (to === undefined) { to = at + 1; history.replaceState({ at: to }, '', location.hash); stack = stack.slice(0, to); } // typed in by hand
+  if (to === undefined) { to = at + 1; history.replaceState({ at: to }, '', allowed(location.hash)); stack = stack.slice(0, to); } // typed in by hand
   at = to;
   // A game or a quiz that has been left is over. Going forward to it starts another.
   const next = stack[to] ??= build(location.hash), left = stack.slice(to + 1), shown = ahead === next;
@@ -194,7 +212,7 @@ async function start() {
   progress.openPassport();
   // After a reload, earlier pages are made again when they are gone back to.
   at = history.state?.at ?? 0;
-  history.replaceState({ at }, '', location.hash || '#/flags');
+  history.replaceState({ at }, '', allowed(location.hash) || '#/flags');
   stack[at] = build(location.hash);
   reveal(stack[at]);
   opening?.play();

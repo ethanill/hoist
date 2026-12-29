@@ -2,7 +2,8 @@
 // of their stamps in the passport. The games have a flag each, with what is done to it, and all of them are on the same slate cloth.
 // The Gauntlet has a beast with a flag between its teeth. Until that is open a padlock goes over it, and once it is beaten a ribbon does.
 // Another ribbon, over a level's patch, is for finishing that level without a mistake. Every thread is lit from the top left.
-// usage: swiftc -O -o /tmp/make_patches Tools/make_patches.swift && /tmp/make_patches FlagData
+// The same beast fills the page that leads into The Gauntlet, and its teeth, eyes, fur and so on are sewn here one by one.
+// usage: Tools/make_patches.sh
 import AppKit
 import simd
 
@@ -83,6 +84,14 @@ extension Scene {
     }
 }
 
+/// A closed curve through some points.
+func loop(_ v: [V2], _ k: Double) -> [V2] {
+    var out: [V2] = []; let n = v.count
+    for i in v.indices { let a = v[(i + n - 1) % n], b = v[i], c = v[(i + 1) % n], d = v[(i + 2) % n], p = b + (c - a) * k, q = c - (d - b) * k
+        for j in 0..<8 { let t = Double(j) / 8, u = 1 - t; out.append(b * (u * u * u) + p * (3 * u * u * t) + q * (3 * u * t * t) + c * (t * t * t)) } }
+    return out
+}
+
 enum Motif { case hill, mountain, summit, stopwatch, brush, question, twins, seam, map, jaws }
 
 /// One patch, on cloth of the given colour.
@@ -119,13 +128,6 @@ func patch(_ motif: Motif, dye: V3, scale: Double = 3) -> Scene {
     }
     func pole(_ x: Double, _ y0: Double, _ y1: Double) { sew([V2(x - 1.1, y0), V2(x + 1.1, y0), V2(x + 1.1, y1), V2(x - 1.1, y1)], cream, along: V2(1, 0.25), edge: 0.9, row: 99) }
     let down = V2(0.06, 1)
-    /// A closed curve through some points.
-    func loop(_ v: [V2], _ k: Double) -> [V2] {
-        var out: [V2] = []; let n = v.count
-        for i in v.indices { let a = v[(i + n - 1) % n], b = v[i], c = v[(i + 1) % n], d = v[(i + 2) % n], p = b + (c - a) * k, q = c - (d - b) * k
-            for j in 0..<8 { let t = Double(j) / 8, u = 1 - t; out.append(b * (u * u * u) + p * (3 * u * u * t) + q * (3 * u * t * t) + c * (t * t * t)) } }
-        return out
-    }
     /// A shaggy outline.
     func spiky(_ m: V2, _ a: Double, _ b: Double, _ count: Int, _ long: Double) -> [V2] {
         (0..<count * 2).map { i in let t = Double(i) / Double(count) * .pi, o = i % 2 == 0 ? 0 : long * (0.5 + hash(Double(i), 5)); return m + V2(cos(t) * (a - 3 + o), sin(t) * (b - 3 + o) + (i % 2 == 0 ? 0 : 1.5)) }
@@ -332,3 +334,79 @@ for (name, motif, dye, scale) in all { try patch(motif, dye: hex(dye), scale: sc
 try ribbon("FLAWLESS").png().write(to: out.appending(path: "levels/flawless.png"))
 try ribbon("CLEARED", long: 40).png().write(to: out.appending(path: "games/cleared.png"))
 try padlock().png().write(to: out.appending(path: "games/padlock.png"))
+
+// MARK: The beast, in parts, for the page that leads into The Gauntlet. They are drawn there at 1.8 points to a unit, and Tools/make_patches.sh
+// makes them smaller to keep. `Hoist/Rendering/BeastView.swift` and `web/js/beast.js` put it together.
+let parts = URL(filePath: CommandLine.arguments[2]), bone = hex(0xF3ECDD), dyed = hex(slate)
+try FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+func save(_ s: Scene, _ name: String) throws { try s.png().write(to: parts.appending(path: name + ".png")) }
+
+/// A fang about x, w wide and h long, from y towards `way`: 1 is down and -1 is up. `lean` is how far its point goes to the side.
+func fang(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ lean: Double, way: Double) -> [V2] {
+    func at(_ a: Double, _ b: Double) -> V2 { V2(x + a * w, y + b * h * way) }
+    return loop([at(-0.5, 0), at(0, -0.03), at(0.5, 0), at(0.44 + lean * 0.15, 0.3), at(0.24 + lean * 0.6, 0.68), at(lean, 1), at(-0.2 + lean * 0.5, 0.66), at(-0.42 + lean * 0.12, 0.3)], 0.13)
+}
+for (name, w, h, lean) in [("a", 13.0, 18.0, 0.05), ("b", 15, 26, -0.08), ("c", 18, 42, 0.1), ("d", 14, 21, -0.04)] {
+    var top = Scene(V2(w + 10, h + 10), scale: 5.4), low = Scene(V2(w * 0.94 + 10, h * 0.92 + 10), scale: 5.4)
+    top.sew(fang(w / 2 + 5, 5, w, h, lean, way: 1), bone, along: V2(0.05, 1), edge: 2.6, row: 26, lift: 0.55)
+    low.sew(fang(w * 0.47 + 5, h * 0.92 + 5, w * 0.94, h * 0.92, -lean, way: -1), bone, along: V2(-0.05, 1), edge: 2.6, row: 26, lift: 0.55)
+    try save(top, "top-" + name); try save(low, "low-" + name)
+}
+for (name, f) in [("eye-l", -1.0), ("eye-r", 1.0)] {
+    var eye = Scene(V2(74, 48), scale: 5.4)
+    func at(_ x: Double, _ y: Double) -> V2 { V2(37 + f * (x - 14.7) * 3.05, 26 + (y - 31.6) * 3) }
+    eye.sew(loop([at(4.6, 36.4), at(12, 29.2), at(25, 24.1), at(22.4, 33.6), at(14, 38.4)], 0.12), hex(0x07090D), along: V2(0.3 * f, 1), edge: 1, row: 99, lift: 0.3)
+    eye.sew(loop([at(5.4, 35.8), at(12.1, 29.9), at(24, 25.1), at(21.6, 33.1), at(14, 37.5)], 0.12), bone, along: V2(0.3 * f, 1), edge: 2.4, row: 15, lift: 0.2)
+    try save(eye, name)
+}
+var pupil = Scene(V2(16, 34), scale: 5.4)
+pupil.sew(loop([V2(8, 2), V2(12.2, 13), V2(11.6, 22), V2(8, 32), V2(4.2, 21), V2(4.6, 12)], 0.17), hex(0x0A0D13), along: V2(0.1, 1), edge: 1.6, row: 99, lift: 0)
+try save(pupil, "pupil")
+
+/// Something worked out for each pixel, a little finer than that.
+func fine(_ w: Int, _ h: Int, _ f: (Double, Double) -> V4) -> Scene {
+    var s = Scene(V2(Double(w), Double(h)), scale: 1); let n = 3
+    for y in 0..<h { for x in 0..<w { var c = V4.zero
+        for i in 0..<n { for j in 0..<n { let v = f(Double(x) + (Double(i) + 0.5) / Double(n), Double(y) + (Double(j) + 0.5) / Double(n)); c += V4(v.x * v.w, v.y * v.w, v.z * v.w, v.w) } }
+        s.sheet.px[y * w + x] = c / Double(n * n) } }
+    return s
+}
+// Two cloths that can be laid side by side for ever, at three pixels to a point: twill, and fur in long upright stitches.
+try save(fine(240, 240) { a, b in
+    let t = (a + b) * 2 * .pi / 8, weave = 0.74 + 0.1 * sin(t) + 0.03 * sin((a - b) * 2 * .pi / 6)
+    return V4(lit(dyed * weave, simd_normalize(V3(0.2 * cos(t), 0.2 * cos(t), 1)), gloss: 0.04, shine: 8), 1)
+}, "twill")
+try save(fine(256, 384) { a, b in
+    let col = floor(a / 4), k = (a / 4 - col) * 2 - 1, l = b / 48 + hash(col, 7), part = l - floor(l), nick = smooth(4, 0, min(part, 1 - part) * 48), each = hash(col, floor(l).truncatingRemainder(dividingBy: 8))
+    let tip: Double = (part < 0.5 ? -0.25 : 0.25) * nick, shade: Double = 1 - 0.28 * k * k - 0.12 * nick + 0.18 * (hash(col, 11) - 0.5) + 0.1 * (each - 0.5)
+    return V4(lit(dyed * (0.2 * shade), simd_normalize(V3(k * 0.55, tip, 1)), gloss: 0.07, shine: 12, ambient: 0.34), 1)
+}, "fur")
+
+// An overlocked edge for a button of any size, at three pixels to a point. The corners are 90 pixels and the middle can be repeated: there is a rib every 9.
+let rib = 9.0, turning = rib * 10 * 2 / .pi, centre = 81.0, all3 = 252.0
+func edging(_ x: Double, _ y: Double) -> (k: Double, run: Double, away: V2) {
+    let q = V2(x - all3 / 2, y - all3 / 2), far = all3 / 2 - centre, d = V2(abs(q.x) - far, abs(q.y) - far), sx = q.x < 0 ? -1.0 : 1.0, sy = q.y < 0 ? -1.0 : 1.0
+    if d.x > 0, d.y > 0 { let r = simd_length(d), a = atan2(d.y, d.x); return ((r - turning) / 7.5, a / (.pi / 2) * rib * 10 * (sx * sy), V2(d.x / r * sx, d.y / r * sy)) }
+    return d.y > d.x ? ((d.y - turning) / 7.5, q.x * -sy, V2(0, sy)) : ((d.x - turning) / 7.5, q.y * sx, V2(sx, 0))
+}
+var frame = fine(Int(all3), Int(all3)) { x, y in // its shadow, to each side of it
+    let e = edging(x - 1.5, y - 4), d = abs(e.k); return V4(0, 0, 0, 0.62 * smooth(2.1, 0.7, d))
+}
+let cord = fine(Int(all3), Int(all3)) { x, y in
+    let e = edging(x, y), k = e.k, turn = e.run / rib * 2 * .pi + k * 1.3, rise = cos(turn); guard abs(k) < 1 + 0.05 * rise else { return .zero }
+    let side = V2(-e.away.y, e.away.x), n2 = e.away * k * 0.95 + side * sin(turn) * 0.55
+    return V4(lit(bone * (0.82 + 0.18 * rise), simd_normalize(V3(n2.x, n2.y, max(0.3, 1 - k * k * 0.65))), gloss: 0.12, shine: 10, ambient: 0.3), 1)
+}
+for i in frame.sheet.px.indices { frame.sheet.px[i] = cord.sheet.px[i] + frame.sheet.px[i] * (1 - cord.sheet.px[i].w) }
+try save(frame, "frame")
+
+// The bite: a wall of fangs from above and another from below, which can be repeated from side to side.
+for (name, way) in [("wall-top", 1.0), ("wall-low", -1.0)] {
+    var wall = Scene(V2(130, 84), scale: 4)
+    for (x, w, h, lean) in [(0.0, 24.0, 58.0, 0.04), (22, 22, 40, -0.06), (43.5, 23, 66, 0.07), (65, 22, 44, -0.03), (87, 24, 60, 0.05), (109, 22, 38, -0.05)] {
+        let x = way > 0 ? x : 141 - x
+        for x in [x, x - 130, x + 130] where x > -14 && x < 144 { wall.sew(fang(x, way > 0 ? -3 : 87, w, h, lean, way: way), bone, along: V2(0.05, 1), edge: 3, row: 30, lift: 0.55) }
+    }
+    try save(wall, name)
+}
+try save(ribbon("CLEARED", long: 40, scale: 8), "cleared")
