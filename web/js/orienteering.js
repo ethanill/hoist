@@ -7,6 +7,7 @@ import { count, h, iconButton, pips, wait } from './dom.js';
 import { go, leave } from './app.js';
 import { flagImage } from './flags.js';
 import { anyFlag, clears, turn } from './passage.js';
+import { stampPicture } from './passport.js';
 import { progress, total } from './progress.js';
 import { mark, results } from './results.js';
 import { aToZ, clock, Round, route } from './round.js';
@@ -34,13 +35,21 @@ export function orienteeringHome() {
     h('p', null, 'Ten flags, one map and a ticking clock. Plant each flag in its own country. Get one wrong and it costs you ten seconds and a chance.'),
     h('button.filled.surprise', { onclick: surprise }, 'Surprise me'), cards)));
 
+  /** A map that has been finished has its stamp from the passport on it, turned the same way. The stamp says the best time. */
+  function sealed(id) {
+    const s = atlas.stamps.find(s => s.id === id), el = stampPicture(s, true);
+    el.style.setProperty('--w', String(s.w));
+    el.style.setProperty('--turn', `${s.tall[2]}deg`);
+    return el;
+  }
+
   function fill() {
     cards.replaceChildren(...atlas.regions.map(g => {
       const best = progress.route(g.id), text = best && `Best ${clock(total(best))}`, flawless = progress.flawlessRoute(g.id), t = tiles?.maps[g.id];
-      return h('button.region', { 'aria-label': [g.name, text, flawless && 'Flawless run'].filter(Boolean).join('. '), onclick: () => go(`#/orienteering/${g.id}`) },
+      return h(`button.region${best ? '.stamped' : ''}`, { 'aria-label': [g.name, best && 'Finished', text, flawless && 'Flawless run'].filter(Boolean).join('. '), onclick: () => go(`#/orienteering/${g.id}`) },
         h('span.little', null, t && drawing('land', `0 0 ${tiles.w} ${tiles.h}`, `<path class="rest" d="${t.rest}"/>${t.land.map(d => `<path d="${d}"/>`).join('')}${t.dots.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="13"/>`).join('')}`),
-          flawless && h('img', { src: 'data/levels/flawless.png', alt: '' })),
-        h('b', null, g.name), text && h('span.best', null, text));
+          best && sealed(g.id), flawless && h('img', { src: 'data/levels/flawless.png', alt: '' })),
+        h('b', null, g.name));
     }));
   }
   return { el, title: 'Orienteering', leave: () => leave('#/games'), shown() {

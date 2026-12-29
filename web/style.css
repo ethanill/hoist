@@ -562,15 +562,18 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .surprise { margin-top: 18px; max-width: 420px; }
 .regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(150px, 8.500rem), 1fr)); gap: 20px 14px; margin-top: 24px; }
 @media (max-width: 359px) { .regions { grid-template-columns: repeat(auto-fill, minmax(max(130px, 7.600rem), 1fr)); gap: 18px 12px; } }
-.region { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 1px 8px; align-content: start; text-align: left; font-size: .840rem; }
-.region b { font-size: 1.250rem; line-height: 1.150; margin-top: 7px; grid-column: 1 / -1; }
-.region .best { color: var(--haze); }
-.little { grid-column: 1 / -1; position: relative; display: block; aspect-ratio: 260 / 180; border-radius: 12px; overflow: hidden; background: var(--sea); transition: transform .200s; }
+.region { display: grid; align-content: start; text-align: left; }
+.region b { font-size: 1.250rem; line-height: 1.150; margin-top: 7px; }
+.little { position: relative; display: block; aspect-ratio: 260 / 180; border-radius: 12px; overflow: hidden; background: var(--sea); transition: transform .200s; }
 .little .land { display: block; width: 100%; height: 100%; }
 .little .land path, .little circle { fill: var(--home); stroke: var(--sea); stroke-width: 1.600px; }
 .little .land .rest { fill: var(--land); }
+/* A finished map is as pale as a country that has been planted, so that its stamp stands out. --w is how wide the stamp is in the passport. */
+.stamped .land path:not(.rest), .stamped .little circle { fill: var(--won); }
+.little .stamp { position: absolute; left: 50%; top: 50%; width: calc(var(--w) * .550%); translate: -50% -50%; rotate: var(--turn); }
+.little .stamp:has(+ img) { top: 43%; width: calc(var(--w) * .480%); }
 /* The ribbon has the room of a whole patch round it. */
-.little img { position: absolute; left: 50%; bottom: -13px; width: 128px; translate: -50%; }
+.little img { position: absolute; left: 50%; bottom: 0; width: 76%; translate: -50% 10%; }
 /* The outline goes under, or it would cover the smallest islands. */
 .land path { fill: var(--home); fill-rule: evenodd; stroke: var(--paper); stroke-width: 2px; paint-order: stroke; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 
