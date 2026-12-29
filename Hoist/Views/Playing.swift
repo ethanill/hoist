@@ -96,38 +96,64 @@ struct LeaveButton: View {
     }
 }
 
+extension View {
+    /// Warns before a game is left, as all of it would be lost, and offers to start it again instead. The clock runs on meanwhile, or this
+    /// would be a way to stop it and think.
+    func warnsBeforeLeaving(
+        _ asking: Binding<Bool>, _ title: String = "Leave this round?",
+        _ text: String = "This round will be lost.\nThe clock is still ticking.",
+        restart: @escaping () -> Void, leave: @escaping () -> Void
+    ) -> some View {
+        alert(title, isPresented: asking) {
+            Button("Restart", action: restart)
+            Button("Leave", role: .destructive, action: leave)
+            Button("Keep playing", role: .cancel) {}
+        } message: {
+            Text(text)
+        }
+    }
+}
+
 /// How numbers of things are said.
 enum Count {
     static func chances(_ left: Int) -> String { left == 0 ? "No chances left" : left == 1 ? "1 chance left" : "\(left) chances left" }
     static func mistakes(_ n: Int) -> String { n == 0 ? "no mistakes" : n == 1 ? "1 mistake" : "\(n) mistakes" }
 }
 
-/// A dot for each mistake that a round will stand. Those that are gone turn into crosses.
+/// A flag for each mistake that a round will stand, in rows of five: a dove for a chance that is left, and a Jolly Roger for one that is gone.
 struct Pips: View {
     let left: Int
     let of: Int
     /// How much larger than in a game.
     var scale: CGFloat = 1
 
-    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 8
+    /// How wide a flag is.
+    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 16
 
     var body: some View {
-        let dot = size * scale
-        HStack(spacing: dot / 2) {
-            ForEach(0..<of, id: \.self) { i in
-                ZStack {
-                    if i < left {
-                        Circle().fill(Theme.ink).transition(.opacity)
-                    } else {
-                        Image(systemName: "xmark").font(.system(size: dot * 1.1, weight: .black)).foregroundStyle(Theme.wrong)
-                            .transition(.scale(scale: 2.2).combined(with: .opacity))
+        let wide = size * scale, gap = wide * 0.18
+        VStack(alignment: .leading, spacing: gap) {
+            ForEach(Array(stride(from: 0, to: of, by: 5)), id: \.self) { row in
+                HStack(spacing: gap) {
+                    ForEach(row..<min(row + 5, of), id: \.self) { i in
+                        ZStack {
+                            if i < left {
+                                flag(.left).transition(.opacity)
+                            } else {
+                                flag(.lost).transition(.scale(scale: 2.2).combined(with: .opacity))
+                            }
+                        }
+                        .frame(width: wide, height: wide / 1.5)
                     }
                 }
-                .frame(width: dot, height: dot)
             }
         }
         .animation(.easeOut(duration: 0.35), value: left)
         .accessibilityHidden(true)
+    }
+
+    private func flag(_ f: ChanceFlag) -> some View {
+        VectorCanvas(size: ChanceFlag.size, draw: f.draw).overlay { Rectangle().strokeBorder(Theme.ink.opacity(0.3), lineWidth: 0.5) }
     }
 }
 
@@ -137,7 +163,7 @@ struct Chances: View {
     let of: Int
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 5) {
+        VStack(alignment: .trailing, spacing: 4) {
             Text(Count.chances(left))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(left <= 2 ? Theme.wrong : Theme.ink)

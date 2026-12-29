@@ -6,6 +6,8 @@ import SwiftUI
     /// The foot of the pole, which is what points.
     var foot = CGPoint.zero
     var over: String?
+    /// It has clicked into the holster that it is over.
+    var slotted = false
 }
 
 /// Keeps the layout of the map until the space for it changes.
@@ -37,6 +39,9 @@ struct OrienteeringGame: View {
     @State private var held: String?
     @State private var shaking: String?
     @State private var note = ""
+    @State private var asking = false
+    /// The last flag was let go in its holster.
+    @State private var slotted = false
     /// Where the map and the flags in the tray are on the screen.
     @State private var ground = CGRect.zero
     @State private var tray: [String: CGRect] = [:]
@@ -63,10 +68,16 @@ struct OrienteeringGame: View {
                     browse: browse, again: restart
                 ) { dismiss() }
             } else {
-                game.dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                game.id(play.since).dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
         }
         .background(Theme.paper.ignoresSafeArea())
+        .warnsBeforeLeaving($asking, restart: restart) { dismiss() }
+    }
+
+    /// Once a round is over, there is nothing left to lose.
+    private func leave() {
+        if let relay = play.relay { relay.leave() } else if round.isOver || round.isLost { dismiss() } else { asking = true }
     }
 
     private var game: some View {
@@ -82,29 +93,28 @@ struct OrienteeringGame: View {
                     flags(aside: aside, low: low, width: aside ? min(geo.size.width * 0.3, 340) : geo.size.width)
                 }
             }
-            .overlay(alignment: .topLeading) { InHand(hand: hand) }
+            .overlay(alignment: .topLeading) { InHand(hand: hand, u: Chart.Fit(map.w, map.h, in: ground.size).u) }
             .coordinateSpace(.named("game"))
         }
         .sensoryFeedback(.success, trigger: round.matched.count)
         .sensoryFeedback(.error, trigger: round.mistakes)
         .sensoryFeedback(.impact(weight: .light), trigger: hand.code) { _, new in new != nil }
+        .modifier(Clicks(hand: hand))
     }
 
     private func header(low: Bool, roomy: Bool) -> some View {
-        let words = low ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 14)) : AnyLayout(VStackLayout(spacing: 1))
+        let words = low ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 14)) : AnyLayout(VStackLayout(spacing: 4))
         return HStack(spacing: 4) {
-            LeaveButton { if let relay = play.relay { relay.leave() } else { dismiss() } }
+            LeaveButton(leave: leave)
                 .frame(minWidth: 70, alignment: .leading)
             words {
                 Text(region.name).font(.bodoni(roomy ? 32 : 24, relativeTo: .title2)).lineLimit(1).minimumScaleFactor(0.6)
                     .accessibilityAddTraits(.isHeader)
-                HStack(spacing: 9) {
-                    // Ten chances take the room of the last word.
-                    Text("\(round.matched.count) of \(round.flags.count)" + (play.relay == nil || roomy ? " planted" : ""))
-                        .font(roomy ? .body : .footnote).foregroundStyle(Theme.haze).monospacedDigit().lineLimit(1)
-                    Pips(left: round.limit - round.mistakes, of: play.relay?.of ?? round.limit)
+                // The narrowest screens have no room for the last word.
+                ViewThatFits(in: .horizontal) {
+                    tally(" planted", roomy: roomy)
+                    tally("", roomy: roomy)
                 }
-                .fixedSize()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
                     "\(round.matched.count) of \(round.flags.count) planted, \(Count.chances(round.limit - round.mistakes).lowercased())")
@@ -118,14 +128,26 @@ struct OrienteeringGame: View {
         .padding(.vertical, low ? 0 : 6)
     }
 
+    private func tally(_ last: String, roomy: Bool) -> some View {
+        HStack(spacing: 9) {
+            Text("\(round.matched.count) of \(round.flags.count)" + last)
+                .font(roomy ? .body : .footnote).foregroundStyle(Theme.haze).monospacedDigit().lineLimit(1)
+            Pips(left: round.limit - round.mistakes, of: play.relay?.of ?? round.limit, scale: roomy ? 1.25 : 0.9)
+        }
+        .fixedSize()
+    }
+
     // MARK: The map
 
     private var chart: some View {
         GeometryReader { room in
             let laid = fitted.chart(map, round.flags, in: room.size, type: min(type, 19))
-            Pointed(laid: laid, done: round.matched, hand: hand)
+            Pointed(laid: laid, done: round.matched, hand: hand, chosen: held != nil, slotted: slotted)
                 .contentShape(.rect)
-                .onTapGesture { p in if let held, let code = laid.aim(at: p, done: round.matched) { plant(held, in: code) } }
+                .onTapGesture { p in
+                    slotted = false
+                    if let held, let code = laid.aim(at: p, done: round.matched) { plant(held, in: code) }
+                }
                 .onGeometryChange(for: CGRect.self) {
                     $0.frame(in: .named("game"))
                 } action: {
@@ -232,28 +254,38 @@ struct OrienteeringGame: View {
         let floor = max(ground.maxY, tray.values.map(\.maxY).max() ?? 0)
         return CGPoint(x: p.x, y: p.y - min(46, max(0, floor - p.y) * 0.9))
     }
-    private func under(_ p: CGPoint) -> String? {
-        fitted.chart(map, round.flags, in: ground.size, type: min(type, 19)).aim(
-            at: CGPoint(x: p.x - ground.minX, y: p.y - ground.minY), done: round.matched)
+    /// The country a flag with its foot here is over, and where its holster is if it is close enough to click into it.
+    private func under(_ p: CGPoint) -> (code: String, slot: CGPoint?)? {
+        let laid = fitted.chart(map, round.flags, in: ground.size, type: min(type, 19))
+        let q = CGPoint(x: p.x - ground.minX, y: p.y - ground.minY)
+        guard let code = laid.aim(at: q, done: round.matched) else { return nil }
+        return (code, laid.click(code, from: q).map { CGPoint(x: $0.x + ground.minX, y: $0.y + ground.minY) })
     }
 
     private func carry(_ code: String, _ p: CGPoint) {
         guard !round.isLost, hand.code == nil || hand.code == code else { return }
         if hand.code == nil { held = nil; note = ""; hand.code = code }
-        hand.foot = foot(p)
-        let over = under(hand.foot)
-        if hand.over != over { hand.over = over }
+        // Close to a holster it clicks into it, so that where it would go can be seen before it is let go.
+        let p = foot(p), to = under(p), at = to?.slot ?? p
+        if to?.slot != nil, !hand.slotted || hand.over != to?.code {
+            withAnimation(.easeOut(duration: 0.08)) { hand.foot = at }
+        } else if hand.foot != at {
+            hand.foot = at
+        }
+        if hand.slotted != (to?.slot != nil) { hand.slotted = to?.slot != nil }
+        if hand.over != to?.code { hand.over = to?.code }
     }
 
     private func drop(_ code: String, _ p: CGPoint) {
         guard hand.code == code else { return }
         let to = under(foot(p))
-        hand.over = nil
-        if let to, plant(code, in: to) { hand.code = nil; return }
+        (hand.over, hand.slotted) = (nil, false)
+        slotted = to?.slot != nil
+        if let to, plant(code, in: to.code) { hand.code = nil; return }
         // Back to its place in the tray.
         guard let home = tray[code] else { hand.code = nil; return }
         withAnimation(.spring(duration: 0.3, bounce: 0.15), completionCriteria: .logicallyComplete) {
-            hand.foot = CGPoint(x: home.midX - 40, y: home.midY + 76)
+            hand.foot = CGPoint(x: home.midX - 20, y: home.midY + 30)
         } completion: {
             if hand.code == code { hand.code = nil }
         }
@@ -288,6 +320,7 @@ struct OrienteeringGame: View {
     private func restart() {
         play.again {
             round = FlaggleRound(region)
+            held = nil
             note = ""
         }
     }
@@ -318,9 +351,21 @@ struct FinishedMap: View {
 
 /// The map, with the country under the flag in hand picked out.
 private struct Pointed: View {
-    let laid: LaidChart, done: Set<String>, hand: Hand
+    let laid: LaidChart, done: Set<String>, hand: Hand, chosen, slotted: Bool
 
-    var body: some View { ChartView(laid: laid, done: done, over: hand.over) }
+    var body: some View {
+        // Until the first flag is planted, the holsters call for the one in hand.
+        ChartView(laid: laid, done: done, over: hand.over, slotted: slotted, calling: done.isEmpty && (chosen || hand.code != nil))
+    }
+}
+
+/// A tick in the fingers as a flag clicks into a holster.
+private struct Clicks: ViewModifier {
+    let hand: Hand
+
+    func body(content: Content) -> some View {
+        content.sensoryFeedback(.selection, trigger: hand.slotted ? hand.over : nil) { _, new in new != nil }
+    }
 }
 
 private struct Lifted: ViewModifier {
@@ -329,21 +374,84 @@ private struct Lifted: ViewModifier {
     func body(content: Content) -> some View { content.opacity(hand.code == code ? 0.3 : 1) }
 }
 
-/// The flag in hand, on its pole.
+/// The flag in hand, on its pole. It is a little larger than a planted one, and as close to where it will go.
 private struct InHand: View {
     let hand: Hand
+    /// The size of the flags on the map.
+    let u: CGFloat
 
     var body: some View {
         if let code = hand.code {
-            let aspect = Atlas.shared[code].aspect, high = min(60, 92 / aspect)
-            ZStack(alignment: .topLeading) {
-                Capsule().fill(Theme.ink).frame(width: 3, height: 104).offset(x: -1.5, y: -104)
-                FlagThumb(code: code).frame(width: high * aspect, height: high).shadow(color: .black.opacity(0.3), radius: 8, y: 6)
-                    .offset(x: 1.5, y: -104)
-            }
-            .offset(x: hand.foot.x, y: hand.foot.y)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            Flicked(code: code, u: u)
+                .offset(x: hand.foot.x, y: hand.foot.y)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
+    }
+}
+
+/// A flag that flicks up out of the tray, past upright and back, with the cloth following the pole. The foot of the pole stays where it
+/// is, so it points at the same place throughout. The website's keyframes `flick` and `flap` are the same.
+private struct Flicked: View {
+    let code: String, u: CGFloat
+
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var up = false
+
+    private struct Pose {
+        /// Of the pole, in degrees from upright, and its size.
+        var turn = 115.0, size = 0.4
+        /// Of the cloth: how much of its width shows, and how far it hangs, in degrees.
+        var width = 0.5, hang = 24.0
+    }
+
+    var body: some View {
+        if still {
+            flag(Pose(turn: 0, size: 1, width: 1, hang: 0))
+        } else {
+            Color.clear.frame(width: 0, height: 0)
+                .keyframeAnimator(initialValue: Pose(), trigger: up) { _, pose in
+                    flag(pose)
+                } keyframes: { _ in
+                    let whip = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.3, y: 0.6), endControlPoint: UnitPoint(x: 0.5, y: 1))
+                    KeyframeTrack(\.turn) {
+                        LinearKeyframe(-17, duration: 0.213, timingCurve: whip)
+                        LinearKeyframe(8, duration: 0.123, timingCurve: .easeInOut)
+                        LinearKeyframe(-3, duration: 0.112, timingCurve: .easeInOut)
+                        LinearKeyframe(0, duration: 0.112, timingCurve: .easeInOut)
+                    }
+                    KeyframeTrack(\.size) {
+                        LinearKeyframe(1.12, duration: 0.213, timingCurve: whip)
+                        LinearKeyframe(0.98, duration: 0.123, timingCurve: .easeInOut)
+                        LinearKeyframe(1, duration: 0.112, timingCurve: .easeInOut)
+                    }
+                    KeyframeTrack(\.width) {
+                        LinearKeyframe(0.8, duration: 0.245, timingCurve: .easeInOut)
+                        LinearKeyframe(1.06, duration: 0.14, timingCurve: .easeInOut)
+                        LinearKeyframe(1, duration: 0.14, timingCurve: .easeInOut)
+                    }
+                    KeyframeTrack(\.hang) {
+                        LinearKeyframe(20, duration: 0.245, timingCurve: .easeInOut)
+                        LinearKeyframe(-13, duration: 0.14, timingCurve: .easeInOut)
+                        LinearKeyframe(6, duration: 0.14, timingCurve: .easeInOut)
+                        LinearKeyframe(-2, duration: 0.105, timingCurve: .easeInOut)
+                        LinearKeyframe(0, duration: 0.07, timingCurve: .easeInOut)
+                    }
+                }
+                .onAppear { up = true }
+        }
+    }
+
+    private func flag(_ pose: Pose) -> some View {
+        let aspect = Atlas.shared[code].aspect, high = min(28 * u, 42 * u / aspect), tall = 44 * u
+        return ZStack(alignment: .topLeading) {
+            Capsule().fill(Theme.ink).frame(width: 3, height: tall).offset(x: -1.5, y: -tall)
+            FlagThumb(code: code).frame(width: high * aspect, height: high)
+                .transformEffect(CGAffineTransform(a: pose.width, b: tan(pose.hang * .pi / 180), c: 0, d: 1, tx: 0, ty: 0))
+                .shadow(color: .black.opacity(0.3), radius: 6, y: 4)
+                .offset(x: 1.5, y: -tall)
+        }
+        .scaleEffect(pose.size, anchor: .topLeading)
+        .rotationEffect(.degrees(pose.turn), anchor: .topLeading)
     }
 }

@@ -52,6 +52,7 @@ struct FlaggleGame: View {
     @State private var gone: Set<String> = []
     @State private var shaking: String?
     @State private var note = ""
+    @State private var asking = false
 
     @ScaledMetric(relativeTo: .title2) private var tall: CGFloat = 50
     /// No taller than the largest text the game uses.
@@ -74,10 +75,17 @@ struct FlaggleGame: View {
                     browse: browse, again: restart
                 ) { dismiss() }
             } else {
-                game.dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                // Another round starts at the top of the flags again.
+                game.id(play.since).dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
         }
         .background(Theme.paper.ignoresSafeArea())
+        .warnsBeforeLeaving($asking, restart: restart) { dismiss() }
+    }
+
+    /// Once a round is over, there is nothing left to lose.
+    private func leave() {
+        if let relay = play.relay { relay.leave() } else if round.isOver || round.isLost { dismiss() } else { asking = true }
     }
 
     private var game: some View {
@@ -171,7 +179,7 @@ struct FlaggleGame: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            LeaveButton { if let relay = play.relay { relay.leave() } else { dismiss() } }
+            LeaveButton(leave: leave)
             VStack(alignment: .leading, spacing: -1) {
                 GameClock(before: play.before, since: play.since)
                 Text("\(round.matched.count) of \(round.flags.count)").font(.caption).foregroundStyle(Theme.haze)
@@ -252,7 +260,8 @@ struct FlaggleGame: View {
             guard !round.isOver else { return finish(flag) }
             Task {
                 try? await Task.sleep(for: .milliseconds(650))
-                withAnimation(.easeOut(duration: 0.22)) { _ = gone.insert(flag) }
+                // It may be another round by now.
+                if round.matched.contains(flag) { withAnimation(.easeOut(duration: 0.22)) { _ = gone.insert(flag) } }
             }
         } else {
             let left = round.limit - round.mistakes
@@ -276,6 +285,7 @@ struct FlaggleGame: View {
         play.again {
             round = FlaggleRound(difficulty, from: Atlas.shared.countries)
             gone = []
+            held = nil
             note = ""
         }
     }

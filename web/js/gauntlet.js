@@ -6,7 +6,7 @@ import { gamePage } from './flaggle.js';
 import { suspects } from './learn.js';
 import { finishedMap, routePage } from './orienteering.js';
 import { anyFlag, turn } from './passage.js';
-import { playBar, stopwatch } from './playing.js';
+import { playBar, stopwatch, warn } from './playing.js';
 import { progress } from './progress.js';
 import { made, mark, resultsPage } from './results.js';
 import { clock, gauntlet, PairRound, Run, timed } from './round.js';
@@ -49,16 +49,11 @@ export function gauntletPage() {
   const el = h('main.page.game', { tabindex: '-1' });
   let run = new Run(), leg = null, map = null, news = [], over = false, away = false;
 
-  /** Nobody loses a whole round to a slip of the thumb. */
+  const home = () => leave('#/gauntlet'), again = () => { [run, map, news, over] = [new Run(), null, [], false]; play(); };
   function out() {
-    if (!run.rounds.length || over) return leave('#/gauntlet');
-    if (el.querySelector('dialog')) return;
-    const ask = h('dialog', { 'aria-labelledby': 'leaving', onclose: () => ask.remove() },
-      h('h2', { id: 'leaving' }, 'Leave The Gauntlet?'), h('p', null, "You'll have to start again from round one."),
-      h('div', null, h('button.soft', { onclick() { ask.close(); leave('#/gauntlet'); } }, 'Leave'),
-        h('button.filled', { onclick: () => ask.close(), autofocus: true }, 'Keep going')));
-    el.append(ask);
-    ask.showModal();
+    if (over) return home();
+    const text = 'This run will be lost, and the next one starts from round one.';
+    warn({ el, title: 'Leave The Gauntlet?', text, leave: home, stop: () => leg.gone(), again });
   }
 
   function show(look, ...content) {
@@ -68,9 +63,10 @@ export function gauntletPage() {
   }
 
   function play() {
-    const n = run.next, relay = {
+    const n = run.next, mine = run, relay = {
       el, seconds: run.seconds, left: run.left, of: gauntlet.chances, leave: out,
-      end: (round, ...rest) => end({ sheet: round.sheet, got: round.matched.size, mistakes: round.mixups.length }, ...rest),
+      // The end of a round comes a moment after its last flag, and there may be a new run by then.
+      end: (round, ...rest) => mine === run && end({ sheet: round.sheet, got: round.matched.size, mistakes: round.mixups.length }, ...rest),
     };
     show(n === 1 ? 'run route' : 'run');
     leg = n === 0 ? gamePage('hard', relay) : n === 1 ? routePage(run.region.id, relay) : pairs(relay);
@@ -142,7 +138,7 @@ export function gauntletPage() {
         : `Round ${numbers[run.rounds.length - 1]} got you, with ${run.got} of ${gauntlet.flags} flags done. Go again?`,
       sheets: run.rounds.map((r, i) => ({ marks: r.sheet, tried: games[i].tried })),
       news, picture, out,
-      again() { [run, map, news, over] = [new Run(), null, [], false]; play(); },
+      again,
     }));
     picture?.lay();
   }

@@ -28,7 +28,7 @@ struct OrienteeringHome: View {
                         .minimumScaleFactor(0.5)
                         .accessibilityAddTraits(.isHeader)
                     Text(
-                        "Ten flags, one map and a ticking clock. Plant each flag in its own country. Get one wrong and it costs you ten seconds and a chance."
+                        "Ten flags, one map and a ticking clock. Drop each flag into the holster of its own country. Get one wrong and it costs you ten seconds and a chance."
                     )
                     .font(.body)
                     .frame(maxWidth: 620, alignment: .leading)

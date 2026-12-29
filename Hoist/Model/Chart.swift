@@ -16,8 +16,8 @@ struct Region: Decodable, Identifiable, Hashable, Sendable {
 /// past that.
 struct RegionMap: Decodable, Sendable {
     struct Land: Decodable, Sendable {
-        /// Where its flag goes, and about how far it is across.
-        let at: [Double], size: Double
+        /// Where its holster goes.
+        let at: [Double]
         /// The letters of a path. See `CGPath.flag`.
         let d: String
     }
@@ -33,8 +33,8 @@ struct RegionMap: Decodable, Sendable {
 enum Chart {
     /// Kept clear round the countries, so that one that goes on past the edge can be told from one that ends just inside it.
     static let edge = 18.0
-    /// A country smaller than this, in points across, has a ring round it to aim for.
-    static let small = 24.0
+    /// How near a holster a flag has to come to be meant for it, unless another is nearer.
+    static let reach = 22.0
 
     typealias Outline = [CGPoint]
 
@@ -69,25 +69,24 @@ enum Chart {
         var transform: CGAffineTransform { CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: x, ty: y) }
     }
 
-    /// Where a country is on the screen, and the ring round it if it is small.
+    /// Where the holster of a country is on the screen, and how far it reaches.
     struct Spot { let code: String, x, y: Double; var r: Double }
 
-    /// Rings never overlap.
+    /// None reaches into another.
     static func placed(_ map: RegionMap, _ codes: [String], _ fit: Fit) -> [Spot] {
         var spots = codes.map { code -> Spot in
-            let land = map.lands[code]!
-            return Spot(
-                code: code, x: fit.x + land.at[0] * fit.k, y: fit.y + land.at[1] * fit.k, r: land.size * fit.k < small ? 14 * fit.u : 0)
+            let at = map.lands[code]!.at
+            return Spot(code: code, x: fit.x + at[0] * fit.k, y: fit.y + at[1] * fit.k, r: reach * fit.u)
         }
-        for i in spots.indices where spots[i].r > 0 {
-            let a = spots[i],
-                room =
-                    spots.indices.filter { $0 != i && spots[$0].r > 0 }.map { hypot(a.x - spots[$0].x, a.y - spots[$0].y) / 2 - 1 }.min()
-                    ?? .infinity
-            spots[i].r = max(6, min(a.r, room))
+        for i in spots.indices {
+            for b in spots where b.code != spots[i].code { spots[i].r = min(spots[i].r, hypot(spots[i].x - b.x, spots[i].y - b.y) / 2) }
         }
         return spots
     }
+    /// Half the width of a holster. It is the same for every country, so where two are very close they are all a little smaller.
+    static func holster(_ spots: [Spot], _ u: Double) -> Double { spots.reduce(7.2 * u) { min($0, $1.r - 0.5) } }
+    /// How far a holster goes down from its opening, for each point of that.
+    static let deep = 1.3
 
     private static func within(_ x: Double, _ y: Double, _ rings: [Outline]) -> Bool {
         var hit = false
@@ -112,19 +111,19 @@ enum Chart {
         return near.squareRoot()
     }
 
-    /// The country a flag held over a point would be planted in. A ring comes before the land it is on, and just missing a coast counts.
-    /// One that has its flag already is never the answer, and nor is anything under it. `lands` has the outlines of each country, `done`
-    /// those planted.
+    /// The country a flag held over a point would be planted in. Near a holster it is that one, and elsewhere it is the country underneath.
+    /// Just missing a coast counts. One that has its flag already is never the answer, and nor is anything under it. `lands` has the
+    /// outlines of each country, `done` those planted.
     static func aimed(_ spots: [Spot], _ lands: [String: [Outline]], _ done: Set<String>, _ fit: Fit, at p: CGPoint) -> String? {
         let px = Double(p.x), py = Double(p.y), left = spots.filter { !done.contains($0.code) }
         func off(_ s: Spot) -> Double { hypot(s.x - px, s.y - py) }
-        if let ring = left.filter({ $0.r > 0 && off($0) <= $0.r }).min(by: { off($0) < off($1) }) { return ring.code }
+        if let near = left.first(where: { off($0) < $0.r }) { return near.code }
         let x = (px - fit.x) / fit.k, y = (py - fit.y) / fit.k
         if let on = spots.first(where: { within(x, y, lands[$0.code]!) }) { return done.contains(on.code) ? nil : on.code }
-        var best: String?, near = 12.0
+        var best: String?, least = 12.0
         for s in left {
-            let d = min(away(x, y, lands[s.code]!) * fit.k, s.r > 0 ? off(s) - s.r : .infinity)
-            if d < near { (best, near) = (s.code, d) }
+            let d = min(away(x, y, lands[s.code]!) * fit.k, off(s) - s.r)
+            if d < least { (best, least) = (s.code, d) }
         }
         return best
     }
@@ -149,27 +148,31 @@ enum Chart {
         }
     }
 
-    /// A flag of `fw` by `fh`, on a pole whose foot is at x, y, with the ring round that, and a name of `w` by `h`.
-    struct Pin { let x, y, r, fw, fh, w, h: Double }
+    /// A flag of `fw` by `fh`, on a pole whose foot is at x, y, and a name of `w` by `h`.
+    struct Pin { let x, y, fw, fh, w, h: Double }
     /// Where they have gone.
     struct Way { let name, flag, pole: CGRect; var cost: Double }
 
     private static func over(_ a: CGRect, _ b: CGRect) -> Double {
         max(0, min(a.maxX, b.maxX) - max(a.minX, b.minX)) * max(0, min(a.maxY, b.maxY) - max(a.minY, b.minY))
     }
+    /// What it costs to hide a holster.
+    private static let hides = 120.0
     /// How tall a pole may be, and how much less it is liked.
-    private static let poles = [(1.0, 0.0), (1.65, 5), (0.76, 4), (2.3, 9)]
+    private static let poles = [(1.0, 0.0), (1.3, 3), (1.65, 5), (0.76, 4), (2, 7), (2.3, 9)]
 
     /// Puts the flags and the names where they keep out of each other's way and on the map. It is settled for the whole round at the
-    /// start, so nothing moves as more are planted.
-    static func arranged(_ pins: [Pin], in size: CGSize, u: Double) -> [Way] {
-        let tall = 32 * u, room = CGRect(x: 3, y: 3, width: size.width - 6, height: size.height - 6)
+    /// start, so nothing moves as more are planted. `cup` is half the width of a holster.
+    static func arranged(_ pins: [Pin], in size: CGSize, u: Double, cup: Double) -> [Way] {
+        let tall = 32 * u, low = cup * deep + 1, side = cup + 2
+        let room = CGRect(x: 3, y: 3, width: size.width - 6, height: size.height - 6)
         var ways = pins.map { p -> [Way] in
             poles.flatMap { k, less -> [Way] in
                 let x = p.x, y = p.y, w = p.w, h = p.h, up = tall * k, top = y - up
                 let flag = CGRect(x: x + u, y: top, width: p.fw, height: p.fh), pole = CGRect(x: x - u, y: top, width: 2 * u, height: up)
                 let spots: [(Double, Double, Double)] = [
-                    (x - w / 2, y + 4, 0), (x - 8, y + 4, 2), (x - w + 8, y + 4, 2), (x + 7, y - h * 0.6, 4), (x - w - 7, y - h * 0.6, 4),
+                    (x - w / 2, y + low, 0), (x - 8, y + low, 2), (x - w + 8, y + low, 2),
+                    (x + side, y - h * 0.4, 4), (x - w - side, y - h * 0.4, 4),
                     (x + (p.fw - w) / 2, top - h - 3, 6), (x + p.fw + 6, top + (p.fh - h) / 2, 5), (x - w - 5, top + (p.fh - h) / 2, 5)
                 ]
                 return spots.map { lx, ly, l in
@@ -181,20 +184,25 @@ enum Chart {
                 }
             }
         }
-        func spot(_ p: Pin) -> CGRect { let r = max(p.r, 7 * u); return CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r) }
+        func spot(_ p: Pin) -> CGRect { CGRect(x: p.x - cup, y: p.y - cup / 2, width: 2 * cup, height: cup * (deep + 0.5)) }
         func clash(_ a: Way, _ b: Way) -> Double {
             var c = 0.0
             for (p, q, k) in [
                 (a.flag, b.flag, 0.5), (a.name, b.name, 0.8), (a.name, b.flag, 0.6), (a.flag, b.name, 0.6), (a.name, b.pole, 1.5),
                 (a.pole, b.name, 1.5)
-            ] { let o = over(p, q); if o > 0 { c += 12 + o * k } }
+            ] { let o = over(p, q); if o > 0 { c += 20 + o * k } }
+            for (p, q) in [(a.flag, b.pole), (b.flag, a.pole)] where over(p, q) > 0 { c += 8 }
             return c
         }
-        // Nor should one cover the spot where another is still to go.
+        // Nor should one hide the holster of another, which may still be empty.
+        let most = cup * cup * 0.35
         for i in ways.indices {
             for w in ways[i].indices {
                 for (j, p) in pins.enumerated() where i != j {
-                    ways[i][w].cost += 0.2 * (over(ways[i][w].flag, spot(p)) + over(ways[i][w].name, spot(p)))
+                    for b in [ways[i][w].flag, ways[i][w].name] {
+                        let o = over(b, spot(p))
+                        ways[i][w].cost += o > most ? hides + o : o * 0.5
+                    }
                 }
             }
         }
@@ -210,11 +218,11 @@ enum Chart {
                 for w in ways[i] { let c = cost(w, i); if c < least - 0.001 { (best, least, moved) = (w, c, true) } }
                 now[i] = best
             }
-            // Two that are still in each other's way may both have to give.
+            // Two that are still in each other's way, or one that still hides a holster and another, may both have to give.
             for i in now.indices {
                 for j in now.indices where !moved && j > i {
                     let both = clash(now[i], now[j])
-                    guard both > 0 else { continue }
+                    guard both > 0 || max(now[i].cost, now[j].cost) >= hides else { continue }
                     let first = ways[i].map { cost($0, i, j) }, second = ways[j].map { cost($0, j, i) }
                     var least = cost(now[i], i, j) + cost(now[j], j, i) + both, best: (Way, Way)?
                     for (m, v) in ways[i].enumerated() {

@@ -1,4 +1,5 @@
 // Small helpers for making pages.
+import { atlas } from './atlas.js';
 
 /** h('button.wide', { onclick }, 'Text', child) */
 export function h(tag, props, ...kids) {
@@ -48,10 +49,16 @@ const sewn = (tag, name, alt = '') => h(tag, { src: `data/games/${name}.webp`, a
 export const patch = (name, over) => over
   ? h('span.patch', null, sewn('img', name), sewn('img', over, over === 'cleared' ? 'Cleared' : ''))
   : sewn('img.patch', name);
-/** A dot for each chance. `left(n)` turns those that are gone into crosses. */
+/** A flag for each chance: a dove. `left(n)` turns those that are gone into Jolly Rogers. */
 export function pips(n) {
   const el = h('span.pips', { 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i')));
-  el.left = n => [...el.children].forEach((p, i) => p.classList.toggle('used', i >= n));
+  el.left = n => [...el.children].forEach((p, i) => {
+    const used = i >= n;
+    if (p.firstChild && used === p.classList.contains('used')) return;
+    const shapes = atlas.chances[used ? 'lost' : 'left'].map(({ c, d }) => `<path fill="${c}" d="${d}"/>`);
+    p.innerHTML = `<svg viewBox="0 0 48 32">${shapes.join('')}</svg>`;
+    p.classList.toggle('used', used);
+  });
   return el;
 }
 /** The bar across the top of a page: something on the left, a title, and something on the right. */

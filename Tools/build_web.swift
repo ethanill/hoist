@@ -1,5 +1,6 @@
 // Writes what the web version needs from the app's own code, so the two always agree:
-// the order of the countries, the look-alikes, the stamps of the passport, and a small map of every flag's field for the generator.
+// the order of the countries, the look-alikes, the stamps of the passport, the flags that count chances, and a small map of every flag's
+// field for the generator.
 // Also writes the app's answers to a set of searches and designs, for the web version's tests.
 //
 // build: see Tools/build_web.sh
@@ -86,6 +87,7 @@ write(
         "pairs": LookAlike.all.map { ["a": $0.a, "b": $0.b, "tell": $0.tell, "close": $0.close] },
         "twins": LookAlike.twins.map { $0.sorted() },
         "fields": Dictionary(uniqueKeysWithValues: codes.map { ($0, field($0)) }),
+        "chances": ["left": ChanceFlag.left, "lost": ChanceFlag.lost].mapValues { $0.shapes.map { ["c": $0.colour.hex, "d": $0.d] } },
         "passport": [
             "pages": Stamp.pages, "width": Stamp.pageWidth, "low": Stamp.lowHeight, "tall": Stamp.tallHeight, "scale": Stamp.tallScale,
             "crest": Stamp.crest.map(mark)
@@ -203,20 +205,20 @@ write(
             let codes = Array(g.codes.prefix(10)), spots = Chart.placed(map, codes, fit), done = Set(codes.prefix(i % 4)),
                 lands = map.lands.mapValues { Chart.outlines($0.d) }
             func wide(_ t: String) -> Double { Double(t.count) * 7 * fit.u }
-            let names = codes.map { Chart.lines(atlas[$0].spokenName, most: 88 * fit.u, wide: wide) }
+            let cup = Chart.holster(spots, fit.u), names = codes.map { Chart.lines(atlas[$0].spokenName, most: 88 * fit.u, wide: wide) }
             let pins = zip(spots, names).map { s, n in
                 Chart.Pin(
-                    x: s.x, y: s.y, r: s.r, fw: 20 * fit.u * min(atlas[s.code].aspect, 1.55), fh: 20 * fit.u, w: n.map(wide).max()!,
+                    x: s.x, y: s.y, fw: 20 * fit.u * min(atlas[s.code].aspect, 1.55), fh: 20 * fit.u, w: n.map(wide).max()!,
                     h: Double(n.count) * 15 * fit.u)
             }
             return [
                 "id": g.id, "W": W, "H": H, "codes": codes, "done": done.sorted(), "fit": [fit.k, fit.x, fit.y, fit.u],
-                "rings": spots.map(\.r), "names": names,
+                "reach": spots.map(\.r), "cup": cup, "names": names,
                 "aims": (0..<240).map { n in
                     Chart.aimed(
                         spots, lands, done, fit, at: CGPoint(x: (Double(n % 16) + 0.5) / 16 * W, y: (Double(n / 16) + 0.5) / 15 * H)) ?? ""
                 },
-                "ways": Chart.arranged(pins, in: size, u: fit.u).map {
+                "ways": Chart.arranged(pins, in: size, u: fit.u, cup: cup).map {
                     [$0.name.minX, $0.name.minY, $0.flag.minX, $0.flag.minY, $0.pole.height]
                 }
             ]

@@ -1,5 +1,5 @@
 // All the flag data except the artwork itself, which is fetched one flag at a time (see art.js).
-export const atlas = { countries: [], kit: {}, pairs: [], twins: [], fields: {}, stamps: [], passport: null, regions: [], byCode: new Map() };
+export const atlas = { countries: [], kit: {}, pairs: [], twins: [], fields: {}, stamps: [], passport: null, chances: null, regions: [], byCode: new Map() };
 
 /** Fetches a file from FlagData. */
 export async function fetched(name) {
@@ -16,8 +16,8 @@ export async function load(from = read) {
     c.spokenName = spoken(c.name);
     c.letter = plain(c.name)[0].toUpperCase();
   }
-  const { pairs, twins, fields, stamps, passport, order } = extra;
-  Object.assign(atlas, { kit, regions, pairs, twins, fields, stamps, passport, countries: order.map(c => atlas.byCode.get(c)) });
+  const { pairs, twins, fields, stamps, passport, chances, order } = extra;
+  Object.assign(atlas, { kit, regions, pairs, twins, fields, stamps, passport, chances, countries: order.map(c => atlas.byCode.get(c)) });
 }
 
 export const country = code => atlas.byCode.get(code);

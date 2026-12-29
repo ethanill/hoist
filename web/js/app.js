@@ -196,7 +196,12 @@ document.addEventListener('click', e => {
   // The passport opens by itself, so nothing is painted on the way to it.
   go(hash, { flag: /^#\/flags\/\w\w$/.test(hash) ? null : undefined, plain: hash === '#/passport' });
 });
-addEventListener('keydown', e => { if (e.key === 'Escape') page?.leave?.(); });
+addEventListener('keydown', e => {
+  // A dialog is closed by the browser, which would do so at once with one that this same press has opened.
+  if (e.key !== 'Escape' || !page?.leave || document.querySelector('dialog[open]')) return;
+  e.preventDefault();
+  page.leave();
+});
 
 // A page that has a place of its own for new stamps shows them there.
 onStamps(ids => {

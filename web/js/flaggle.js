@@ -7,7 +7,7 @@ import { go, leave } from './app.js';
 import { flagImage } from './flags.js';
 import { below, beside } from './nameboxes.js';
 import { anyFlag, clears } from './passage.js';
-import { conclude, playBar, stopwatch } from './playing.js';
+import { conclude, playBar, stopwatch, warn } from './playing.js';
 import { progress } from './progress.js';
 import { results } from './results.js';
 import { levels, Round, timed } from './round.js';
@@ -46,13 +46,14 @@ const roomy = matchMedia('(min-width: 900px) and (min-height: 600px)');
  */
 export function gamePage(id, relay) {
   const el = relay?.el ?? h('main.page.game', { tabindex: '-1' });
-  const level = levels.find(l => l.id === id), out = relay?.leave ?? (() => leave('#/flaggle'));
-  let stop = () => {}, news = [];
+  const level = levels.find(l => l.id === id), home = () => leave('#/flaggle');
+  let stop = () => {}, news = [], playing = false;
+  const out = relay?.leave ?? (() => { if (playing) warn({ el, leave: home, stop, again: play }); else home(); });
 
   function play() {
     const round = new Round(relay ? { ...level, limit: relay.left } : level), watch = stopwatch(relay?.seconds);
-    let held = null, finished = false;
-    news = [];
+    let held = null;
+    [news, playing] = [[], true];
     const done = h('span.done-count'), note = h('span.note', { role: 'status' }), left = h('b', { 'aria-live': 'polite' });
     const dots = pips(relay?.of ?? round.limit);
     const wide = () => el.classList.contains('wide');
@@ -201,7 +202,7 @@ export function gamePage(id, relay) {
       cue();
     }
     function match(a, b) {
-      if (finished) return;
+      if (!playing) return;
       hold(null);
       const [flag, name] = a.isFlag ? [a, b] : [b, a], label = country(name.code).spokenName;
       if (round.place(name.code, flag.code)) {
@@ -225,7 +226,6 @@ export function gamePage(id, relay) {
     }
     /** It is over, with this as the last flag, or with none when it was lost. */
     function over(code) {
-      finished = true;
       conclude({ el, relay, round, watch, stop, pause: 0.6, record: s => progress.record(s, id), show: result }, code);
     }
 
@@ -238,7 +238,7 @@ export function gamePage(id, relay) {
     flags.addEventListener('scroll', cue, { passive: true });
     const sizes = new ResizeObserver(arrange);
     sizes.observe(sides);
-    stop = () => { watch.stop(); sizes.disconnect(); };
+    stop = () => { playing = false; watch.stop(); sizes.disconnect(); };
     score();
   }
 

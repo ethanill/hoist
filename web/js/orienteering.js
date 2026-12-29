@@ -1,14 +1,14 @@
 // Orienteering: a map of neighbouring countries and ten of their flags. Drag each flag to where it belongs, against the clock.
 import { atlas, country, read } from './atlas.js';
 import { describe } from './art.js';
-import { aimed, arranged, fitted, lines, outlines, placed } from './chart.js';
+import { aimed, arranged, fitted, holster, lines, outlines, placed } from './chart.js';
 import { backButton, bar, chancesLeft, h, pips, unloaded } from './dom.js';
 import { go, leave } from './app.js';
 import { flagImage } from './flags.js';
 import { clamp } from './maths.js';
 import { anyFlag } from './passage.js';
 import { stampPicture } from './passport.js';
-import { conclude, playBar, stopwatch } from './playing.js';
+import { conclude, playBar, stopwatch, warn } from './playing.js';
 import { progress } from './progress.js';
 import { pick } from './random.js';
 import { mark, results } from './results.js';
@@ -31,7 +31,7 @@ export function orienteeringHome() {
   const surprise = () => go(`#/orienteering/${pick(atlas.regions.filter(r => r.id !== last)).id}`);
   const el = h('main.page.orienteering', { tabindex: '-1' }, bar(backButton(() => leave('#/games'))),
     h('div.scroll', null, h('div.column', null, stage.el, h('h1', null, 'Orienteering'),
-      h('p', null, 'Ten flags, one map and a ticking clock. Plant each flag in its own country. '
+      h('p', null, 'Ten flags, one map and a ticking clock. Drop each flag into the holster of its own country. '
         + 'Get one wrong and it costs you ten seconds and a chance.'),
       h('button.filled.surprise', { onclick: surprise }, 'Surprise me'), cards)));
 
@@ -67,6 +67,9 @@ export function orienteeringHome() {
 // MARK: One map
 
 let made = 0;
+/** What a flag is planted in, 10 to each side of the foot of its pole. */
+const HOLSTER = '<ellipse class="call" rx="10" ry="4.600"/><g><path d="M-10 0V8.500A10 4.600 0 0 0 10 8.500V0Z"/><ellipse rx="10" ry="4.600"/>'
+  + '<ellipse class="hole" rx="7.600" ry="3"/></g>';
 /** A map with the flags that have been planted. It fits itself to whatever space it is given. */
 class Chart {
   constructor(map, codes) {
@@ -81,7 +84,7 @@ class Chart {
       <g class="to-scale"><g class="rest">${others.map(d => path(d)).join('')}</g>
       <g>${codes.map(c => path(map.lands[c].d, ` data-code="${c}"`)).join('')}</g></g>
       <g class="ends" clip-path="url(#${id})"><path class="beyond" fill-rule="evenodd"/><rect/></g>
-      <g class="rings">${codes.map(c => `<circle data-code="${c}"/>`).join('')}</g>`);
+      <g class="holsters">${codes.map(c => `<g data-code="${c}">${HOLSTER}</g>`).join('')}</g>`);
     // The clip is measured in the map's own units, so it is laid out along with it.
     this.scaled = [...this.svg.querySelectorAll('.to-scale'), ...this.svg.querySelectorAll('clipPath path')];
     this.shape = Object.fromEntries(codes.map(c => [c, this.svg.querySelectorAll(`[data-code="${c}"]`)]));
@@ -100,7 +103,14 @@ class Chart {
     for (const g of this.scaled) g.setAttribute('transform', `translate(${x} ${y}) scale(${k})`);
     set(this.svg.querySelector('.ends rect'), { x: e, y: e, width: W - 2 * e, height: H - 2 * e });
     this.svg.querySelector('.beyond').setAttribute('d', `M0 0H${W}V${H}H0ZM${e} ${e}H${W - e}V${H - e}H${e}Z`);
-    this.spots.forEach(s => set(this.svg.querySelector(`circle[data-code="${s.code}"]`), { cx: s.x, cy: s.y, r: s.r }));
+    this.cup = holster(this.spots, this.fit.u);
+    // Those further south are nearer, so they go in front.
+    for (const s of [...this.spots].sort((a, b) => a.y - b.y)) {
+      const el = this.svg.querySelector(`g[data-code="${s.code}"]`);
+      set(el, { transform: `translate(${s.x} ${s.y}) scale(${this.cup / 10})` });
+      el.parentNode.append(el);
+      this.el.append(this.pins[s.code]);
+    }
     this.arrange();
   }
   /** Where every flag and name will go is known from the start. */
@@ -114,7 +124,7 @@ class Chart {
       const c = country(s.code), text = lines(c.spokenName, wide, 88 * u), fh = Math.min(20 * u, 31 * u / c.aspect);
       return { ...s, text, fw: fh * c.aspect, fh, w: Math.max(...text.map(wide)) + 2, h: text.length * size * 1.02 };
     });
-    arranged(pins, W, H, u).forEach((a, i) => {
+    arranged(pins, W, H, u, this.cup).forEach((a, i) => {
       const p = pins[i], el = this.pins[p.code], [pole, img, name, cross] = el.children;
       Object.assign(el.style, { left: `${p.x}px`, top: `${p.y}px` });
       const put = (el, [x, y, w, h]) => Object.assign(el.style, { left: `${x - p.x}px`, top: `${y - p.y}px`, width: `${w}px`, height: `${h}px` });
@@ -132,13 +142,20 @@ class Chart {
     if (!this.spots || px < r.left || px > r.right || py < r.top || py > r.bottom) return null;
     return aimed(this.spots, this.lands, this.done, this.fit, px - r.left, py - r.top);
   }
+  /** Where the holster of a country is in the window, if a flag at this point is close enough to click into it. */
+  click(code, px, py) {
+    const s = this.spots.find(s => s.code === code), r = this.el.getBoundingClientRect();
+    return s && Math.hypot(r.left + s.x - px, r.top + s.y - py) < 40 * this.fit.u ? [r.left + s.x, r.top + s.y] : null;
+  }
   mark(code) {
     if (code === this.marked) return;
     for (const [c, on] of [[this.marked, false], [code, true]]) this.shape[c]?.forEach(el => el.classList.toggle('over', on));
     this.marked = code;
   }
-  plant(code) {
+  plant(code, { slotted } = {}) {
     this.done.add(code);
+    this.el.classList.remove('new');
+    this.pins[code].classList.toggle('slotted', !!slotted);
     this.shape[code].forEach(el => el.classList.add('done'));
     this.pins[code].hidden = false;
   }
@@ -159,14 +176,15 @@ export function finishedMap(region, map, sheet) {
 /** One round. For `relay`, see `gamePage`. */
 export function routePage(id, relay) {
   const el = relay?.el ?? h('main.page.game.route', { tabindex: '-1' });
-  const region = atlas.regions.find(g => g.id === id), level = route(region), out = relay?.leave ?? (() => leave('#/orienteering'));
-  let stop = () => {}, map = null, news = [];
+  const region = atlas.regions.find(g => g.id === id), level = route(region), home = () => leave('#/orienteering');
+  let stop = () => {}, map = null, news = [], playing = false;
+  const out = relay?.leave ?? (() => { if (playing) warn({ el, leave: home, stop, again: play }); else home(); });
   if (!relay) last = id;
 
   function play() {
-    news = [];
+    [news, playing] = [[], true];
     const round = new Round(relay ? { ...level, limit: relay.left } : level), chart = new Chart(map, round.flags), watch = stopwatch(relay?.seconds);
-    let held = null, finished = false, quiet = 0;
+    let held = null, quiet = 0;
     const tally = h('span.tally'), left = h('span.unseen', { 'aria-live': 'polite' }), dots = pips(relay?.of ?? round.limit);
     const note = h('p.told', { role: 'status' });
     const tray = h('div.tray', { role: 'group', 'aria-label': 'Flags' });
@@ -197,23 +215,26 @@ export function routePage(id, relay) {
       let from = null, at = null, ghost = null, moved = false;
       // A finger would hide what it points at, so the flag is on a pole and the foot of the pole does the aiming, a little above the finger.
       const foot = touch => [at[0], at[1] - (touch ? Math.min(46, Math.max(0, innerHeight - at[1]) * 0.9) : 0)];
+      // Close to a holster it clicks into it, so that where it would go can be seen before it is let go.
       const follow = touch => {
-        const [x, y] = foot(touch);
+        const p = foot(touch), to = chart.aim(...p), slot = to && chart.click(to, ...p), [x, y] = slot || p;
+        ghost.classList.toggle('slotted', !!slot);
         ghost.style.transform = `translate(${x}px, ${y}px)`;
-        chart.mark(chart.aim(x, y));
+        chart.mark(to);
       };
       const end = (drop, touch) => {
         from = null;
         if (!ghost) return;
-        const to = drop && chart.aim(...foot(touch)), box = ghost.lastChild.getBoundingClientRect();
+        const to = drop && chart.aim(...foot(touch)), box = ghost.querySelector('.flag').getBoundingClientRect(), slotted = ghost.matches('.slotted');
         ghost.remove();
         ghost = null;
         chart.mark(null);
+        chart.el.classList.remove('ready');
         b.classList.remove('gone');
-        if (!to || !match(b, to)) spring(b, box);
+        if (!to || !match(b, to, slotted)) spring(b, box);
       };
       b.addEventListener('pointerdown', e => {
-        if (e.button || !e.isPrimary || b.disabled || finished) return;
+        if (e.button || !e.isPrimary || b.disabled || !playing) return;
         from = at = [e.clientX, e.clientY];
         moved = false;
         b.setPointerCapture(e.pointerId);
@@ -226,8 +247,10 @@ export function routePage(id, relay) {
           moved = true;
           hold(null);
           say('');
-          ghost = h('div.held', { 'aria-hidden': 'true' }, h('i'), flagImage(code));
+          ghost = h('div.held', { 'aria-hidden': 'true' }, h('span', null, h('i'), flagImage(code)));
+          ghost.style.setProperty('--u', chart.fit.u);
           el.append(ghost);
+          chart.el.classList.add('ready');
           b.classList.add('gone');
         }
         if (ghost) follow(touch);
@@ -236,7 +259,7 @@ export function routePage(id, relay) {
       b.addEventListener('pointercancel', () => end(false));
       b.addEventListener('click', () => {
         if (moved) { moved = false; return; }
-        if (!b.disabled && !finished) hold(held === b ? null : b);
+        if (!b.disabled && playing) hold(held === b ? null : b);
       });
       b.code = code;
       return b;
@@ -251,13 +274,13 @@ export function routePage(id, relay) {
     }
 
     /** True when the flag has been planted. */
-    function match(b, code) {
-      if (finished) return false;
+    function match(b, code, slotted) {
+      if (!playing) return false;
       const focused = b.matches(':focus-visible'), right = round.place(code, b.code);
       hold(null);
       if (right) {
         say('');
-        chart.plant(code);
+        chart.plant(code, { slotted });
         b.disabled = true;
         b.setAttribute('aria-label', `${country(code).spokenName}, planted`);
         lands.querySelector(`[data-code="${code}"]`).disabled = true;
@@ -277,7 +300,6 @@ export function routePage(id, relay) {
     }
     /** It is over, with this as the last flag, or with none when it was lost. */
     function over(code) {
-      finished = true;
       conclude({ el, relay, round, watch, stop, pause: 1, record: s => progress.recordRoute(s, id), show: result, map }, code);
     }
 
@@ -295,7 +317,8 @@ export function routePage(id, relay) {
     tray.append(...round.flags.map(piece));
     el.replaceChildren(playBar(out, h('div.where', null, h('h1', null, region.name), h('span.score', null, tally, dots, left)), watch.el),
       h('div.field', null, h('div.ground', null, chart.el, note), tray));
-    stop = () => { watch.stop(); clearTimeout(quiet); };
+    stop = () => { playing = false; watch.stop(); clearTimeout(quiet); };
+    chart.el.classList.add('new');
     chart.lay();
     score();
   }

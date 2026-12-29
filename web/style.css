@@ -638,7 +638,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 @media (max-width: 359px) {
   .play { gap: 8px; }
   .note { font-size: 11px; line-height: 1.100; -webkit-line-clamp: 4; }
-  .play .pips { --pip: 6px; gap: 3px; }
+  .play .pips { --pip: 13px; gap: 2px; }
   .play .chances b { font-size: 13px; }
   .play .time { font-size: 20px; }
 }
@@ -648,14 +648,10 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .chances { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; white-space: nowrap; }
 .chances b { font-size: 15px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
 .chances .near { color: var(--wrong); }
-/* One for each chance. Those that are gone turn into crosses. */
-.pips { --pip: 8px; display: flex; gap: 4px; }
-.pips i { position: relative; width: var(--pip); height: var(--pip); border-radius: 50%; background: var(--ink); }
-.pips .used { background: none; animation: spent .400s ease-out; }
-.pips .used::before, .pips .used::after {
-  content: ""; position: absolute; inset: calc(50% - 1.200px) -1px; border-radius: 1px; background: var(--wrong); rotate: 45deg;
-}
-.pips .used::after { rotate: -45deg; }
+/* A flag for each chance, in rows of five. */
+.pips { --pip: 16px; display: grid; grid-template-columns: repeat(5, var(--pip)); gap: 3px; }
+.pips svg { display: block; width: 100%; box-shadow: 0 0 1px var(--rim); }
+.pips .used { position: relative; animation: spent .400s ease-out; }
 @keyframes spent { 40% { transform: scale(2.200); } }
 .sides {
   flex: 1; min-height: 0; display: grid; grid-template-columns: min(var(--share), 268px) minmax(0, 1fr); width: 100%; max-width: 620px;
@@ -724,7 +720,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .wide .done-count, .wide .chances b { font-size: 17px; }
 .wide .done-count span { position: static; clip-path: none; }
 .wide .note { flex: 0 1 auto; font-size: 16px; }
-.wide .pips { --pip: 11px; gap: 6px; }
+.wide .pips { --pip: 20px; gap: 4px; }
 .lifted {
   position: fixed; left: 0; top: 0; z-index: 9; width: max-content; margin: 0; pointer-events: none;
   box-shadow: 0 5px 18px rgb(0 0 0 / .35);
@@ -811,7 +807,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .where { text-align: center; }
 .where h1 { font-size: min(1.500rem, 30px); }
 .score {
-  display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 3px; font-size: min(.840rem, 17px);
+  display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 5px; font-size: min(.840rem, 17px);
   color: var(--haze); font-variant-numeric: tabular-nums;
 }
 .tally { white-space: nowrap; }
@@ -828,24 +824,28 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 /* A country that goes on past the edge of the map. */
 .ends rect { fill: none; stroke: var(--ink); stroke-width: 1.400px; stroke-dasharray: 5 4; }
 .ends .beyond { fill: var(--sea); stroke: none; opacity: .8; }
-.rings circle { fill: color-mix(in srgb, var(--paper) 55%, transparent); stroke: var(--ink); stroke-width: 1.300px; stroke-dasharray: 3 3; }
-.rings .over { stroke-dasharray: none; stroke-width: 2px; }
-.chart .rings .done { display: none; }
+/* What a flag is planted in. Every country has the same one, whatever its size. */
+.holsters path { fill: #1d2935; stroke: var(--paper); stroke-width: 1.800px; paint-order: stroke; }
+.holsters ellipse { fill: #e6ecf2; stroke: #1d2935; stroke-width: .800px; }
+.holsters .hole { fill: #0d1117; stroke: none; }
+.holsters g g { transition: transform .150s cubic-bezier(.3, 1.500, .5, 1); }
+.holsters .over g { transform: scale(1.350); }
+/* Until the first flag is planted, the holsters call for the one in hand. */
+.holsters .call { fill: none; stroke: var(--ink); stroke-width: 1.600px; opacity: 0; }
+.ready.new .call { animation: call .900s ease-out 2; }
+@keyframes call { from { opacity: .7; } to { opacity: 0; transform: scale(2.600); } }
 /* A planted flag, from the foot of its pole. The script places its parts. */
 .pin { position: absolute; width: 0; height: 0; transform-origin: 0 0; animation: planted .380s cubic-bezier(.2, .9, .3, 1); }
 .pin > * { position: absolute; }
 .pin > i { background: var(--ink); border-radius: 1px; }
-.pin > i::after {
-  content: ""; position: absolute; left: 50%; bottom: calc(var(--u) * -2px); width: calc(var(--u) * 8px); height: calc(var(--u) * 4px);
-  translate: -50%; border-radius: 50%; background: var(--ink); opacity: .4;
-}
+.pin.slotted { --from: 1.300; }
 .pin .flag { box-shadow: 0 0 1px var(--rim), 0 2px 4px rgb(0 0 0 / .22); }
 .pin b {
   font-weight: 400; font-size: calc(var(--u) * 1em); text-align: center;
   text-shadow: 0 0 2px var(--sea), 0 0 3px var(--sea), 0 0 4px var(--sea), 0 0 6px var(--sea); animation: named .300s .180s both;
 }
 .pin b span { display: block; white-space: nowrap; }
-@keyframes planted { from { transform: scale(2.500); } }
+@keyframes planted { from { transform: scale(var(--from, 2.500)); } }
 @keyframes named { from { opacity: 0; } }
 /* What went wrong, over the map so that nothing has to move for it. */
 .told {
@@ -863,12 +863,29 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .tray .spot { margin: 0; touch-action: none; border-radius: 5px; }
 .tray .spot:disabled { cursor: default; box-shadow: inset 0 0 0 1px var(--line); }
 .tray .spot:disabled .flag { visibility: hidden; }
-/* The flag in hand. The foot of its pole is what points. */
-.held { position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; }
-.held i { position: absolute; left: -1.500px; bottom: 0; width: 3px; height: 104px; border-radius: 2px; background: var(--ink); }
+/* The flag in hand. It is a little larger than a planted one, and as close to where it will go. The foot of its pole is what points. */
+.held { --k: calc(var(--u) * 1px); position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; }
+.held.slotted { transition: transform 80ms ease-out; }
+/* It flicks up out of the tray, past upright and back, and the cloth follows the pole. */
+.held span { position: absolute; transform-origin: 0 0; animation: flick .560s ease-in-out; }
+@keyframes flick {
+  from { transform: rotate(115deg) scale(.4); animation-timing-function: cubic-bezier(.3, .6, .5, 1); }
+  38% { transform: rotate(-17deg) scale(1.120); }
+  60% { transform: rotate(8deg) scale(.980); }
+  80% { transform: rotate(-3deg); }
+}
+.held i { position: absolute; left: -1.500px; bottom: 0; width: 3px; height: calc(var(--k) * 44); border-radius: 2px; background: var(--ink); }
 .held .flag {
-  position: absolute; left: 1.500px; bottom: 104px; translate: 0 100%; width: auto; height: auto; max-width: 92px; max-height: 60px;
-  box-shadow: 0 0 1px var(--rim), 0 10px 18px rgb(0 0 0 / .3);
+  position: absolute; left: 1.500px; bottom: calc(var(--k) * 44); translate: 0 100%; width: auto; height: auto;
+  max-width: calc(var(--k) * 42); max-height: calc(var(--k) * 28); box-shadow: 0 0 1px var(--rim), 0 6px 12px rgb(0 0 0 / .3);
+  transform-origin: 0 50%; animation: flap .700s ease-in-out;
+}
+@keyframes flap {
+  from { transform: scaleX(.5) skewY(24deg); }
+  35% { transform: scaleX(.8) skewY(20deg); }
+  55% { transform: scaleX(1.060) skewY(-13deg); }
+  75% { transform: skewY(6deg); }
+  90% { transform: skewY(-2deg); }
 }
 .finished {
   position: relative; width: 100%; aspect-ratio: var(--shape); max-height: min(560px, 72vh); margin-top: 26px; border-radius: 14px;
@@ -889,7 +906,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
   .where h1 { font-size: 1.900rem; }
   .route .time { font-size: 26px; }
   .score { font-size: 1rem; gap: 14px; }
-  .score .pips { --pip: 10px; gap: 6px; }
+  .score .pips { --pip: 20px; gap: 4px; }
 }
 @media (max-height: 480px) {
   .route .play { min-height: 0; padding-block: calc(var(--top) + 2px) 4px; }
@@ -1011,7 +1028,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .breather > p { margin-top: 10px; }
 .breather .chances { flex-direction: row; align-items: center; gap: 16px; margin: 26px 0; }
 .breather .chances b { font-size: 1.060rem; }
-.breather .pips { --pip: 15px; gap: 7px; }
+.breather .pips { --pip: 32px; gap: 5px; }
 .breather .used { animation: none; }
 .breather .legs { margin: 0; }
 .run .foot { max-width: 680px; }
@@ -1021,16 +1038,15 @@ dd { font-weight: 500; flex: 1 1 6rem; }
   margin: calc(var(--patch) * -.042) calc(var(--patch) * -.053) calc(var(--patch) * -.064);
 }
 .opened b { font-weight: 600; }
-/* Ten chances take the room of the last word. */
-@media (max-width: 639px) { .run.route .tally span { position: absolute; clip-path: inset(50%); } }
 dialog {
   width: min(360px, calc(100vw - 40px)); margin: auto; padding: 22px 20px 20px; border: 0; border-radius: 16px; background: var(--paper);
   color: var(--ink); box-shadow: 0 12px 50px rgb(0 0 0 / .35);
 }
 dialog::backdrop { background: rgb(10 20 35 / .45); }
 dialog h2 { font-size: min(1.900rem, 8vw); }
-dialog p { margin: 6px 0 18px; }
+dialog p { margin: 6px 0 18px; text-wrap: balance; }
 dialog div { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+dialog .filled { grid-column: 1 / -1; }
 
 /* New Nation */
 .showing { padding: 8px 28px 6px; flex: none; text-align: center; }

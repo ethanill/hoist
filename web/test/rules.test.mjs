@@ -8,7 +8,7 @@ import { posed, raised, strokes } from '../js/figure.js';
 import { deal, dye, meanings, nameOf, realFlag, shuffle } from '../js/mixer.js';
 import { Seeded } from '../js/random.js';
 import { boardFrames, aToZ, clock, gauntlet, groups, levels, locked, PairRound, Round, route, Run } from '../js/round.js';
-import { aimed, arranged, fitted, lines, outlines, placed } from '../js/chart.js';
+import { aimed, arranged, fitted, holster, lines, outlines, placed } from '../js/chart.js';
 import { find } from '../js/search.js';
 import { due, soFar } from '../js/stamps.js';
 import { CLOSEST, closest, degrees, HOME, latitude, layout, longitude, north, pinch, point, small, south, THERE, WHOLE, World } from '../js/world.js';
@@ -149,12 +149,12 @@ test('the maps are laid out, and pointed at, as they are in the app', () => {
   for (const c of app.charts) {
     const map = read(`../../build/web/data/maps/${c.id}.json`), fit = fitted(map, c.W, c.H), spots = placed(map, c.codes, fit), { u } = fit;
     near([fit.k, fit.x, fit.y, u], c.fit, c.id);
-    near(spots.map(s => s.r), c.rings, `rings of ${c.id}`);
+    near([...spots.map(s => s.r), holster(spots, u)], [...c.reach, c.cup], `holsters of ${c.id}`);
     const lands = Object.fromEntries(c.codes.map(k => [k, outlines(map.lands[k].d)])), wide = t => [...t].length * 7 * u, names = c.codes.map(k => lines(atlas.byCode.get(k).spokenName, wide, 88 * u));
     assert.deepEqual(names, c.names);
     assert.deepEqual(c.aims.map((_, n) => aimed(spots, lands, new Set(c.done), fit, (n % 16 + 0.5) / 16 * c.W, (Math.floor(n / 16) + 0.5) / 15 * c.H) ?? ''), c.aims, c.id);
     const pins = spots.map((s, i) => ({ ...s, fw: 20 * u * Math.min(atlas.byCode.get(s.code).aspect, 1.55), fh: 20 * u, w: Math.max(...names[i].map(wide)), h: names[i].length * 15 * u }));
-    arranged(pins, c.W, c.H, u).forEach((w, i) => near([w.name[0], w.name[1], w.flag[0], w.flag[1], w.pole[3]], c.ways[i], `${c.codes[i]} in ${c.id}`));
+    arranged(pins, c.W, c.H, u, holster(spots, u)).forEach((w, i) => near([w.name[0], w.name[1], w.flag[0], w.flag[1], w.pole[3]], c.ways[i], `${c.codes[i]} in ${c.id}`));
   }
 });
 
@@ -165,6 +165,21 @@ test('any country can be pointed at, however small', () => {
       assert.equal(aimed(spots, lands, new Set(), fit, s.x, s.y), s.code, `${s.code} in ${g.id} at ${W}`);
       assert.equal(aimed(spots, lands, new Set([s.code]), fit, s.x, s.y) === s.code, false, 'one with its flag is done');
     }
+  }
+});
+
+test('a planted flag never hides the holster of another country', () => {
+  const over = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+  for (const g of atlas.regions) for (const [W, H] of [[320, 330], [390, 520], [860, 680]]) {
+    const map = read(`../../build/web/data/maps/${g.id}.json`), codes = g.codes.slice(0, 10), fit = fitted(map, W, H), spots = placed(map, codes, fit), { u } = fit;
+    const cup = holster(spots, u), wide = t => t.length * 6.6 * u, holes = spots.map(s => [s.x - cup, s.y - cup / 2, 2 * cup, 1.8 * cup]);
+    const pins = spots.map(s => {
+      const c = atlas.byCode.get(s.code), text = lines(c.spokenName, wide, 88 * u), fh = Math.min(20 * u, 31 * u / c.aspect);
+      return { ...s, fw: fh * c.aspect, fh, w: Math.max(...text.map(wide)), h: text.length * 15.5 * u };
+    });
+    arranged(pins, W, H, u, cup).forEach((w, i) => holes.forEach((hole, j) => {
+      if (i !== j) assert.ok(Math.max(over(w.flag, hole), over(w.name, hole)) < cup * cup, `${codes[i]} hides ${codes[j]} in ${g.id} at ${W}`);
+    }));
   }
 });
 
@@ -472,6 +487,21 @@ test('the way in to any country runs into the globe without a jump, and ends at 
   }
 });
 
+test('leaving a game is warned about in the same words as in the app, with a way to start again', () => {
+  const read = f => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8').replaceAll('\\n', ' ');
+  const [app, site] = [read('Hoist/Views/Playing.swift') + read('Hoist/Views/GauntletView.swift'), read('web/js/playing.js') + read('web/js/gauntlet.js')];
+  for (const words of ['Leave this round?', 'This round will be lost. The clock is still ticking.', 'Leave The Gauntlet?',
+    'This run will be lost, and the next one starts from round one.', 'Restart', 'Leave', 'Keep playing']) {
+    assert.ok(app.includes(`"${words}"`), `the app does not say "${words}"`);
+    assert.ok(site.includes(`'${words}'`), `the site does not say "${words}"`);
+  }
+  for (const game of ['Flaggle', 'Orienteering', 'Gauntlet']) {
+    const file = readdirSync(new URL('../../Hoist/Views/', import.meta.url)).find(f => f === `${game}Game.swift` || f === `${game}View.swift`);
+    assert.match(read(`Hoist/Views/${file}`), /\.warnsBeforeLeaving\(\s*\$asking,.* restart: \w+/, `${game} in the app`);
+    assert.match(read(`web/js/${game.toLowerCase()}.js`), /\bwarn\(\{ el, .*\bagain\b/, `${game} on the site`);
+  }
+});
+
 test('every script is asked for at once, and all that the games need is kept for use without a connection', () => {
   const site = f => new URL(`../../build/web/${f}`, import.meta.url), all = (dir, end) => readdirSync(site(dir)).filter(f => f.endsWith(end)).map(f => `${dir}/${f}`);
   const scripts = all('js', '.js'), page = readFileSync(site('index.html'), 'utf8');
@@ -509,8 +539,66 @@ test('damaged progress costs only what was damaged', async () => {
   assert.deepEqual(mend({ ...good, best: { ...best, hard: null, medium: { seconds: 'x' } }, boxes: { jp: 2, fr: null }, routes: 3 }), { ...good, routes: {} });
 });
 
+/** A worker of the site in a browser that is made up: `stores` is what is kept, and `net` what the server has. */
+function worker(version, stores, net) {
+  const on = {}, home = 'https://x.test/', full = u => new URL(u.url ?? u, home).href.replace(/\?.*/, '');
+  const reply = u => full(u) in net ? { ok: true, type: 'basic', body: net[full(u)], clone() { return this; } } : { ok: false };
+  const store = files => ({
+    match: async u => files.get(full(u)), put: async (u, r) => void files.set(full(u), r),
+    addAll: async us => us.forEach(u => files.set(full(u), reply(u))),
+  });
+  const caches = {
+    open: async k => store(stores.get(k) ?? stores.set(k, new Map()).get(k)), keys: async () => [...stores.keys()], delete: async k => stores.delete(k),
+    match: async u => [...stores.values()].map(f => f.get(full(u))).find(Boolean),
+  };
+  const source = readFileSync(new URL('../sw.js', import.meta.url), 'utf8').replace('hoist-VERSION', `hoist-${version}`).replace("'PARTS'", "'js/app.js'");
+  new Function('self', 'caches', 'fetch', 'location', 'Request', source)({ addEventListener: (n, f) => on[n] = f, skipWaiting() {}, clients: { claim() {} } },
+    caches, async r => { if (!net) throw Error('offline'); return reply(r); }, new URL(home), class { constructor(u) { this.url = u; } });
+  const send = async (name, more) => {
+    let answer;
+    const waits = [];
+    on[name]({ waitUntil: w => waits.push(w), respondWith: r => answer = r, ...more });
+    const r = await answer;
+    await Promise.all(waits);
+    return r;
+  };
+  return { send, ask: (path, mode = 'no-cors') => send('fetch', { request: { method: 'GET', url: home + path, mode } }), offline() { net = null; } };
+}
+
+test('a page that is open while the site is updated keeps its files', async () => {
+  const stores = new Map(), at = files => Object.fromEntries(files.map(f => [`https://x.test/${f}`, f]));
+  const old = worker('a', stores, at(['', 'js/app.js', 'data/patch.png']));
+  await old.send('install');
+  await old.send('activate');
+  await old.ask('', 'navigate');
+  assert.equal((await old.ask('data/patch.png')).body, 'data/patch.png');
+  const now = worker('b', stores, at(['', 'js/app.js', 'data/patch.webp']));
+  await now.send('install');
+  await now.send('activate');
+  assert.equal((await now.ask('data/patch.png')).body, 'data/patch.png', 'it is gone from the server, but the open page still needs it');
+  assert.equal((await now.ask('data/other.png')).ok, false);
+  await now.ask('?again', 'navigate');
+  assert.deepEqual([...stores.keys()], ['hoist-b'], 'once there is a page of the new version, the old files are cleared away');
+  now.offline();
+  assert.equal((await now.ask('js/app.js')).body, 'js/app.js', 'and it works without a connection');
+  assert.equal((await now.ask('', 'navigate')).ok, true);
+});
+
 test('no two parts of the site style the same class by accident', () => {
   const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
   const own = [...css.matchAll(/^\.([a-z-]+) \{/gm)].map(m => m[1]);
   assert.deepEqual(own.filter((c, i) => own.indexOf(c) !== i), [], 'each of these has two rules of its own');
+});
+
+test('a chance that is left is a dove, and one that is gone is a Jolly Roger', () => {
+  const { left, lost } = atlas.chances, cloth = 'M0 0L48 0 48 32 0 32Z';
+  assert.deepEqual([left[0].d, lost[0].d], [cloth, cloth]);
+  assert.notEqual(left[0].c, lost[0].c);
+  assert.deepEqual([left.length, lost.length], [3, 2], 'the dove has a branch in its beak');
+  for (const { c, d } of [...left, ...lost]) {
+    assert.match(c, /^#[0-9a-f]{6}$/);
+    assert.match(d, /^(M[\d .]+([LC][\d .]+)+Z)+$/, 'only what both versions can read');
+    const n = d.match(/[\d.]+/g).map(Number);
+    assert.ok(n.length % 2 === 0 && n.every((v, i) => v <= (i % 2 ? 32 : 48)), 'it stays on the cloth');
+  }
 });
