@@ -45,8 +45,9 @@ The live site is served from `ethanill/hoist-web`, which holds only the built fi
 | Coasts and borders | `natural_earth.swift` | `Tools/build_map.sh` and `Tools/build_regions.sh`, each with that path, then `Tools/build_globe.sh` |
 | A flag or figure on the globe | `globe/places.txt` | `Tools/build_globe.sh` |
 | The patches, and the beast at The Gauntlet | `make_patches.swift` | `Tools/make_patches.sh` |
+| The website's Bodoni, for devices without Apple's | `make_font.py` | `python3 Tools/make_font.py path/to/BodoniModa.ttf` |
 
-The flags are the SVG files in [hampusborgos/country-flags](https://github.com/hampusborgos/country-flags), with three newer designs in `Tools/patches`. The maps are `ne_50m_admin_0_countries` from [Natural Earth](https://www.naturalearthdata.com). Download either one before running its script. Each script says more at the top.
+The flags are the SVG files in [hampusborgos/country-flags](https://github.com/hampusborgos/country-flags), with three newer designs in `Tools/patches`. The maps are `ne_50m_admin_0_countries` from [Natural Earth](https://www.naturalearthdata.com). The font is cut from [Bodoni Moda](https://github.com/google/fonts/tree/main/ofl/bodonimoda), under the [Open Font License](web/fonts/OFL.txt). Download any of them before running its script. Each script says more at the top.
 
 ## Good to know
 

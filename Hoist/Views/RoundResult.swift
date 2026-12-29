@@ -11,6 +11,8 @@ struct RoundResult: View {
     let how: Text
     let sheets: [Sheet]
     var stamps: [String] = []
+    /// The name of a map with no mistakes on it.
+    var flawless: String?
     /// The Gauntlet has opened with this round.
     var opens = false
     /// Something to show below the mistakes.
@@ -31,8 +33,9 @@ struct RoundResult: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(.bodoni(39)).accessibilityAddTraits(.isHeader)
                 how.font(.body).padding(.top, 8)
-                if !stamps.isEmpty { Button(action: passport) { StampNotice(ids: stamps) }.buttonStyle(.plain).padding(.top, 18) }
-                if opens { GauntletNotice().padding(.top, stamps.isEmpty ? 18 : 10) }
+                if !stamps.isEmpty { Button(action: passport) { StampNotice(ids: stamps, flawless: flawless) }.buttonStyle(.plain).padding(.top, 18) }
+                else if flawless != nil { StampNotice(ids: [], flawless: flawless).padding(.top, 18) } // nothing in the passport to go and see
+                if opens { GauntletNotice().padding(.top, stamps.isEmpty && flawless == nil ? 18 : 10) }
                 group(.mixed, "mixed up") { flags in
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 24, alignment: .top), count: wide ? 2 : 1), alignment: .leading, spacing: 20) {
                         ForEach(flags) { m in link(m) { Mistake(marked: m.marked, tried: m.tried) } }
@@ -125,11 +128,11 @@ struct RoundResult: View {
 
 extension RoundResult {
     /// After a round of Flaggle or Orienteering. There is no score when too many mistakes ended it.
-    init(round: FlaggleRound, score: Score?, isBest: Bool, stamps: [String], opens: Bool, words: Words, picture: AnyView? = nil,
+    init(round: FlaggleRound, score: Score?, isBest: Bool, stamps: [String], flawless: String? = nil, opens: Bool, words: Words, picture: AnyView? = nil,
          passport: @escaping () -> Void, open: @escaping (Country) -> Void, browse: @escaping () -> Void, again: @escaping () -> Void, done: @escaping () -> Void) {
         self.init(title: score == nil ? "Out of chances" : isBest ? "New best time!" : "All \(round.flags.count) \(words.done)!",
                   how: score.map { Self.how($0, then: isBest ? " \(words.fastest)" : "") } ?? Text("You \(words.done) \(round.matched.count) of \(round.flags.count) before your chances ran out. Go again?"),
-                  sheets: [Sheet(marks: round.sheet, tried: words.said)], stamps: stamps, opens: opens, picture: picture, passport: passport, open: open, browse: browse, again: again, done: done)
+                  sheets: [Sheet(marks: round.sheet, tried: words.said)], stamps: stamps, flawless: flawless, opens: opens, picture: picture, passport: passport, open: open, browse: browse, again: again, done: done)
     }
 }
 

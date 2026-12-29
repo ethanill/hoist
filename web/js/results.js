@@ -24,9 +24,10 @@ export function sorted(sheets, kind) {
 
 /**
  * After a round, or several. Each of `sheets` is { marks, tried }: how the flags of a round went, and what goes before its wrong answers.
- * `opens` is set when The Gauntlet has opened with this round, and `picture` is something to show below the mistakes.
+ * `opens` is set when The Gauntlet has opened with this round, `flawless` is the name of a map with no mistakes on it, and `picture` is something to
+ * show below the mistakes.
  */
-export function resultsPage({ title, how, sheets, news = [], opens, picture, out, again }) {
+export function resultsPage({ title, how, sheets, news = [], flawless, opens, picture, out, again }) {
   const [mixed, missed, right] = ['mixed', 'missed', 'right'].map(kind => sorted(sheets, kind)), alone = [mixed, missed, right].filter(l => l.length).length === 1;
   // The heading is only worth having when there is another group to tell this one from.
   const group = (kind, words, list, look) => list.length > 0 && h('section', null, !alone && h('h2.kind', null, mark(kind), `${list.length} ${words}`), h(look, null, list.map(look === 'div.review' ? mistake : plain)));
@@ -38,7 +39,7 @@ export function resultsPage({ title, how, sheets, news = [], opens, picture, out
     said.map(name => tell(flag, name)).filter(Boolean).map(t => h('span.apart', null, t))));
   return [h('div.scroll', null, h('div.column.result', null,
     h('h1', null, title), h('p', null, how),
-    news.length > 0 && stampNews(news),
+    (news.length > 0 || flawless) && stampNews(news, flawless),
     opens && h('a.news.opened', { href: '#/gauntlet' }, patch('gauntlet'), h('span', null, h('b', null, 'The Gauntlet is open'), h('span', null, "See if you're ready for it."))),
     group('mixed', 'mixed up', mixed, 'div.review'),
     picture,

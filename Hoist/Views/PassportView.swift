@@ -374,15 +374,23 @@ private struct Across: ViewModifier, Animatable {
 /// Tells the reader about new stamps.
 struct StampNotice: View {
     let ids: [String]
+    /// The name of a map that was finished without a mistake. Its ribbon goes across the foot of the stamps, or is there by itself when there are none.
+    var flawless: String?
 
     var body: some View {
         HStack(spacing: 12) {
             HStack(spacing: 5) {
                 ForEach(ids.prefix(3).compactMap(Stamp.find)) { StampPicture(stamp: $0).frame(height: ids.count > 2 ? 44 : 50) }
             }
+            .padding(.bottom, flawless == nil ? 0 : 19)
+            .frame(minWidth: flawless == nil ? nil : 92, minHeight: flawless == nil ? nil : 27)
+            .overlay(alignment: .bottom) {
+                // It has the room of a whole patch round it.
+                if flawless != nil { Image(uiImage: Self.ribbon).resizable().frame(width: 96, height: 96).offset(y: 9).allowsHitTesting(false) }
+            }
             VStack(alignment: .leading, spacing: 1) {
-                Text(Stamp.heading(ids)).font(.headline)
-                Text(ids.compactMap { Stamp.find($0)?.title }.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.haze)
+                Text(title).font(.headline)
+                Text(ids.isEmpty ? flawless ?? "" : ids.compactMap { Stamp.find($0)?.title }.joined(separator: ", ")).font(.subheadline).foregroundStyle(Theme.haze)
             }
             .multilineTextAlignment(.leading)
         }
@@ -393,8 +401,11 @@ struct StampNotice: View {
         .background(Theme.cloud, in: .rect(cornerRadius: 14))
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens your passport")
+        .accessibilityHint(ids.isEmpty ? "" : "Opens your passport")
     }
+
+    private var title: String { ids.isEmpty ? "Flawless run" : Stamp.heading(ids) + (flawless == nil ? "" : ", flawless run") }
+    private static let ribbon = Atlas.url("levels/flawless", "png").flatMap { UIImage(contentsOfFile: $0.path) } ?? UIImage()
 }
 
 /// Shows new stamps at the top of a page for a moment, as they are earned. Touching them opens the passport over the page.

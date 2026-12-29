@@ -1,6 +1,6 @@
 // Keeps the site working without a connection. VERSION is filled in by Tools/build_web.sh.
 const CACHE = 'hoist-VERSION';
-const SHELL = ['./', 'style.css', 'manifest.webmanifest', 'icons/180.png', 'icons/192.png',
+const SHELL = ['./', 'style.css', 'fonts/bodoni.woff2', 'manifest.webmanifest', 'icons/180.png', 'icons/192.png',
   ...['about', 'app', 'art', 'atlas', 'beast', 'chart', 'color', 'dom', 'figure', 'flaggle', 'flags', 'games', 'gauntlet', 'generator', 'glass', 'globe', 'learn', 'mixer', 'moved', 'orienteering', 'painter', 'passage', 'passport', 'progress', 'random', 'results', 'round', 'search', 'stage', 'stamps', 'colour', 'world'].map(f => `js/${f}.js`),
   ...['flags', 'kit', 'extra', 'sources', 'maps/regions'].map(f => `data/${f}.json`), ...['easy', 'medium', 'hard', 'flawless'].map(f => `data/levels/${f}.png`), ...['flaggle', 'orienteering', 'learn', 'cards', 'pairs', 'generator', 'gauntlet', 'padlock', 'cleared'].map(f => `data/games/${f}.png`),
   ...['top-a', 'top-b', 'top-c', 'top-d', 'low-a', 'low-b', 'low-c', 'low-d', 'eye-l', 'eye-r', 'pupil', 'twill', 'fur', 'frame', 'wall-top', 'wall-low', 'cleared'].map(f => `data/gauntlet/${f}.webp`),

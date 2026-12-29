@@ -200,9 +200,12 @@ onStamps(ids => {
   setTimeout(() => note.remove(), 6000);
 });
 
+/** The font for titles, as maps and stamps measure words before they are drawn. If it is slow to come, the page does not wait for it. */
+const lettering = () => Promise.race([document.fonts.load('1em "Hoist Bodoni"').catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
+
 async function start() {
   const opening = curtain();
-  try { await load(); } catch (e) {
+  try { await Promise.all([load(), lettering()]); } catch (e) {
     console.error(e);
     opening?.lift();
     app.replaceChildren(h('div.page', null, h('div.empty', null, h('h2', null, 'The flags could not be loaded'), h('p', null, 'Check your connection, then try again.'), h('button.filled', { onclick: () => location.reload() }, 'Try again'))));

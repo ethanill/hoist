@@ -290,7 +290,7 @@ export function routePage(id, relay) {
 
   function result(round, s, best) {
     const picture = finishedMap(region, map, round.sheet);
-    el.replaceChildren(...results({ round, s, best, news, opens, out, again: play, done: 'planted', said: 'You tried', fastest: 'Your fastest on this map yet.', picture }));
+    el.replaceChildren(...results({ round, s, best, news, flawless: s?.mistakes === 0 && region.name, opens, out, again: play, done: 'planted', said: 'You tried', fastest: 'Your fastest on this map yet.', picture }));
     picture.lay();
   }
 

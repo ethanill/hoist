@@ -69,7 +69,7 @@ struct OrienteeringGame: View {
         Group {
             if let result {
                 NavigationStack(path: $reading) {
-                    RoundResult(round: round, score: result.score, isBest: result.best, stamps: stamps, opens: opens, words: .init(done: "planted", said: "You tried", fastest: "Your fastest on this map yet."), picture: AnyView(FinishedMap(region: region, sheet: round.sheet)),
+                    RoundResult(round: round, score: result.score, isBest: result.best, stamps: stamps, flawless: result.score?.mistakes == 0 ? region.name : nil, opens: opens, words: .init(done: "planted", said: "You tried", fastest: "Your fastest on this map yet."), picture: AnyView(FinishedMap(region: region, sheet: round.sheet)),
                                 passport: { passport = true }, open: { c in Passage.turn(.pageOwn) { reading.append(.flag(c)) } }, browse: browse, again: restart) { dismiss() }
                         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .paperPage()

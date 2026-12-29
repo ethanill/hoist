@@ -9,7 +9,7 @@ import { clock } from './round.js';
 import { soFar } from './stamps.js';
 import { still } from './stage.js';
 
-const FONT = '"Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+const FONT = '"Avenir Next Condensed", sans-serif-condensed, "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
 /** The cover shows this far past the pages, in the units they are measured in. */
 const RIM = 5;
 /** On a phone: the space beside the passport, and how much shows from the fold on. */
@@ -104,9 +104,13 @@ const cover = () => h('span.cover', { 'aria-hidden': 'true' }, h('b', null, 'Pas
 /** What to call stamps that have just been earned. */
 const heading = ids => ids.includes('prize') ? 'Top prize' : ids.length > 1 ? `${ids.length} new stamps` : 'New stamp';
 
-/** Tells the reader about new stamps, and leads to them. */
-export const stampNews = ids => h('a.news', { href: '#/passport' }, h('span.seals', null, ids.slice(0, 3).map(id => stampPicture(find(id)))),
-  h('span', null, h('b', null, heading(ids)), h('span', null, ids.map(id => find(id).title).join(', '))));
+/** Tells the reader about new stamps, and leads to them. `flawless` is the name of a map that was finished without a mistake: its ribbon goes across
+    the stamps, or is there by itself when there are none. */
+export function stampNews(ids, flawless) {
+  const title = [ids.length > 0 && heading(ids), flawless && (ids.length ? 'flawless run' : 'Flawless run')].filter(Boolean).join(', ');
+  return h(ids.length ? 'a.news' : 'div.news', ids.length ? { href: '#/passport' } : null, h(`span.seals${flawless ? '.ribboned' : ''}`, null, ids.slice(0, 3).map(id => stampPicture(find(id)))),
+    h('span', null, h('b', null, title), h('span', null, ids.length ? ids.map(id => find(id).title).join(', ') : flawless)));
+}
 
 /** The way in from the Games page. It is the passport itself, so as not to be taken for another game: the cover, and past
     its edge a page with the top prize once it is won, the latest stamps, and outlines of those to come. */
