@@ -51,8 +51,14 @@ export class Round {
     this.mixups = [];
     this.limit = level.limit;
   }
+  /** It ran out of time, as only a round of The Gauntlet can. */
+  isLate = false;
+  get size() { return this.flags.length; }
+  get got() { return this.matched.size; }
+  get mistakes() { return this.mixups.length; }
   get isOver() { return !this.names.length; }
-  get isLost() { return this.mixups.length >= this.limit; }
+  get isLost() { return this.isLate || this.mistakes >= this.limit; }
+  runOut() { this.isLate = true; }
 
   /** Tries a name on a flag. A wrong try is remembered so it can be shown at the end. */
   place(name, flag) {
@@ -73,11 +79,11 @@ export class Round {
 }
 
 /**
- * The Gauntlet: Flaggle on Hard, a map of Orienteering and ten False Flags, one after another, with one clock and one lot of chances.
- * `chances` is how many mistakes end it, `flags` how many there are to get right in all of it, and `maps` how many have to be finished before
- * it opens: half of them. Flaggle on Hard has to be finished as well.
+ * The Gauntlet: Flaggle on Hard, a map of Orienteering and ten False Flags, one after another, each against the clock, with one lot of chances.
+ * `chances` is how many mistakes end it, `times` how many seconds each round lasts, `flags` how many there are to get right in all of it, and `maps`
+ * how many have to be finished before it opens: half of them. Flaggle on Hard has to be finished as well.
  */
-export const gauntlet = { chances: 10, pairs: 10, flags: 45, get maps() { return Math.ceil(atlas.regions.length / 2); } };
+export const gauntlet = { chances: 10, times: [300, 120, 90], pairs: 10, flags: 45, get maps() { return Math.ceil(atlas.regions.length / 2); } };
 
 /** What is still to be done before The Gauntlet opens, or null once it is open. */
 export function locked(hard, done) {
@@ -87,44 +93,62 @@ export function locked(hard, done) {
   return left ? `Locked. Finish Flaggle on Hard and ${some}.` : 'Locked. Finish Flaggle on Hard to open it.';
 }
 
-/** One run through it. A round ends with { sheet, got, mistakes }: how each flag went, how many were got in the end, and how many mistakes that took. */
+/**
+ * One run through it. A round ends with { sheet, got, mistakes, isLate }: how each flag went, how many were got in the end, how many mistakes that took and
+ * whether it ran out of time.
+ */
 export class Run {
   rounds = [];
-  /** What the clock says. It runs on from round to round, and stops between them. */
+  /** How long the rounds so far have taken. */
   seconds = 0;
   /** Any map, whether or not it has been finished before. */
   constructor(region = pick(atlas.regions)) { this.region = region; }
   get mistakes() { return this.rounds.reduce((n, r) => n + r.mistakes, 0); }
   get got() { return this.rounds.reduce((n, r) => n + r.got, 0); }
   get left() { return Math.max(0, gauntlet.chances - this.mistakes); }
-  get isLost() { return !this.left; }
-  /** The round to play next, 0 to 2. There is none after the last, or once the chances have run out. */
+  get isLate() { return this.rounds.some(r => r.isLate); }
+  get isLost() { return !this.left || this.isLate; }
+  /** The round to play next, 0 to 2. There is none after the last, or once the chances or the time have run out. */
   get next() { return this.isLost || this.rounds.length === 3 ? null : this.rounds.length; }
   /** Only for all three rounds. */
   get score() { return !this.isLost && this.rounds.length === 3 ? { seconds: this.seconds, mistakes: this.mistakes } : null; }
   end(round, seconds) {
     if (this.next === null) return;
     this.rounds.push(round);
-    this.seconds = seconds;
+    this.seconds += seconds;
   }
 }
 
-/** Ten of the closest look-alikes, one pair at a time: two flags and one name. */
+/** False Flag deals every pair there is. As a coin would get half of them right, guessing is no way through on so many chances. `rest` is how
+    long a tip is on show before the next pair, in seconds: longer after a mistake, when there is something to learn from it. `glimpse`
+    is how long it takes to see a new pair at all. Until then nothing is picked, as it would be with one tap too many on the last. */
+export const pairs = { limit: 10, rest: { right: 2.5, wrong: 5 }, glimpse: 0.35, get count() { return atlas.pairs.length; } };
+
+/** Look-alikes, one pair at a time: two flags and one name. All of them, or only ten of the `closest`, for The Gauntlet. */
 export class PairRound {
-  constructor(limit, rng = chance) {
+  picked = [];
+  /** { flags, asked }: the two in the order they are shown, and whose is asked for. */
+  questions = [];
+  constructor({ limit = pairs.limit, closest = false } = {}, rng = chance) {
     this.limit = limit;
-    this.picked = [];
-    /** { flags, asked }: the two in the order they are shown, and whose is asked for. */
-    this.questions = [];
-    // Some flags are in more than one pair, but nobody's is asked for twice.
-    for (const { a, b } of shuffled(atlas.pairs.filter(p => p.close), rng)) {
-      const fresh = [a, b].filter(c => !this.questions.some(q => q.asked === c));
-      if (this.questions.length < gauntlet.pairs && fresh.length) this.questions.push({ asked: pick(fresh, rng), flags: shuffled([a, b], rng) });
+    const from = atlas.pairs.filter(p => p.close || !closest), count = closest ? gauntlet.pairs : from.length;
+    // Some flags are in more than one pair, but nobody's is asked for twice. A deal that leaves a pair with nobody to ask for is dealt again.
+    while (this.questions.length < count) {
+      this.questions = [];
+      for (const { a, b } of shuffled(from, rng)) {
+        const fresh = [a, b].filter(c => !this.questions.some(q => q.asked === c));
+        if (this.questions.length < count && fresh.length) this.questions.push({ asked: pick(fresh, rng), flags: shuffled([a, b], rng) });
+      }
     }
   }
+  get size() { return this.questions.length; }
   get mistakes() { return this.picked.filter((c, i) => c !== this.questions[i].asked).length; }
   get got() { return this.picked.length - this.mistakes; }
-  get isLost() { return this.mistakes >= this.limit; }
+  /** How many were right since the last mistake. */
+  get streak() { return this.picked.length - 1 - this.picked.findLastIndex((c, i) => c !== this.questions[i].asked); }
+  isLate = false;
+  get isLost() { return this.isLate || this.mistakes >= this.limit; }
+  runOut() { this.isLate = true; }
   get isOver() { return this.picked.length === this.questions.length; }
   /** Answers the next question. */
   pick(flag) { if (!this.isLost && !this.isOver && this.questions[this.picked.length].flags.includes(flag)) this.picked.push(flag); }

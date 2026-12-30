@@ -44,11 +44,10 @@ export function icon(name, className = '') {
 }
 export const iconButton = (name, label, onclick, className = '') =>
   h(`button.round${className}`, { 'aria-label': label, title: label, onclick }, icon(name));
-const sewn = (tag, name, alt = '') => h(tag, { src: `data/games/${name}.webp`, alt, width: 94, height: 94 });
+const sewn = (tag, name, alt = '') => h(tag, { src: `data/${name}.webp`, alt, width: 94, height: 94 });
 /** An embroidered patch, from Tools/make_patches.swift. Something else can be sewn over it, which has the room of a whole patch round it. */
-export const patch = (name, over) => over
-  ? h('span.patch', null, sewn('img', name), sewn('img', over, over === 'cleared' ? 'Cleared' : ''))
-  : sewn('img.patch', name);
+export const patch = (name, over) => over ? h('span.patch', null, sewn('img', `games/${name}`), sewn('img', ...overs[over])) : sewn('img.patch', `games/${name}`);
+const overs = { padlock: ['games/padlock'], cleared: ['games/cleared', 'Cleared'], flawless: ['levels/flawless', 'Flawless run'] };
 /** A flag for each chance: a dove. `left(n)` turns those that are gone into Jolly Rogers. */
 export function pips(n) {
   const el = h('span.pips', { 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i')));

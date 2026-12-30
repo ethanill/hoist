@@ -65,18 +65,28 @@ struct GamesView: View {
             .withoutBar()
             .navigationTitle("Games")
             .navigationDestination(for: Game.self) { game in
-                switch game {
-                case .learn: LearnView()
-                case .flaggle: FlaggleHome(browse: browse)
-                case .orienteering: OrienteeringHome(browse: browse)
-                case .generator: GeneratorView(recipe: $recipe, locked: $locked)
-                case .gauntlet: GauntletHome(browse: browse)
-                case .passport: PassportView { path.removeAll { $0 == .passport } }
-                case .cards, .pairs: EmptyView()
+                Group {
+                    switch game {
+                    case .learn: LearnView()
+                    case .flaggle: FlaggleHome(browse: browse)
+                    case .orienteering: OrienteeringHome(browse: browse)
+                    case .generator: GeneratorView(recipe: $recipe, locked: $locked)
+                    case .gauntlet: GauntletHome(browse: browse)
+                    case .passport: PassportView()
+                    case .cards, .pairs: EmptyView()
+                    }
                 }
+                .paintsTheWayBack(keepsTabs: game != .gauntlet) { path.removeAll { $0 == game } }
             }
             .fullScreenCover(item: $playing) { game in
-                Group { if game == .cards { Flashcards() } else { LookAlikeQuiz() } }.tellsOfStamps()
+                if game == .cards {
+                    Flashcards().tellsOfStamps()
+                } else {
+                    FalseFlagGame {
+                        playing = nil
+                        browse()
+                    }
+                }
             }
             .onAppear {
                 today = Atlas.shared.today()
@@ -169,7 +179,9 @@ struct GamesView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title). \(text) \(now)" + (game == .gauntlet && progress.gauntletBadge == "cleared" ? ". Cleared" : ""))
+        .accessibilityLabel(
+            "\(title). \(text) \(now)" + (badge(game) == "cleared" ? ". Cleared" : badge(game) == "flawless" ? ". Flawless run" : "")
+        )
         .accessibilityAddTraits(shut ? .isStaticText : .isButton)
     }
 
@@ -209,7 +221,10 @@ struct GamesView: View {
                 "\(progress.knownCount) of \(Atlas.shared.countries.count) known"
             )
         case .pairs:
-            return ("False Flag", "Two flags that could be twins. Don't pick the impostor.", "\(LookAlike.all.count) pairs")
+            return (
+                "False Flag", "Near twins against the clock. Don't pick the impostor.",
+                progress.pairs.map { "Best: \($0.total.clock)" } ?? "\(LookAlike.all.count) pairs, \(PairRound.limit) chances"
+            )
         case .gauntlet:
             return (
                 "The Gauntlet", "Ten chances, no mercy and something that bites.",
@@ -227,7 +242,12 @@ struct GamesView: View {
     /// The patch of a game. The picture has room round it for its shadow, which the padding takes back, so that the edge of the patch
     /// lines up with the title.
     private func picture(_ game: Game, _ size: CGFloat) -> some View {
-        Patch(name: game.rawValue, over: game == .gauntlet ? progress.gauntletBadge : nil, size: size)
+        Patch(name: game.rawValue, over: badge(game), size: size)
+    }
+
+    /// What is sewn over it.
+    private func badge(_ game: Game) -> String? {
+        game == .gauntlet ? progress.gauntletBadge : game == .pairs && progress.flawlessPairs ? "flawless" : nil
     }
 }
 
@@ -339,8 +359,10 @@ struct Patch: View {
 
     var body: some View {
         ZStack {
-            ForEach([name, over].compactMap { $0 }, id: \.self) {
-                Image(uiImage: Self.picture("games/\($0)")).resizable().interpolation(.high)
+            Image(uiImage: Self.picture("games/\(name)")).resizable().interpolation(.high)
+            if let over {
+                // The ribbon of a flawless run is the one that goes on a level.
+                Image(uiImage: over == "flawless" ? Self.ribbon : Self.picture("games/\(over)")).resizable().interpolation(.high)
             }
         }
         .frame(width: size, height: size)

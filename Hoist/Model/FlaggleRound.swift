@@ -33,8 +33,22 @@ extension Difficulty {
     }
 }
 
+/// What any round against the clock can say of itself, whichever game it is.
+protocol GameRound {
+    /// How many flags there are to get right, how many have been so far, and how many mistakes that took.
+    var size: Int { get }
+    var got: Int { get }
+    var mistakes: Int { get }
+    /// It ran out of time, as only a round of The Gauntlet can.
+    var isLate: Bool { get }
+    var isOver: Bool { get }
+    var isLost: Bool { get }
+    /// How each flag went.
+    var sheet: [FlaggleRound.Marked] { get }
+}
+
 /// The rules of one round of Flaggle or Orienteering, with no drawing in it.
-struct FlaggleRound {
+struct FlaggleRound: GameRound {
     struct Mixup: Hashable { let name: String, flag: String }
 
     /// How many mistakes end it.
@@ -45,10 +59,13 @@ struct FlaggleRound {
     private(set) var names: [String]
     private(set) var matched: Set<String> = []
     private(set) var mixups: [Mixup] = []
+    private(set) var isLate = false
 
+    var size: Int { flags.count }
+    var got: Int { matched.count }
     var mistakes: Int { mixups.count }
     var isOver: Bool { names.isEmpty }
-    var isLost: Bool { mistakes >= limit }
+    var isLost: Bool { isLate || mistakes >= limit }
 
     /// `limit` is for a round that is one of several, which share their chances.
     init(_ difficulty: Difficulty, from all: [Country], limit: Int? = nil) {
@@ -86,6 +103,8 @@ struct FlaggleRound {
             .sorted { $0.plain.unicodeScalars.lexicographicallyPrecedes($1.plain.unicodeScalars) }
             .map(\.code)
     }
+
+    mutating func runOut() { isLate = true }
 
     /// Tries a name on a flag. A wrong try is remembered so it can be shown at the end.
     mutating func place(_ name: String, on flag: String) -> Bool {

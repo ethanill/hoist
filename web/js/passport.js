@@ -114,7 +114,7 @@ const cover = () => h('span.cover', { 'aria-hidden': 'true' }, h('b', null, 'Pas
 /** What to call stamps that have just been earned. */
 const heading = ids => ids.includes('prize') ? 'Top prize' : ids.length > 1 ? `${ids.length} new stamps` : 'New stamp';
 
-/** Tells the reader about new stamps, and leads to them. `flawless` is the name of a map that was finished without a mistake: its ribbon goes across
+/** Tells the reader about new stamps, and leads to them. `flawless` is the name of a map or a game that was finished without a mistake: its ribbon goes across
     the stamps, or is there by itself when there are none. */
 export function stampNews(ids, flawless) {
   const title = [ids.length > 0 && heading(ids), flawless && (ids.length ? 'flawless run' : 'Flawless run')].filter(Boolean).join(', ');
@@ -165,8 +165,7 @@ function print(H, W = atlas.passport.width) {
 }
 
 export function passportPage() {
-  // It opens with a flourish, so it closes with one.
-  const out = () => leave('#/games', true);
+  const out = () => leave('#/games');
   const slip = h('div.slip', { role: 'status' }), spread = h('div.spread');
   const back = h('button.turn.back', { onclick: () => go(at - step()) }), next = h('button.turn', { onclick: () => go(at + step()) });
   const book = h('div.book', null, spread, back, next), scroll = h('div.scroll', null, book);

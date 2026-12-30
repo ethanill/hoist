@@ -65,19 +65,26 @@ struct OrienteeringGame: View {
                 RoundResult(
                     round: round, ending: ending, on: region,
                     words: .init(done: "planted", said: "You tried", fastest: "Your fastest on this map yet."),
-                    browse: browse, again: restart
-                ) { dismiss() }
+                    browse: browse, again: restart, done: quit
+                )
             } else {
-                game.id(play.since).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                game.id(play.began).dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
         }
         .background(Theme.paper.ignoresSafeArea())
-        .warnsBeforeLeaving($asking, restart: restart) { dismiss() }
+        .warnsBeforeLeaving($asking, restart: restart, leave: quit)
+        .whenLate(play.deadline(after: round.mistakes)) {
+            round.runOut()
+            (held, note) = (nil, "Time's up.")
+            play.lose(round)
+        }
     }
+
+    private func quit() { Passage.turn { dismiss() } }
 
     /// Once a round is over, there is nothing left to lose.
     private func leave() {
-        if let relay = play.relay { relay.leave() } else if round.isOver || round.isLost { dismiss() } else { asking = true }
+        if let relay = play.relay { relay.leave() } else if round.isOver || round.isLost { quit() } else { asking = true }
     }
 
     private var game: some View {
@@ -120,7 +127,7 @@ struct OrienteeringGame: View {
                     "\(round.matched.count) of \(round.flags.count) planted, \(Count.chances(round.limit - round.mistakes).lowercased())")
             }
             .frame(maxWidth: .infinity)
-            GameClock(before: play.before, since: play.since).fixedSize().frame(minWidth: 70, alignment: .trailing)
+            GameClock(play, mistakes: round.mistakes).fixedSize().frame(minWidth: 70, alignment: .trailing)
         }
         .foregroundStyle(Theme.ink)
         .padding(.leading, 8)
@@ -303,7 +310,7 @@ struct OrienteeringGame: View {
         }
         // It does not say which country that was, or a mistake would give an answer away.
         let left = round.limit - round.mistakes
-        note = "Not there." + (left == 1 ? " One chance left." : left > 0 ? " +10 seconds" : "")
+        note = "Not there." + (left == 1 ? " One chance left." : left > 0 ? Count.penalty(play.relay) : "")
         AccessibilityNotification.Announcement(note).post()
         shaking = flag
         Task {

@@ -145,7 +145,7 @@ var day = DateComponents(); day.year = 2026; day.month = 12; day.hour = 12
 let maps = Region.all.map(\.id)
 let roads: [Stamp.Done] = [
     .init(routes: ["levant"]), .init(routes: ["levant", "pacific"], cleanRoutes: ["pacific"]), .init(routes: Set(maps.dropLast())),
-    .init(routes: Set(maps), cleanRoutes: Set(maps)), .init(gauntlet: true)
+    .init(routes: Set(maps), cleanRoutes: Set(maps)), .init(gauntlet: true), .init(pairs: true)
 ]
 write(
     [
@@ -183,21 +183,39 @@ write(
             func score(_ s: Score) -> [String: Any] { ["seconds": s.seconds, "mistakes": s.mistakes] }
             return [
                 "painted": d.painted.sorted(), "known": d.known, "designs": d.designs, "run": d.run, "routes": d.routes.sorted(),
-                "cleanRoutes": d.cleanRoutes.sorted(), "gauntlet": d.gauntlet,
+                "cleanRoutes": d.cleanRoutes.sorted(), "gauntlet": d.gauntlet, "pairs": d.pairs,
                 "best": Dictionary(uniqueKeysWithValues: d.best.map { ($0.key.stamp, score($0.value)) }),
                 "round": d.round.map { ["level": $0.level.stamp, "score": score($0.score)] as [String: Any] } ?? NSNull(),
                 "due": Stamp.due(d), "soFar": Stamp.all.map { Stamp.soFar($0.id, d) ?? NSNull() as Any }
             ]
         },
         "gauntlet": [
-            "chances": Gauntlet.chances, "flags": Gauntlet.flags, "maps": Gauntlet.maps, "pairs": PairRound.count,
+            "chances": Gauntlet.chances, "times": Gauntlet.Leg.allCases.map(\.time), "flags": Gauntlet.flags, "maps": Gauntlet.maps,
+            "pairs": PairRound.few,
             "locked": [false, true].map { hard in (0...Region.all.count).map { Gauntlet.locked(hard: hard, maps: $0) ?? NSNull() as Any } }
+        ] as [String: Any],
+        "pairs": [
+            "count": LookAlike.all.count, "limit": PairRound.limit, "glimpse": PairRound.glimpse,
+            "rest": ["right": PairRound.rest.right, "wrong": PairRound.rest.wrong]
         ] as [String: Any],
         "aToZ": FlaggleRound.aToZ(atlas.countries),
         "figure": [(-0.3, 0.0), (0.34, 0.5), (1.5, 1.2), (2.72, 3.1), (4.05, 4.4), (4.95, 5.0), (5.2, 6.3), (9, 8.8)].map {
             x, t -> [String: Any] in
             ["x": x, "t": t, "raised": Figure.raised(x), "points": Figure.posed(x, t).map { $0.map { [$0.x, $0.y] } }]
         },
+        "raising": [0.1, 0.3, 0.72, 1.1, 1.3, 1.6, 1.9].flatMap { t in
+            [false, true].map { second -> [String: Any] in
+                let s = Figure.scene(
+                    t, in: CGRect(x: 20, y: 6, width: 335, height: 288), flag: CGRect(x: 24, y: 50, width: 320, height: 190), second: second
+                )
+                return [
+                    "t": t, "second": second, "since": s.since, "x": s.x, "unit": s.unit, "foot": [s.foot.x, s.foot.y], "tall": s.tall,
+                    "flag": [s.flag.minX, s.flag.minY, s.flag.width, s.flag.height],
+                    "drawn": s.drawn, "gone": s.gone, "paint": s.paint, "dry": s.dry
+                ]
+            }
+        },
+        "raisingEnds": [Figure.dried(second: false), Figure.dried(second: true)], "trails": Figure.trails,
         // Every map at a few sizes, with some of the flags planted: where things go, and what is pointed at from points all over it.
         "charts": Region.all.enumerated().map { i, g -> [String: Any] in
             let map = Atlas.load("maps/\(g.id)", RegionMap.self), W = [320.0, 390, 860][i % 3], H = [300.0, 560, 680][i % 3],

@@ -14,7 +14,7 @@ struct ColourSession: View {
                 .paperPage()
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button("Done") { Passage.turn { dismiss() } } }
                     ToolbarItem(placement: .principal) {
                         GameTitle("True Colours", "\(progress.painted.count) of \(Atlas.shared.countries.count) coloured")
                     }

@@ -25,6 +25,7 @@ enum Brush {
             float pixel;  // points per pixel
             float margin; // points over which paint fades out at the edge of its view
             float seed;   // the flag's own fly edge
+            float dry;    // 0 is wet paint in the wind, and 1 the flag as it really is, flat and still
         };
         struct Stroke { float4 a; float4 b; };  // v, start, end, half width; seed, darken, hem, delay
         struct Drop { float4 a; float4 b; };    // v, along, dx, dy; radius, phase, speed
@@ -47,13 +48,16 @@ enum Brush {
         static float phase(float u, float v, constant Frame &f) { return TAU * (1.15 * u + 0.2 * v - 0.42 * f.time) - 3.715; }
         static float fold(float u, float v, constant Frame &f) { return 0.5 + 0.5 * sin(phase(u, v, f) + 0.9); }
 
+        /// How far it has dried here. It comes to rest from the hoist out, so the last of the wind leaves by the fly.
+        static float calm(float u, constant Frame &f) { return smoothstep(0.0, 1.0, f.dry * 1.5 - 0.5 * min(u, 1.0)); }
+
         static float2 cloth(float u, float v, constant Frame &f) {
-            float e = max(0.0, u - FRAY), H = f.size.y;
-            float w = phase(u, v, f), lift = 0.11 * f.gust * H * pow(min(u, 1.3), 0.7);
+            float e = max(0.0, u - FRAY), H = f.size.y, sway = 1 - calm(u, f);
+            float w = phase(u, v, f), lift = 0.11 * f.gust * sway * H * pow(min(u, 1.3), 0.7);
             // Folds draw the cloth in, but not the loose paint past the fly, or it would bunch into a hard edge.
             float draw = cos(phase(min(u, FRAY - 0.06), v, f));
-            float2 p = float2(u * f.size.x + 0.055 * f.size.x * draw * min(u, 1.0),
-                              v * H * (1 - 0.08 * min(u, 1.0)) + lift * sin(w) + lift * 0.25 * sin(2.1 * w + 1));
+            float2 p = float2(u * f.size.x + 0.055 * f.size.x * sway * draw * min(u, 1.0),
+                              v * H * (1 - 0.08 * sway * min(u, 1.0)) + lift * sin(w) + lift * 0.25 * sin(2.1 * w + 1));
             // Past the fly the paint is loose, and spreads a little on the wind.
             p.y += H * e * ((v - 0.5) * 0.3 + 0.5 * f.gust * (noise(v * 5 + f.seed, f.time * 0.7, 31) - 0.5));
             return f.origin + p;
@@ -123,7 +127,7 @@ enum Brush {
             StrokeOut o;
             o.at = place(p + float2(-dir.y, dir.x) * side * half_, f);
             o.u = u; o.v = v + side * half_ / f.size.y * 0.6; o.d = d; o.darken = s.b.y * (1 - gone);
-            o.cover = saturate(w / least) * left;
+            o.cover = saturate(w / least) * left * (1 - calm(u, f));
             o.side = side; o.soft = soft;
             return o;
         }
@@ -161,7 +165,10 @@ enum Brush {
             c.rgb = mix(c.rgb, c.rgb * 0.82, rim * 0.6 * (1 - f.dark) * (1 - gone));
             float light = dot(c.rgb, float3(0.3, 0.59, 0.11)), pale = smoothstep(0.72, 0.8, light) * (1 - smoothstep(0.08, 0.14, abs(c.r - c.b)));
             float a = g * edge * hoist * c.a * mix(0.88, 0.5, pale) * (0.86 + 0.28 * (rough - 0.5)) * wet(in.u, 0.1 + 0.16 * n, f) * inside(in.at, f);
-            return float4(c.rgb * a, a);
+            // Under the strokes the true colours come through as it dries, up to a clean edge.
+            constexpr sampler s(filter::linear, mip_filter::linear, address::clamp_to_edge);
+            float px = 0.5 * f.pixel / f.size.x, within = 1 - smoothstep(FRAY - px, FRAY + px, in.u);
+            return mix(float4(c.rgb * a, a), art.sample(s, float2(in.u / FRAY, in.v)) * within, calm(in.u, f));
         }
 
         // Spatter, carried down the wind
@@ -178,7 +185,7 @@ enum Brush {
             DropOut o;
             o.at = place(p + q * (s.b.x * H + f.pixel), f);
             o.q = q; o.v = s.a.x;
-            o.cover = wet(u, 0.15, f) * smoothstep(0.0, 0.15, life) * (1 - smoothstep(0.6, 1.0, life));
+            o.cover = wet(u, 0.15, f) * smoothstep(0.0, 0.15, life) * (1 - smoothstep(0.6, 1.0, life)) * (1 - smoothstep(0.0, 0.6, f.dry));
             return o;
         }
         fragment float4 dropFragment(DropOut in [[stage_in]], constant Frame &f [[buffer(0)]], texture2d<float> art [[texture(0)]]) {

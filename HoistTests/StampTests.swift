@@ -136,6 +136,16 @@ final class StampTests: XCTestCase {
         XCTAssertNil(p.stamps["pairs"])
         p.ran(10)
         XCTAssertNotNil(p.stamps["pairs"])
+        XCTAssertNil(p.stamps["spotter"])
+        XCTAssertTrue(p.record(pairs: Score(seconds: 200, mistakes: 0)))
+        XCTAssertNotNil(p.stamps["spotter"])
+        p.sawNews()
+        XCTAssertFalse(p.record(pairs: Score(seconds: 200, mistakes: 1)))
+        XCTAssertEqual(p.news, [])
+        XCTAssertTrue(p.record(pairs: Score(seconds: 150, mistakes: 1)))
+        XCTAssertEqual(p.news, ["spotter"], "stamped again with the better time")
+        XCTAssertEqual(p.best(Stamp.find("spotter")!)?.total, 160)
+        XCTAssertTrue(p.flawlessPairs, "whether or not that was the best time")
         p.save(Recipe(layout: "fr", colours: "ie", emblem: nil, turn: 0))
         XCTAssertNotNil(p.stamps["maker"])
     }
@@ -143,7 +153,9 @@ final class StampTests: XCTestCase {
     /// The games were renamed. The stamps must say what the games are called now, and old addresses and launch arguments must still find
     /// them.
     func testGamesAreCalledTheSameEverywhere() {
-        for (id, name) in ["cards": "Name That Flag", "pairs": "False Flag", "maker": "New Nation", "prize": "The Gauntlet"] {
+        for (id, name) in [
+            "cards": "Name That Flag", "pairs": "False Flag", "spotter": "False Flag", "maker": "New Nation", "prize": "The Gauntlet"
+        ] {
             XCTAssertTrue(Stamp.find(id)!.task.contains(name), id)
         }
         XCTAssertEqual(
@@ -184,8 +196,8 @@ final class StampTests: XCTestCase {
     }
 
     func testEveryStampCanBeDrawn() {
-        XCTAssertEqual(Set(Stamp.all.map(\.id)).count, 38)
-        XCTAssertEqual(Stamp.pages.indices.map { p in Stamp.all.count { $0.page == p } }, [7, 6, 6, 6, 7, 6])
+        XCTAssertEqual(Set(Stamp.all.map(\.id)).count, 39)
+        XCTAssertEqual(Stamp.pages.indices.map { p in Stamp.all.count { $0.page == p } }, [7, 6, 6, 6, 7, 7])
         XCTAssertEqual(Stamp.all.map(\.page), Stamp.all.map(\.page).sorted(), "listed page by page")
         XCTAssertEqual(Stamp.all.filter { $0.ink == .gold }.map(\.id), ["prize"], "only the top prize is gold")
         for d in Difficulty.allCases { XCTAssertNotNil(Stamp.find(d.stamp)) }

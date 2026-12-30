@@ -10,7 +10,7 @@ precision highp float; precision highp int;
 const float FRAY = 0.92, REACH = 0.36, TAU = 6.2831853;
 const int COLS = 56, ROWS = 24;
 uniform vec2 uView, uOrigin, uSize;
-uniform float uTime, uHead, uTail, uGust, uDark, uPixel, uMargin, uSeed;
+uniform float uTime, uHead, uTail, uGust, uDark, uPixel, uMargin, uSeed, uDry;
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 float hash(int x, int y, int s) {
   uint n = uint(x) * 374761393u + uint(y) * 668265263u + uint(s) * 982451653u;
@@ -26,6 +26,8 @@ float noise(float x, float y, int s) {
 float cloud(float x, float y, int s) { return noise(x, y, s) * 0.55 + noise(x * 2.1, y * 2.1, s + 1) * 0.3 + noise(x * 4.3, y * 4.3, s + 2) * 0.15; }
 float phase(float u, float v) { return TAU * (1.15 * u + 0.2 * v - 0.42 * uTime) - 3.715; }
 float fold(float u, float v) { return 0.5 + 0.5 * sin(phase(u, v) + 0.9); }
+// How far it has dried here: 0 is wet paint in the wind, and 1 the flag as it really is, flat and still. It comes to rest from the hoist out.
+float calm(float u) { return smoothstep(0.0, 1.0, uDry * 1.5 - 0.5 * min(u, 1.0)); }
 // 1 where there is paint: behind the brush, and not yet carried off by the wind.
 float wet(float u, float delay) { return smoothstep(0.0, 0.2, uHead - delay - u) * smoothstep(0.0, 0.28, u - uTail + delay * 0.8); }
 // How far the paint has run out, from 0 on the flag to 1 where the page is bare. The edge is an uneven one.
@@ -37,11 +39,11 @@ float spent(float u, float v) {
 
 const vertex = common + `
 vec2 cloth(float u, float v) {
-  float e = max(0.0, u - FRAY), H = uSize.y;
-  float w = phase(u, v), lift = 0.11 * uGust * H * pow(min(u, 1.3), 0.7);
+  float e = max(0.0, u - FRAY), H = uSize.y, sway = 1.0 - calm(u);
+  float w = phase(u, v), lift = 0.11 * uGust * sway * H * pow(min(u, 1.3), 0.7);
   // Folds draw the cloth in, but not the loose paint past the fly, or it would bunch into a hard edge.
   float draw = cos(phase(min(u, FRAY - 0.06), v));
-  vec2 p = vec2(u * uSize.x + 0.055 * uSize.x * draw * min(u, 1.0), v * H * (1.0 - 0.08 * min(u, 1.0)) + lift * sin(w) + lift * 0.25 * sin(2.1 * w + 1.0));
+  vec2 p = vec2(u * uSize.x + 0.055 * uSize.x * sway * draw * min(u, 1.0), v * H * (1.0 - 0.08 * sway * min(u, 1.0)) + lift * sin(w) + lift * 0.25 * sin(2.1 * w + 1.0));
   // Past the fly the paint is loose, and spreads a little on the wind.
   p.y += H * e * ((v - 0.5) * 0.3 + 0.5 * uGust * (noise(v * 5.0 + uSeed, uTime * 0.7, 31) - 0.5));
   return uOrigin + p;
@@ -102,7 +104,9 @@ void main() {
   c.rgb = mix(c.rgb, c.rgb * 0.82, rim * 0.6 * (1.0 - uDark) * (1.0 - gone));
   float light = dot(c.rgb, vec3(0.3, 0.59, 0.11)), pale = smoothstep(0.72, 0.8, light) * (1.0 - smoothstep(0.08, 0.14, abs(c.r - c.b)));
   float a = g * edge * hoist * c.a * mix(0.88, 0.5, pale) * (0.86 + 0.28 * (rough - 0.5)) * wet(u, 0.1 + 0.16 * n) * inside();
-  paint = vec4(c.rgb * a, a);
+  // Under the strokes the true colours come through as it dries, up to a clean edge.
+  float px = 0.5 * uPixel / uSize.x, within = 1.0 - smoothstep(FRAY - px, FRAY + px, u);
+  paint = mix(vec4(c.rgb * a, a), texture(uArt, vec2(u / FRAY, v)) * within, calm(u));
 }`],
   stroke: [vertex + `
 layout(location = 0) in vec4 a;  // v, start, end, half width
@@ -124,7 +128,7 @@ void main() {
   float least = uPixel * 0.45, wide = max(w, least);
   gl_Position = place(p + vec2(-dir.y, dir.x) * side * wide);
   one = vec4(u, v + side * wide / uSize.y * 0.6, d, b.y * (1.0 - gone));
-  two = vec3(sat(w / least) * left, side, soft);
+  two = vec3(sat(w / least) * left * (1.0 - calm(u)), side, soft);
 }`, fragment + `
 in vec4 one; in vec3 two;
 void main() {
@@ -142,7 +146,7 @@ void main() {
   float u = FRAY + REACH * a.y, life = fract(uTime * b.z + b.y), H = uSize.y;
   vec2 p = cloth(u, a.x) + H * (a.zw + vec2(0.2 * life, a.w * life));
   gl_Position = place(p + q * (b.x * H + uPixel));
-  one = vec4(q, a.x, wet(u, 0.15) * smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.6, 1.0, life)));
+  one = vec4(q, a.x, wet(u, 0.15) * smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.6, 1.0, life)) * (1.0 - smoothstep(0.0, 0.6, uDry)));
 }`, fragment + `
 in vec4 one;
 void main() {
@@ -152,7 +156,7 @@ void main() {
 }`],
 };
 
-const DROPS = 34, uniforms = ['uView', 'uOrigin', 'uSize', 'uTime', 'uHead', 'uTail', 'uGust', 'uDark', 'uPixel', 'uMargin', 'uSeed'];
+const DROPS = 34, uniforms = ['uView', 'uOrigin', 'uSize', 'uTime', 'uHead', 'uTail', 'uGust', 'uDark', 'uPixel', 'uMargin', 'uSeed', 'uDry'];
 /** The brush has passed everything once `head` gets here, and all has blown away once `tail` does. */
 export const FAR = 1.76;
 
@@ -187,13 +191,16 @@ export class Painter {
 
   get lost() { return this.gl.isContextLost(); }
 
-  /** One flag's colours, and the particular strokes it is painted with. The same flag always gets the same strokes. */
-  prepare(image, seed) {
+  /**
+   * One flag's colours, and the particular strokes it is painted with. The same flag always gets the same strokes.
+   * `fine` is for a flag that is to dry into the real one, and has to be as sharp.
+   */
+  prepare(image, seed, fine = false) {
     const { gl } = this, c = document.createElement('canvas');
-    [c.width, c.height] = [512, 320];
+    [c.width, c.height] = fine ? [1024, 640] : [512, 320];
     const ctx = c.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(image, 0, 0, 512, 320);
+    ctx.drawImage(image, 0, 0, c.width, c.height);
     const art = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, art);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -203,10 +210,10 @@ export class Painter {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-    const rng = new Seeded(seed), r = () => rng.float(), own = r() * 97, end = 0.92 + 0.36, strokes = [], drops = [], fine = 128;
-    for (let i = 0; i < fine; i++) {
-      const v = (i + r()) / fine, start = r() < 0.8 ? 0 : r() * 0.55;
-      strokes.push(v, start, end, 0.62 / fine * (0.6 + 0.8 * r()), r() * 999, 0.06, 0, r() * 0.24);
+    const rng = new Seeded(seed), r = () => rng.float(), own = r() * 97, end = 0.92 + 0.36, strokes = [], drops = [], thin = 128;
+    for (let i = 0; i < thin; i++) {
+      const v = (i + r()) / thin, start = r() < 0.8 ? 0 : r() * 0.55;
+      strokes.push(v, start, end, 0.62 / thin * (0.6 + 0.8 * r()), r() * 999, 0.06, 0, r() * 0.24);
     }
     // A few loaded strokes carry the drawing, and the hems close it.
     for (let i = 0; i < 16; i++) strokes.push((i + r()) / 16, r() * 0.7, end, 0.0085, r() * 999, 0.18, 0, r() * 0.24);
@@ -259,6 +266,7 @@ export class Painter {
       gl.uniform2f(at.uSize, f.width, f.height);
       const now = {
         uTime: f.time, uHead: f.head, uTail: f.tail, uGust: f.gust, uDark: f.dark ? 1 : 0, uPixel: f.pixel, uMargin: f.margin, uSeed: paint.seed,
+        uDry: f.dry ?? 0,
       };
       for (const k in now) gl.uniform1f(at[k], now[k]);
     };

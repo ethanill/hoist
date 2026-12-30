@@ -18,6 +18,7 @@ const rules = {
   fifty: d => d.painted.length >= 50,
   cards: d => d.known >= 25,
   pairs: d => d.run >= 10,
+  spotter: d => !!d.pairs,
   maker: d => d.designs > 0,
   straight: d => d.cleanRoutes.length > 0,
   world: d => atlas.regions.every(g => d.routes.includes(g.id)),
@@ -26,7 +27,7 @@ const rules = {
 /**
  * The stamps that have been earned, in the order of the passport. A round of Flaggle and a run of look-alikes leave nothing
  * behind but their stamps, so they are passed in as they end.
- * d = { painted: [code], known, designs, best: { easy: score }, routes: [map], cleanRoutes: [map], gauntlet: bool, round?: { level, score }, run? }
+ * d = { painted: [code], known, designs, best: { easy: score }, routes: [map], cleanRoutes: [map], pairs: bool, gauntlet: bool, round?: { level, score }, run? }
  */
 export function due(d) {
   const rounds = levels.filter(l => d.best[l.id]).map(l => ({ level: l.id, score: d.best[l.id] }));
@@ -37,7 +38,7 @@ export function due(d) {
 
 /** How far along the reader is with a stamp that takes a while. */
 export function soFar(id, d) {
-  if (id === 'prize' || [...levels, ...atlas.regions].some(l => l.id === id)) return 'Your best time gets stamped here.';
+  if (['prize', 'spotter'].includes(id) || [...levels, ...atlas.regions].some(l => l.id === id)) return 'Your best time gets stamped here.';
   const n = {
     continents: [continents(d), 6], fifty: [d.painted.length, 50], cards: [d.known, 25], world: [d.routes.length, atlas.regions.length],
   }[id];

@@ -8,7 +8,7 @@ import { flagImage } from './flags.js';
 import { clamp } from './maths.js';
 import { anyFlag } from './passage.js';
 import { stampPicture } from './passport.js';
-import { conclude, playBar, stopwatch, warn } from './playing.js';
+import { conclude, penalty, playBar, stopwatch, warn } from './playing.js';
 import { progress } from './progress.js';
 import { pick } from './random.js';
 import { mark, results } from './results.js';
@@ -183,7 +183,13 @@ export function routePage(id, relay) {
 
   function play() {
     [news, playing] = [[], true];
-    const round = new Round(relay ? { ...level, limit: relay.left } : level), chart = new Chart(map, round.flags), watch = stopwatch(relay?.seconds);
+    const round = new Round(relay ? { ...level, limit: relay.left } : level), chart = new Chart(map, round.flags);
+    const watch = stopwatch(relay && { limit: relay.time, mistakes: () => round.mistakes, late() {
+      round.runOut();
+      hold(null);
+      say("Time's up.");
+      over();
+    } });
     let held = null, quiet = 0;
     const tally = h('span.tally'), left = h('span.unseen', { 'aria-live': 'polite' }), dots = pips(relay?.of ?? round.limit);
     const note = h('p.told', { role: 'status' });
@@ -191,7 +197,7 @@ export function routePage(id, relay) {
     const lands = h('div.lands', { role: 'group', 'aria-label': 'Countries, A to Z' });
 
     function score() {
-      const chances = round.limit - round.mixups.length;
+      const chances = round.limit - round.mistakes;
       tally.replaceChildren(`${round.matched.size} of ${round.flags.length}`, h('span', null, ' planted'));
       left.textContent = chancesLeft(chances);
       dots.left(chances);
@@ -288,8 +294,8 @@ export function routePage(id, relay) {
         if (round.isOver) over(code);
       } else {
         // It does not say which country that was, or a mistake would give an answer away.
-        const chances = round.limit - round.mixups.length;
-        say(`Not there.${chances === 1 ? ' One chance left.' : chances ? ' +10 seconds' : ''}`);
+        const chances = round.limit - round.mistakes;
+        say(`Not there.${chances === 1 ? ' One chance left.' : chances ? penalty(relay) : ''}`);
         b.classList.remove('shake');
         b.getBoundingClientRect();
         b.classList.add('shake');

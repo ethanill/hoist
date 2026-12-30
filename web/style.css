@@ -579,13 +579,23 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .words { min-height: min(9rem, 180px); padding: 4px 28px; }
 .words p { font-size: .880rem; margin-top: 8px; }
 .words .ask { font-size: min(1.900rem, 9.500vw); color: var(--haze); margin: 0; }
-.quiz h1 { font-size: min(2.200rem, 11vw); padding: 10px 20px; }
-.choices { flex: 1 1 260px; min-height: 260px; width: 100%; display: grid; grid-template-rows: 1fr 1fr; gap: 10px; padding: 6px 20px; }
+.quiz h1 { font-size: min(2.200rem, 11vw); padding: 10px 20px; outline: 0; }
+.quiz { max-width: none; }
+.quiz > * { max-width: 700px; }
+.choices {
+  flex: 1 1 260px; min-height: 260px; width: 100%; display: grid; grid-template-rows: 1fr 1fr; gap: 10px; padding: 6px 20px; position: relative;
+}
 .choice { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 0; container-type: size; }
 .choice .fit {
   width: min(100cqw, calc((100cqh - 8px - min(1.400rem, 34px)) * var(--aspect)), calc(190px * var(--aspect))); transition: opacity .200s;
 }
 .choice.no .fit { opacity: .35; }
+/* While two figures raise the next pair, on a canvas over the flags. */
+.hauling > .choice .fit { opacity: 0; }
+.raising { position: absolute; top: 0; pointer-events: none; transition: opacity .150s; }
+.raising.done { opacity: 0; }
+.struck { position: absolute; inset: 0; pointer-events: none; animation: strike .180s ease-in both; }
+@keyframes strike { to { opacity: 0; translate: 0 34px; } }
 .label {
   font-size: min(1rem, 24px); height: min(1.400rem, 34px); display: flex; align-items: center; gap: 6px; font-weight: 600;
   color: var(--haze);
@@ -593,6 +603,11 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .label .icon { width: 1.100rem; height: 1.100rem; }
 .yes .label { color: var(--right); }
 .tell { min-height: min(4.400rem, 84px); padding: 4px 20px 0; }
+/* A running stitch that is drawn out while there is time to read. The script moves it. */
+.thread {
+  width: 116px; height: 2px; margin: 10px 0 calc(24px + var(--bottom)); clip-path: inset(0 100% 0 0);
+  background: repeating-linear-gradient(90deg, var(--haze) 0 6px, transparent 6px 10px);
+}
 @media (min-width: 640px) and (min-height: 480px), (orientation: landscape) { .choices { grid-template: 1fr / 1fr 1fr; } }
 
 /* Flaggle */
@@ -647,7 +662,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .done-count span { position: absolute; clip-path: inset(50%); }
 .chances { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; white-space: nowrap; }
 .chances b { font-size: 15px; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums; }
-.chances .near { color: var(--wrong); }
+:is(.chances .near, .time.near) { color: var(--wrong); }
 /* A flag for each chance, in rows of five. */
 .pips { --pip: 16px; display: grid; grid-template-columns: repeat(5, var(--pip)); gap: 3px; }
 .pips svg { display: block; width: 100%; box-shadow: 0 0 1px var(--rim); }
@@ -981,7 +996,7 @@ dd { font-weight: 500; flex: 1 1 6rem; }
   --far: rgb(160 190 225 / .07); color: #eef2f6; box-shadow: 0 0 0 .500px rgb(0 0 0 / .5), 0 8px 28px rgb(0 0 0 / .4);
 }
 @media (max-height: 480px) { .lair { padding-top: 20px; } }
-/* It bites on the way in: a wall of fangs from above and another from below. */
+/* It bites on the way in, and when a run is lost: a wall of fangs from above and another from below. */
 .bite { position: fixed; inset: 0; z-index: 60; }
 .throat { position: absolute; inset: -20px; background: #05070b; opacity: 0; }
 .jaw { position: absolute; left: -10px; right: -10px; height: calc(50% + 63px * var(--j)); will-change: transform; }
@@ -1172,6 +1187,7 @@ dialog .filled { grid-column: 1 / -1; }
   .words .ask { font-size: 1.500rem; }
   .choices { flex-basis: 130px; min-height: 130px; padding: 4px 20px; }
   .tell { min-height: 2.800rem; }
+  .thread { margin: 4px 0 calc(10px + var(--bottom)); }
   .foot { padding-top: 6px; padding-bottom: calc(6px + var(--bottom)); }
   .filled, .soft { min-height: 44px; padding-block: 8px; }
   /* There is not the height for a strip of letters, and few rows to look through. */
@@ -1225,4 +1241,7 @@ dialog .filled { grid-column: 1 / -1; }
   .sides { max-width: 900px; grid-template-columns: min(34%, 268px) minmax(0, 1fr); }
   .cue { height: 64px; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { transition: none !important; animation: none !important; }
+  .thread { visibility: hidden; }
+}

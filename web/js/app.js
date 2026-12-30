@@ -7,7 +7,8 @@ import { painter } from './painter.js';
 import { anyFlag, bite, turn } from './passage.js';
 import { flagPage, indexPage, zoomPage } from './flags.js';
 import { gamesPage } from './games.js';
-import { cardsPage, learnPage, pairsPage } from './learn.js';
+import { cardsPage, learnPage } from './learn.js';
+import { pairsPage } from './pairs.js';
 import { colourPage } from './colour.js';
 import { flaggleHome, gamePage } from './flaggle.js';
 import { able, curtain, globePage } from './globe.js';
@@ -144,9 +145,11 @@ export function go(hash, { flag, plain = false, raise, bitten = false } = {}) {
 let leaving = null;
 /** A page that was shown before the browser had gone back to it. */
 let ahead = null;
-/** Leaves a page: back to where the reader came from, or up to its section if they came straight here. At once, unless it is to be painted. */
-export function leave(up, painted = false) {
+/** Leaves a page: back to where the reader came from, or up to its section if they came straight here. Leaving a game or the passport is painted, as
+    the way in was. The pages about flags go back at once. */
+export function leave(up) {
   if (leaving) return;
+  const painted = !up.startsWith('#/flags');
   if (at > 0 && !painted) return history.back();
   const old = page, step = leaving = { to: Math.max(at - 1, 0), left: [] };
   if (at === 0) {
@@ -157,6 +160,7 @@ export function leave(up, painted = false) {
   // The browser may take its time to go back, so neither the paint nor the page waits for it.
   const swap = () => {
     leaving = null;
+    old.el.inert = false;
     const next = stack[step.to];
     if (page !== old || !next) return; // gone on elsewhere already, or a page from before a reload, which comes with the browser
     if (at !== step.to) ahead = next;
@@ -164,6 +168,7 @@ export function leave(up, painted = false) {
     forget(step.left);
   };
   if (at > 0) history.back();
+  old.el.inert = painted; // it is over, though it can be seen until the paint has covered it
   if (painted) turn({ flag: anyFlag(), keepsTabs: !!old.tab && !!stack[step.to]?.tab, swap }); else swap();
 }
 
@@ -198,7 +203,7 @@ document.addEventListener('click', e => {
 });
 addEventListener('keydown', e => {
   // A dialog is closed by the browser, which would do so at once with one that this same press has opened.
-  if (e.key !== 'Escape' || !page?.leave || document.querySelector('dialog[open]')) return;
+  if (e.key !== 'Escape' || leaving || !page?.leave || document.querySelector('dialog[open]')) return;
   e.preventDefault();
   page.leave();
 });

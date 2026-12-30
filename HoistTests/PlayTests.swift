@@ -34,7 +34,7 @@ final class PlayTests: XCTestCase {
         XCTAssertTrue(progress.news.isEmpty, "the results have told of the stamps")
         play.again {}
         XCTAssertNil(play.ending)
-        XCTAssertGreaterThan(play.since, .now.addingTimeInterval(-1))
+        XCTAssertGreaterThan(play.began, .now.addingTimeInterval(-1))
     }
 
     func testTheRoundThatOpensTheGauntletSaysSo() async throws {
@@ -56,12 +56,59 @@ final class PlayTests: XCTestCase {
         XCTAssertEqual(play.ending?.stamps, [])
     }
 
-    func testARoundOfTheGauntletHandsOverItsClockAndIsNotSaved() async throws {
+    func testTheClockOfTheGauntletRunsOutSoonerForEachMistake() throws {
+        XCTAssertNil(Play(nil).deadline(after: 0), "nothing else is against the clock like this")
+        let play = Play(Relay(time: 120, left: 6, of: 10, leave: {}, done: { _, _ in }))
+        XCTAssertEqual(try XCTUnwrap(play.deadline(after: 0)).timeIntervalSince(play.began), 120, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(play.deadline(after: 3)).timeIntervalSince(play.began), 90, accuracy: 0.01)
+        play.lose(round(wrong: 5))
+        XCTAssertNil(play.deadline(after: 5), "it is over")
+        XCTAssertNil(play.since)
+    }
+
+    func testTheClockStopsWhileATipIsRead() async throws {
+        let play = Play(Relay(time: 120, left: 6, of: 10, leave: {}, done: { _, _ in }))
+        play.pause()
+        XCTAssertNil(play.since)
+        XCTAssertNil(play.deadline(after: 0), "time cannot run out meanwhile")
+        let gone = play.gone
+        try await Task.sleep(for: .milliseconds(120))
+        play.pause()
+        XCTAssertEqual(play.gone, gone, "it stands still")
+        XCTAssertEqual([5, 12].map(play.ranOut), [false, true], "unless the mistakes alone have used it up")
+        XCTAssertFalse(Play(nil).ranOut(after: 99))
+        play.resume()
+        XCTAssertEqual(try XCTUnwrap(play.deadline(after: 1)).timeIntervalSinceNow, 110 - gone, accuracy: 0.05)
+    }
+
+    /// A round of False Flag is saved with the last answer, and its results wait until the reader asks for them.
+    func testTheResultsOfFalseFlagWaitForTheReader() async throws {
+        let play = Play(nil), progress = fresh()
+        var won = PairRound(), lost = PairRound()
+        for (i, q) in won.questions.enumerated() { won.pick(i < 2 ? q.flags.first { $0 != q.asked }! : q.asked) }
+        play.win(won, last: "fr", pause: nil, progress) { progress.record(pairs: $0) }
+        XCTAssertEqual(progress.pairs?.mistakes, 2, "it is saved at once")
+        try await Task.sleep(for: .milliseconds(60))
+        XCTAssertNil(play.ending)
+        play.show()
+        try await wait(for: "the results") { play.ending != nil }
+        XCTAssertEqual(play.ending?.stamps, ["spotter"])
+
+        for q in lost.questions { lost.pick(q.flags.first { $0 != q.asked }!) }
+        XCTAssertTrue(lost.isLost)
+        let again = Play(nil)
+        again.lose(lost, pause: nil, stamps: ["pairs"])
+        XCTAssertNil(again.ending)
+        again.show()
+        XCTAssertEqual(again.ending?.stamps, ["pairs"], "what was earned on the way is still told of")
+        XCTAssertNil(again.ending?.score)
+    }
+
+    func testARoundOfTheGauntletHandsOverItsTimeAndIsNotSaved() async throws {
         var ended: [(Gauntlet.Ended, Double)] = []
-        let relay = Relay(seconds: 372, left: 6, of: 10, leave: {}, done: { ended.append(($0, $1)) })
+        let relay = Relay(time: 120, left: 6, of: 10, leave: {}, done: { ended.append(($0, $1)) })
         for won in [true, false] {
             let play = Play(relay), r = round(wrong: won ? 1 : 5)
-            XCTAssertEqual(play.before, 372)
             if won {
                 play.win(r, last: "fr", pause: .zero, fresh()) { _ in
                     XCTFail("it is not a score of its own"); return false
@@ -74,7 +121,7 @@ final class PlayTests: XCTestCase {
         }
         XCTAssertEqual(ended.map(\.0.mistakes), [1, 5])
         XCTAssertEqual(ended.map(\.0.got), [10, 0])
-        for (_, seconds) in ended { XCTAssertEqual(seconds, 372, accuracy: 3, "the clock runs on from the round before") }
+        for (_, seconds) in ended { XCTAssertEqual(seconds, 0, accuracy: 3, "only its own time") }
     }
 
     func testNumbersAreSaidProperly() {

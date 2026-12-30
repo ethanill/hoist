@@ -23,8 +23,8 @@ struct Stamp: Identifiable, Sendable {
         init(_ x: Double, _ y: Double, _ turn: Double) { (self.x, self.y, self.turn) = (x, y, turn) }
     }
 
-    /// The stamp for finishing The Gauntlet.
-    static let prize = "prize"
+    /// The stamps for finishing The Gauntlet and False Flag.
+    static let prize = "prize", spotter = "spotter"
 
     let id: String
     let title: String
@@ -63,8 +63,8 @@ extension Stamp {
         var round: (level: Difficulty, score: Score)?
         var run = 0
         var routes: Set<String> = [], cleanRoutes: Set<String> = []
-        /// Whether The Gauntlet has been finished.
-        var gauntlet = false
+        /// Whether False Flag has been finished, and The Gauntlet.
+        var pairs = false, gauntlet = false
 
         var continents: Int { Set(painted.compactMap { Atlas.shared.find($0)?.continent }).count }
     }
@@ -86,6 +86,7 @@ extension Stamp {
             case "fifty": d.painted.count >= 50
             case "cards": d.known >= 25
             case "pairs": d.run >= 10
+            case spotter: d.pairs
             case "maker": d.designs > 0
             case "straight": !d.cleanRoutes.isEmpty
             case "world": Region.all.allSatisfy { d.routes.contains($0.id) }
@@ -100,7 +101,7 @@ extension Stamp {
         case "continents": "\(d.continents) of 6 so far."
         case "fifty": "\(min(d.painted.count, 50)) of 50 so far."
         case "cards": "\(min(d.known, 25)) of 25 so far."
-        case prize, "easy", "medium", "hard": "Your best time gets stamped here."
+        case prize, spotter, "easy", "medium", "hard": "Your best time gets stamped here."
         case "world": "\(d.routes.count) of \(Region.all.count) so far."
         default: Region.all.contains { $0.id == id } ? "Your best time gets stamped here." : nil
         }
@@ -222,7 +223,7 @@ extension Stamp {
 
         Stamp(
             id: "first", title: "First flag", task: "Colour a flag from memory. No peeking.", ink: .green, page: 5, width: 80, height: 98,
-            low: Place(168.1, 90.9, -8.2), tall: Place(85.4, 210.8, 4.5),
+            low: Place(152.7, 97.1, 2.2), tall: Place(85.5, 213.7, 4.7),
             marks: [
                 .line("M7 1.5L73 1.5L78.5 7L78.5 91L73 96.5L7 96.5L1.5 91L1.5 7Z", 2.6),
                 .line("M24 45L24 11", 2.6), .solid("M25 12C34 7 41 17 57 11.5L57 32C41 37.5 34 27.5 25 32.5Z"),
@@ -232,7 +233,7 @@ extension Stamp {
         Stamp(
             id: "continents", title: "Six continents", task: "Colour a flag from every continent, all from memory.", ink: .blue, page: 5,
             width: 106, height: 106,
-            low: Place(194.8, 228.9, 9.8), tall: Place(82.5, 353.5, -15.3),
+            low: Place(174.2, 236.4, 7.9), tall: Place(71.9, 359.9, 1.2),
             marks: [
                 .line(ring(53, 53, 51.4), 2.6), .line(ring(53, 53, 34.5), 1.4),
                 .bent("SIX CONTINENTS", radius: 38.6, size: 12.5, top: true), .bent("{date}", radius: 47, size: 10.5, top: false),
@@ -242,7 +243,7 @@ extension Stamp {
             ]),
         Stamp(
             id: "fifty", title: "Fifty flags", task: "Colour 50 flags from memory.", ink: .violet, page: 5, width: 98, height: 86,
-            low: Place(296.4, 238.9, 10.1), tall: Place(283.3, 380.4, -5),
+            low: Place(285.9, 245.1, 1.2), tall: Place(284.5, 378.8, -5.4),
             marks: [
                 .line(sides(6, 49, 43, 48, 0), 2.6), .line(sides(6, 49, 43, 43.6, 0), 0.9),
                 .words("FROM MEMORY", x: 49, y: 20.5, size: 8), .words("50", x: 49, y: 54, size: 42),
@@ -251,7 +252,7 @@ extension Stamp {
         Stamp(
             id: "cards", title: "Known by sight", task: "Learn 25 flags by heart in Name That Flag: three right in a row for each.",
             ink: .black, page: 5, width: 104, height: 84,
-            low: Place(64.1, 83.1, -5.9), tall: Place(131.1, 96.1, 6.7),
+            low: Place(57.1, 89.1, -3.6), tall: Place(130.4, 94.2, -1.7),
             marks: [
                 .line("M88 70L102.5 70L102.5 1.5L18 1.5L18 13", 1.6), .line("M1.5 14.5L87 14.5L87 82.5L1.5 82.5Z", 2.6),
                 .words("25", x: 44, y: 51, size: 36), .words("KNOWN BY SIGHT", x: 44, y: 63, size: 11),
@@ -260,7 +261,7 @@ extension Stamp {
         Stamp(
             id: "pairs", title: "Ten in a row", task: "Get ten pairs right in a row in False Flag.", ink: .red, page: 5, width: 112,
             height: 88,
-            low: Place(97.1, 186.2, 14.7), tall: Place(263.3, 163.7, 9.6),
+            low: Place(87.5, 187, 8.6), tall: Place(259.3, 133.4, 7.5),
             marks: [
                 .line(ring(38, 31, 29.6), 2.4), .line(ring(74, 31, 29.6), 2.4),
                 .words("FALSE", x: 25, y: 34.5, size: 10.5), .words("10", x: 56, y: 38, size: 20),
@@ -268,9 +269,21 @@ extension Stamp {
                 .words("TEN IN A ROW", x: 56, y: 75, size: 15), .words("{date}", x: 56, y: 86, size: 9)
             ]),
         Stamp(
+            id: spotter, title: "Twin spotter", task: "Get through all \(LookAlike.all.count) pairs in False Flag.", ink: .violet, page: 5,
+            width: 86, height: 122,
+            low: Place(308.9, 88.3, -16.5), tall: Place(185.7, 348.1, 4.1),
+            marks: [
+                // A magnifying glass.
+                .line(ring(43, 43, 41.5), 3), .line(ring(43, 43, 28.6), 0.9),
+                .bent("FALSE FLAG", radius: 31.6, size: 10.8, top: true), .bent("TWIN SPOTTER", radius: 39, size: 10, top: false),
+                .words("{time}", x: 43, y: 49, size: 22), .words("{date}", x: 43, y: 59, size: 7.8),
+                .line("M43 85L43 92", 5),
+                .solid("M36 95C36 92 38 91 40 91L46 91C48 91 50 92 50 95L51 116C51 119 48 121 43 121C38 121 35 119 35 116Z")
+            ]),
+        Stamp(
             id: "maker", title: "Flag maker", task: "Invent a flag in New Nation and save it.", ink: .green, page: 5, width: 112,
             height: 80,
-            low: Place(277.9, 131.1, -14.2), tall: Place(213.9, 286.2, -9.5),
+            low: Place(249.1, 160.6, 15.6), tall: Place(209, 229.7, 9.1),
             marks: [
                 .line("M3 1L3 79", 3.6), .line("M8 6L110 6L95 36L110 66L8 66Z", 2.6),
                 .words("NEW NATION", x: 50, y: 20, size: 10), .words("FLAG MAKER", x: 51.5, y: 41, size: 16.2),

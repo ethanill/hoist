@@ -7,7 +7,7 @@ import { nameOf } from './mixer.js';
 import { anyFlag } from './passage.js';
 import { passportPanel } from './passport.js';
 import { progress } from './progress.js';
-import { levels, timed } from './round.js';
+import { levels, pairs, timed } from './round.js';
 import { Stage } from './stage.js';
 
 export function gamesPage() {
@@ -37,7 +37,7 @@ export function gamesPage() {
       orienteering: finished ? `${finished} of ${maps} maps finished` : `${maps} maps to explore`,
       learn: `Today's flag${progress.painted(daily.code) ? ' is done' : ''}: ${daily.spokenName}`,
       cards: `${progress.known} of ${atlas.countries.length} known`,
-      pairs: `${atlas.pairs.length} pairs`,
+      pairs: progress.pairs ? `Best: ${timed(progress.pairs)}` : `${pairs.count} pairs, ${pairs.limit} chances`,
       generator: `Latest: ${nameOf(design())}`,
       gauntlet: progress.locked ?? (progress.gauntlet ? `Best: ${timed(progress.gauntlet)}` : "It's open. Good luck."),
     };
@@ -51,7 +51,7 @@ export function gamesPage() {
         entry('#/orienteering', 'Orienteering', 'Ten flags, one map. Plant each flag where it belongs.', 'orienteering', now.orienteering)),
       entry('#/learn', 'True Colours', "Colour a flag from memory. There's a new one every day.", 'learn', now.learn),
       entry('#/learn/cards', 'Name That Flag', 'One flag at a time. Say whose it is, then turn the card.', 'cards', now.cards),
-      entry('#/learn/pairs', 'False Flag', "Two flags that could be twins. Don't pick the impostor.", 'pairs', now.pairs),
+      entry('#/learn/pairs', 'False Flag', "Near twins against the clock. Don't pick the impostor.", 'pairs', now.pairs, progress.flawlessPairs && 'flawless'),
       entry('#/generator', 'New Nation', 'Mash up real flags and invent your own country.', 'generator', now.generator),
       entry('#/gauntlet', 'The Gauntlet', 'Ten chances, no mercy and something that bites.', 'gauntlet', now.gauntlet, progress.badge));
     pass.replaceChildren(passportPanel());

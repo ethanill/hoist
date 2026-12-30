@@ -27,7 +27,7 @@ function sorted(sheets, kind) {
 
 /**
  * After a round, or several. Each of `sheets` is { marks, tried }: how the flags of a round went, and what goes before its wrong answers.
- * `opens` is set when The Gauntlet has opened with this round, `flawless` is the name of a map with no mistakes on it, and `picture` is something to
+ * `opens` is set when The Gauntlet has opened with this round, `flawless` is the name of a map or a game with no mistakes in it, and `picture` is something to
  * show below the mistakes.
  */
 export function resultsPage({ title, how, sheets, news = [], flawless, opens, picture, out, again }) {
@@ -59,10 +59,10 @@ export function resultsPage({ title, how, sheets, news = [], flawless, opens, pi
 }
 
 /**
- * After a round of Flaggle or Orienteering. `s` is missing when too many mistakes ended it. `done` is what the player did to a flag, `said` goes
- * before the wrong answers and `fastest` is for a best time.
+ * After a round of one game. `s` is missing when too many mistakes ended it. `done` is what the player did to a flag, `said` goes before the wrong
+ * answers and `fastest` is for a best time. A pair in False Flag is only shown once, so not all of them may have been got by the end.
  */
 export const results = ({ round, s, best, done, said, fastest, ...rest }) => resultsPage({ ...rest,
-  title: !s ? 'Out of chances' : best ? 'New best time!' : `All ${round.flags.length} ${done}!`,
-  how: s ? made(s, best && fastest) : `You ${done} ${round.matched.size} of ${round.flags.length} before your chances ran out. Go again?`,
+  title: !s ? 'Out of chances' : best ? 'New best time!' : round.got === round.size ? `All ${round.size} ${done}!` : `${round.got} of ${round.size} ${done}`,
+  how: s ? made(s, best && fastest) : `You ${done} ${round.got} of ${round.size} before your chances ran out. Go again?`,
   sheets: [{ marks: round.sheet, tried: said }] });

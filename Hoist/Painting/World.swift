@@ -89,7 +89,7 @@ final class World: @unchecked Sendable {
         }
         // Every hair of every stroke: which stroke, and how far across it.
         var list: [SIMD2<Float>] = []
-        for (i, s) in (Figure.strokes.map(\.width) + [0.11]).enumerated() {
+        for (i, s) in (Figure.strokes.map(\.width) + [Self.line]).enumerated() {
             let n = Self.hairs(s)
             for k in 0..<n { list.append([Float(i), Float(k) / Float(n - 1) * 2 - 1]) }
         }
@@ -101,6 +101,8 @@ final class World: @unchecked Sendable {
         (self.ground, self.sheet, self.hair, self.hairs, hairCount, self.lead) = (ground, sheet, hair, hairs, list.count, lead)
     }
 
+    /// How wide the brush is for a line that is not part of a figure.
+    static let line = 0.11
     private static func hairs(_ width: Double) -> Int { Int(Figure.clamp((width * 420).rounded(), 7, 46)) }
 
     /// A picture to paint on, and the plain one it becomes.
@@ -217,9 +219,10 @@ final class World: @unchecked Sendable {
         e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 57 * 2, instanceCount: hairCount)
     }
 
-    func figure(_ x: Double, _ t: Double, _ ink: (Double) -> Double = { _ in 1 }) -> [Stroke] {
+    func figure(_ x: Double, _ t: Double, gone: Double = 0, without: [Int] = [], _ ink: (Double) -> Double = { _ in 1 }) -> [Stroke] {
         zip(Figure.strokes, Figure.posed(x, t)).enumerated().map { i, s in
-            Self.stroke(s.1, width: s.0.width, dry: s.0.dry, seed: Double(i + 2), grown: ink(s.0.from))
+            Self.stroke(
+                s.1, width: s.0.width, dry: s.0.dry, seed: Double(i + 2), grown: without.contains(i) ? 0 : ink(s.0.from), gone: gone)
         }
     }
 

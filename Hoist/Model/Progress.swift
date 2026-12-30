@@ -21,7 +21,8 @@ struct Score: Codable, Equatable {
     var seconds: Double
     var mistakes: Int
     /// Each mistake costs ten seconds, so guessing is never the fast way through.
-    var total: Double { seconds + Double(mistakes) * 10 }
+    var total: Double { seconds + Double(mistakes) * Self.cost }
+    static let cost = 10.0
 }
 
 extension Double {
@@ -46,6 +47,9 @@ final class Progress {
         /// The best score on each map of Orienteering, and the maps that have been finished without a mistake.
         var routes: [String: Score] = [:]
         var cleanRoutes: Set<String> = []
+        /// The best score in False Flag, and whether it has been finished without a mistake.
+        var pairs: Score?
+        var cleanPairs = false
         /// The best score in The Gauntlet.
         var gauntlet: Score?
 
@@ -66,6 +70,8 @@ final class Progress {
             read(.flawless, &flawless)
             read(.routes, &routes)
             read(.cleanRoutes, &cleanRoutes)
+            read(.cleanPairs, &cleanPairs)
+            pairs = try? parts.decode(Score.self, forKey: .pairs)
             gauntlet = try? parts.decode(Score.self, forKey: .gauntlet)
         }
     }
@@ -140,6 +146,22 @@ final class Progress {
         return isBest
     }
 
+    // False Flag
+    var pairs: Score? { saved.pairs }
+    var flawlessPairs: Bool { saved.cleanPairs }
+    /// Returns true when this is a new best.
+    @discardableResult
+    func record(pairs score: Score) -> Bool {
+        let old = saved.pairs, isBest = old.map { score.total < $0.total } ?? true
+        if score.mistakes == 0 { saved.cleanPairs = true }
+        if isBest { saved.pairs = score }
+        // Its stamp shows the best time, as that of a level does.
+        stampWhatIsDue(again: isBest && old != nil ? [Stamp.spotter] : [])
+        return isBest
+    }
+    /// Look-alikes told apart since the last mistake.
+    func ran(_ run: Int) { var now = done; now.run = run; stampWhatIsDue(now) }
+
     // The Gauntlet
     var gauntlet: Score? { saved.gauntlet }
     /// What is still to be done before it opens, or nil once it is open.
@@ -166,11 +188,15 @@ final class Progress {
         Stamp.Done(
             painted: saved.painted, known: knownCount, designs: saved.designs.count,
             best: Dictionary(uniqueKeysWithValues: Difficulty.allCases.compactMap { d in best(d).map { (d, $0) } }),
-            routes: Set(saved.routes.keys), cleanRoutes: saved.cleanRoutes, gauntlet: gauntlet != nil)
+            routes: Set(saved.routes.keys), cleanRoutes: saved.cleanRoutes, pairs: pairs != nil, gauntlet: gauntlet != nil)
     }
     /// The time to go on a stamp, if it is one that shows a best time.
     func best(_ s: Stamp) -> Score? {
-        s.id == Stamp.prize ? gauntlet : Difficulty.allCases.first { $0.stamp == s.id }.flatMap { best($0) } ?? saved.routes[s.id]
+        switch s.id {
+        case Stamp.prize: gauntlet
+        case Stamp.spotter: pairs
+        default: Difficulty.allCases.first { $0.stamp == s.id }.flatMap { best($0) } ?? saved.routes[s.id]
+        }
     }
     /// The day each stamp was earned. See `Saved.stamps`.
     var stamps: [String: String] { saved.stamps }
@@ -180,9 +206,6 @@ final class Progress {
 
     func sawPassport() { if !freshStamps.isEmpty { saved.fresh = [] }; news = [] }
     func sawNews() { news = [] }
-    /// Look-alikes told apart since the last miss.
-    func ran(_ run: Int) { var now = done; now.run = run; stampWhatIsDue(now) }
-
     /// `again` are stamps the reader has already, which are stamped anew.
     private func stampWhatIsDue(_ now: Stamp.Done? = nil, again: [String] = []) {
         let new = again + Stamp.due(now ?? done).filter { stamps[$0] == nil }

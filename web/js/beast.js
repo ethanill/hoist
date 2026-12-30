@@ -8,7 +8,7 @@ const parts = {};
 const names = [...'abcd'].flatMap(n => [`top-${n}`, `low-${n}`]).concat('eye-l', 'eye-r', 'pupil', 'twill', 'fur');
 let ready, all = false;
 /** Fetches the parts, and those of the bite, which has to be there at once when it is wanted. */
-const fetched = () => ready ??= Promise.all([...names, 'wall-top', 'wall-low', 'frame'].map(n => {
+export const fetched = () => ready ??= Promise.all([...names, 'wall-top', 'wall-low', 'frame'].map(n => {
   const i = parts[n] = new Image();
   i.src = `data/gauntlet/${n}.webp`;
   return i.decode();

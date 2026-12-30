@@ -121,3 +121,35 @@ function body(p, j, k, i, x, t) {
   const sway = strokes[i].loose * k ** 1.4 * 0.075;
   return [p[0] + dx + sway * sin(t * 2.3 - j * 0.9 + i) * 0.8, p[1] + dy + sway * sin(t * 2.9 - j * 1.1 + i * 1.7)];
 }
+
+// Two of them, raising a pair of flags
+
+/** The ribbons that trail along the ground. Where there is no ground to see, they would only draw a line where it was. */
+export const TRAILS = [4, 6];
+/** There is not the time for a whole flag's worth of hauling, so it is the last two pulls of it, a little quicker than in the opening. The second is home well before its time is out. */
+const FROM = PULLS - 2, PACE = 0.50, START = 0.22, UP = START + 1.58 * PACE, LANDED = UP + 0.58;
+/** The second of them is this far behind the first. */
+const BEHIND = 0.12;
+/** When the flag of the first, or the `second`, has dried into the real one. */
+export const dried = second => LANDED + 0.48 + (second ? BEHIND : 0);
+
+/**
+ * What there is to see of one of them after `t` seconds: a figure at the foot of a pole that is as tall as its `cell`, and a small flag on its way up.
+ * At the top the wind takes the flag to where it belongs, and lets it settle there. `cell` and `flag` are { x, y, w, h }.
+ * The `second` is no copy of the first. It stands a little further along, a moment behind, and pulls with the other hand.
+ */
+export function scene(t, cell, flag, second) {
+  if (second) t -= BEHIND;
+  const unit = Math.min(cell.h * 0.42, cell.w * 0.35), ground = cell.y + cell.h * 0.985, pole = cell.x + cell.w * (second ? 0.45 : 0.37);
+  const k = Math.min(0.62, cell.w * 0.56 / flag.w), top = cell.y + cell.h * 0.04, x = FROM + (t - START) / PACE;
+  // The flag goes as far as the hands do, where there is room.
+  const climb = Math.min(unit, ground - unit * 0.10 - top - flag.h * k);
+  // It feels each pull, but there is weight to it, and it never quite stops between two.
+  const up = clamp((raised(x) - raised(FROM)) / (1 - raised(FROM))) * 0.35 + smooth(START, UP + 0.10, t) * 0.65, away = smooth(UP - 0.24, LANDED, t);
+  const to = (a, b) => a + (b - a) * away;
+  return {
+    since: t, x: second ? x - 1 : x, unit, foot: [pole - POLE * unit, ground], tall: (ground - cell.y) / unit,
+    flag: { x: to(pole, flag.x), y: to(top + climb * (1 - up), flag.y), w: to(flag.w * k, flag.w), h: to(flag.h * k, flag.h) },
+    drawn: smooth(0.10, 0.36, t), gone: smooth(UP, LANDED, t), paint: smooth(0.10, 0.50, t), dry: smooth(LANDED - 0.40, LANDED + 0.48, t),
+  };
+}

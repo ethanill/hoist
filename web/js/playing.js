@@ -3,22 +3,37 @@ import { cloth } from './art.js';
 import { h, iconButton, wait } from './dom.js';
 import { anyFlag, clears, turn } from './passage.js';
 import { progress } from './progress.js';
-import { clock } from './round.js';
+import { clock, total } from './round.js';
 
-/** A clock that starts once the page can be seen, from `gone` seconds. It can stop for a while and go on again. */
-export function stopwatch(gone = 0) {
-  let since = Math.max(performance.now(), clears);
+/**
+ * A clock that starts once the page can be seen. It can stop for a while and go on again. With a `limit` it counts down from there, as in The Gauntlet:
+ * each of `mistakes()` takes ten seconds off it, and `late` is called if it runs out.
+ */
+export function stopwatch({ limit, mistakes, late } = {}) {
+  let since = Math.max(performance.now(), clears), gone = 0;
   const now = () => gone + (since === null ? 0 : Math.max(0, performance.now() - since) / 1000);
-  const el = h('span.time', { role: 'timer', 'aria-label': 'Time' }, clock(gone));
-  const ticker = setInterval(() => { el.textContent = clock(now()); }, 200);
+  const left = () => Math.max(0, limit - total({ seconds: now(), mistakes: mistakes() }));
+  const el = h('span.time', { role: 'timer', 'aria-label': limit ? 'Time left' : 'Time' });
+  const ticker = setInterval(tick, 200);
+  function tick() {
+    el.textContent = clock(limit ? Math.ceil(left()) : now());
+    if (!limit) return;
+    el.classList.toggle('near', left() <= 30);
+    if (since !== null && !left()) { clearInterval(ticker); late(); }
+  }
+  tick();
   return {
     el,
     get seconds() { return now(); },
+    get ranOut() { return !!limit && !left(); },
     pause() { gone = now(); since = null; },
     resume() { since ??= performance.now(); },
     stop() { clearInterval(ticker); },
   };
 }
+
+/** What a mistake does to the clock, which runs the other way in The Gauntlet. */
+export const penalty = relay => ` ${relay ? '\u2212' : '+'}10\u00a0seconds`;
 
 /** The bar of a game that fills the page, with the way out of it. */
 export const playBar = (out, ...rest) => h('header.play', null, iconButton('close', 'Leave the game', out), ...rest);
@@ -43,16 +58,16 @@ export function warn({ el, title = 'Leave this round?', text = 'This round will 
 }
 
 /**
- * Ends a round of Flaggle or Orienteering. `code` is the last flag, or missing when too many mistakes ended the round. That has no score, and no
- * painting either, which is for a round that was won.
+ * Ends a round. `code` is the last flag, or missing when it was lost. That has no score, and no painting either, which is for a round that was won.
  * `stop` puts away whatever is running, `pause` is how long the last flag is on show, `record` saves a score and says whether it is a new best, and
- * `show(round, { s, best, opens })` fills the page with the results. For `relay`, see `gamePage`. It is given `map` along with the round.
+ * `show(round, { s, best, opens })` fills the page with the results. With `seen`, they wait for that instead, until the reader asks for them.
+ * For `relay`, see `gamePage`. It is given `map` along with the round.
  */
-export async function conclude({ el, relay, round, watch, stop, pause, record, show, map }, code) {
+export async function conclude({ el, relay, round, watch, stop, pause, seen, record, show, map }, code) {
   const { seconds } = watch, won = code !== undefined, flag = won ? cloth.country(code) : null;
-  const s = won && !relay ? { seconds, mistakes: round.mixups.length } : null, shut = progress.locked, best = !!s && record(s);
+  const s = won && !relay ? { seconds, mistakes: round.mistakes } : null, shut = progress.locked, best = !!s && record(s);
   stop();
-  await wait(won ? pause : 0.9);
+  await (seen ?? wait(won ? pause : 0.9));
   if (relay) return relay.end(round, seconds, flag, map);
   const swap = () => show(round, { s, best, opens: shut && !progress.locked });
   if (won && el.isConnected && !el.hidden) turn({ flag, swap }); else swap();

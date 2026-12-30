@@ -2,10 +2,8 @@ import SwiftUI
 
 /// A small book with a stamp for each thing achieved in the games.
 struct PassportView: View {
-    /// Shown on top of another page, and so in need of a way to close it.
-    var onTop = false
-    /// Goes back to the page it was opened from.
-    let close: () -> Void
+    /// Closes it, when it is on top of another page. In the Games tab the back button does.
+    var close: (() -> Void)?
 
     @Environment(Progress.self) private var progress
     @Environment(\.accessibilityReduceMotion) private var still
@@ -111,9 +109,8 @@ struct PassportView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) { PageTitle("Passport") }
-            if onTop { ToolbarItem(placement: .cancellationAction) { Button("Done") { Passage.turn(to: close) } } }
+            if let close { ToolbarItem(placement: .cancellationAction) { Button("Done") { Passage.turn(to: close) } } }
         }
-        .background { if !onTop { BackButton { Passage.turn(keepsTabs: true, to: close) } } }
         .sensoryFeedback(.impact(weight: .heavy), trigger: thumps)
         .sensoryFeedback(.impact(weight: .light), trigger: at) { _, _ in opened }
         .sensoryFeedback(.selection, trigger: chosen)
@@ -333,25 +330,6 @@ struct PassportView: View {
     }
 }
 
-/// Gives the back button of a page something else to do. Swiping back from the edge is left as it is.
-private struct BackButton: UIViewControllerRepresentable {
-    let action: () -> Void
-
-    func makeUIViewController(context: Context) -> Hook { Hook() }
-    func updateUIViewController(_ hook: Hook, context: Context) { hook.action = action }
-
-    final class Hook: UIViewController {
-        var action: () -> Void = {}
-
-        override func viewWillAppear(_ animated: Bool) {
-            super.viewWillAppear(animated)
-            var page: UIViewController = self
-            while let up = page.parent, !(up is UINavigationController) { page = up }
-            page.navigationItem.backAction = UIAction { [weak self] _ in self?.action() }
-        }
-    }
-}
-
 /// How the pages lie when the book is open at a place, which is counted in pages. A page turns about the fold: first its front
 /// lifts, and then its back comes down on the other side.
 enum Fold {
@@ -410,7 +388,7 @@ private struct Across: ViewModifier, Animatable {
 /// Tells the reader about new stamps.
 struct StampNotice: View {
     let ids: [String]
-    /// The name of a map that was finished without a mistake. Its ribbon goes across the foot of the stamps, or is there by itself when
+    /// The name of a map or a game that was finished without a mistake. Its ribbon goes across the foot of the stamps, or is there by itself when
     /// there are none.
     var flawless: String?
 
@@ -481,7 +459,7 @@ private struct StampNews: ViewModifier {
                 try? await Task.sleep(for: .seconds(6))
                 if !Task.isCancelled { withAnimation(.easeIn(duration: 0.26)) { showing = [] } }
             }
-            .fullScreenCover(isPresented: $passport) { NavigationStack { PassportView(onTop: true) { passport = false } } }
+            .fullScreenCover(isPresented: $passport) { NavigationStack { PassportView { passport = false } } }
     }
 }
 

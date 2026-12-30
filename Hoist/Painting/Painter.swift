@@ -43,7 +43,7 @@ final class Painter: @unchecked Sendable {
     struct Frame {
         var view = SIMD2<Float>(), origin = SIMD2<Float>(), size = SIMD2<Float>()
         var time: Float = 0, head: Float = 0, tail: Float = -1, gust: Float = 1, dark: Float = 0, pixel: Float = 1, margin: Float = 0,
-            seed: Float = 0
+            seed: Float = 0, dry: Float = 0
     }
 
     /// The brush has passed everything once `head` gets here, and all has blown away once `tail` does.
@@ -67,7 +67,7 @@ final class Painter: @unchecked Sendable {
 }
 
 /// One flag's colours, and the particular strokes it is painted with. The same flag always gets the same strokes.
-final class FlagPaint {
+final class FlagPaint: @unchecked Sendable {
     static let dropCount = 34
     let art: MTLTexture
     let strokes, drops: MTLBuffer
@@ -80,9 +80,10 @@ final class FlagPaint {
     /// Very long and nearly square flags are painted a little nearer the usual shape.
     static func aspect(_ real: Double) -> Double { min(max(real, 1.3), 1.85) }
 
-    init?(_ image: CGImage, seed: UInt64, painter: Painter) {
+    /// `fine` is for a flag that is to dry into the real one, and has to be as sharp.
+    init?(_ image: CGImage, seed: UInt64, fine: Bool = false, painter: Painter) {
         aspect = Self.aspect(Double(image.width) / Double(image.height))
-        guard let art = Self.texture(image, painter) else { return nil }
+        guard let art = Self.texture(image, fine ? 2 : 1, painter) else { return nil }
         self.art = art
 
         var rng = Seeded(seed)
@@ -117,8 +118,8 @@ final class FlagPaint {
         (self.strokes, self.drops, strokeCount) = (s, d, strokes.count)
     }
 
-    private static func texture(_ image: CGImage, _ painter: Painter) -> MTLTexture? {
-        let w = 512, h = 320
+    private static func texture(_ image: CGImage, _ scale: Int, _ painter: Painter) -> MTLTexture? {
+        let w = 512 * scale, h = 320 * scale
         guard
             let c = CGContext(
                 data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,

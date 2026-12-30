@@ -123,7 +123,7 @@ struct Flashcards: View {
             .paperPage()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Done") { Passage.turn { dismiss() } } }
                 ToolbarItem(placement: .principal) {
                     GameTitle("Name That Flag", "\(progress.learningCount) learning, \(progress.knownCount) known")
                 }
@@ -146,108 +146,6 @@ struct Flashcards: View {
         }
         card = pool.randomElement()!
         turned = false
-    }
-}
-
-/// False Flag: two flags that look alike, one name. The answer always comes with the way to tell them apart.
-struct LookAlikeQuiz: View {
-    @Environment(Progress.self) private var progress
-    @Environment(\.dismiss) private var dismiss
-    @State private var deck = LookAlike.all.shuffled()
-    @State private var i = 0
-    @State private var right = 0
-    /// How many were right since the last miss.
-    @State private var run = 0
-    @State private var picked: String?
-    @State private var order: [String] = []
-    @State private var asked = ""
-
-    private var pair: LookAlike { deck[i] }
-
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 20) {
-                if !asked.isEmpty { Suspects(flags: order, asked: asked, picked: picked, pick: pick) } else { Spacer() }
-                Button("Next pair") {
-                    i = (i + 1) % deck.count; ask()
-                }
-                .buttonStyle(FilledButton())
-                .disabled(picked == nil)
-            }
-            .foregroundStyle(Theme.ink)
-            .padding(20)
-            .frame(maxWidth: 680)
-            .frame(maxWidth: .infinity)
-            .paperPage()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-                ToolbarItem(placement: .principal) {
-                    GameTitle("False Flag", "\(right) right, pair \(i + 1) of \(deck.count)")
-                }
-            }
-            .onAppear { if order.isEmpty { ask() } }
-        }
-    }
-
-    private func ask() {
-        picked = nil
-        order = [pair.a, pair.b].shuffled()
-        asked = order.randomElement()!
-    }
-
-    private func pick(_ code: String) {
-        guard picked == nil else { return }
-        picked = code
-        guard code == asked else { return run = 0 }
-        right += 1
-        run += 1
-        progress.ran(run)
-    }
-}
-
-/// Two flags and one name. Once one of them is picked, it says how to tell them apart.
-struct Suspects: View {
-    let flags: [String], asked: String, picked: String?
-    let pick: (String) -> Void
-
-    var body: some View {
-        VStack(spacing: 20) {
-            Text("Which one is \(Atlas.shared[asked].spokenName)?")
-                .font(.bodoni(38, relativeTo: .largeTitle))
-                .multilineTextAlignment(.center)
-                .padding(.top, 16)
-            Spacer(minLength: 0)
-            ForEach(flags, id: \.self) { code in
-                Button {
-                    pick(code)
-                } label: {
-                    VStack(spacing: 8) {
-                        FlagCanvas(drawing: Atlas.shared.drawing(code))
-                            .frame(maxHeight: 170)
-                            .opacity(picked == nil || code == asked ? 1 : 0.35)
-                        HStack(spacing: 6) {
-                            if picked != nil {
-                                Image(systemName: code == asked ? "checkmark" : "xmark").accessibilityHidden(true)
-                                Text(Atlas.shared[code].spokenName)
-                            }
-                        }
-                        .font(.headline)
-                        .foregroundStyle(code == asked ? Theme.right : Theme.haze)
-                        .frame(height: 22)
-                    }
-                }
-                .buttonStyle(.plain)
-                .allowsHitTesting(picked == nil)  // .disabled would wash out the right answer
-                .accessibilityLabel(picked == nil ? FlagWords.describe(code) : Atlas.shared[code].spokenName)
-            }
-            Text(picked == nil ? " " : (picked == asked ? "Yes! " : "Caught out. ") + (LookAlike.tell(flags[0], flags[1]) ?? ""))
-                .font(.body)
-                .multilineTextAlignment(.center)
-                .frame(minHeight: 72, alignment: .top)
-            Spacer(minLength: 0)
-        }
-        .sensoryFeedback(trigger: picked) { _, new in new == nil ? nil : new == asked ? .success : .error }
     }
 }
 

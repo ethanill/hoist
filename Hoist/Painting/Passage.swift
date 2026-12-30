@@ -3,7 +3,7 @@ import UIKit
 
 /// Goes to another page by painting it, or by biting. A brush crosses the old page leaving a flag on clean paper,
 /// and the wind takes the flag off again to show the new page. Moves forward are painted,
-/// and so is leaving the passport. Going back is immediate everywhere else, and nothing here ever gets in the way of a touch.
+/// and so is leaving a game or the passport. Going back is immediate everywhere else, and nothing here ever gets in the way of a touch.
 @MainActor
 enum Passage {
     private(set) static var window: UIWindow?
@@ -49,17 +49,17 @@ enum Passage {
         Overlay.swap(page)
     }
 
-    /// The way into The Gauntlet. The beast on the old page opens wide, fangs shut over everything from above and below, and they part on
-    /// the new page.
-    static func bite(to page: @escaping () -> Void) {
+    /// The way into The Gauntlet, and out of a run that was lost. Fangs shut over everything from above and below, and they part on the new
+    /// page. `gape` is how long the beast on the old page has to open wide first, where there is one.
+    static func bite(gape: Double = 0.26, to page: @escaping () -> Void) {
         guard !UIAccessibility.isReduceMotionEnabled, window == nil, let old = Overlay.pages, let scene = old.windowScene else {
             return page()
         }
-        clears = .now + BiteView.length
+        clears = .now + gape + BiteView.length
         let over = Overlay(over: scene, touches: true), jaws = BiteView(frame: old.bounds)
         window = over
         over.show(jaws)
-        jaws.run {
+        jaws.run(after: gape) {
             Overlay.swap(page)
         } parting: {
             over.isUserInteractionEnabled = false
@@ -137,9 +137,9 @@ private final class PassageView: UIView {
 /// Two walls of fangs that meet in the middle.
 private final class BiteView: UIView {
     private let throat = UIView(), walls = [UIView(), UIView()]
-    private static let gape = 0.26, snap = 0.19, held = 0.45, part = 0.52
-    /// How long it is before the new page can be seen.
-    static let length = gape + snap + held + part * 0.6
+    private static let snap = 0.19, held = 0.45, part = 0.52
+    /// How long it is from when they start to shut until the new page can be seen.
+    static let length = snap + held + part * 0.6
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -169,10 +169,10 @@ private final class BiteView: UIView {
         CGAffineTransform(translationX: 0, y: walls[i].bounds.height * (i == 0 ? -1.01 : 1.01))
     }
 
-    func run(shut: @escaping () -> Void, parting: @escaping () -> Void, done: @escaping () -> Void) {
+    func run(after gape: Double, shut: @escaping () -> Void, parting: @escaping () -> Void, done: @escaping () -> Void) {
         let thud = UIImpactFeedbackGenerator(style: .heavy)
         thud.prepare()
-        UIView.animate(withDuration: 0.15, delay: Self.gape + 0.06) { self.throat.alpha = 1 }
+        UIView.animate(withDuration: 0.15, delay: gape + 0.06) { self.throat.alpha = 1 }
         let close = UIViewPropertyAnimator(duration: Self.snap, controlPoint1: CGPoint(x: 0.6, y: 0), controlPoint2: CGPoint(x: 1, y: 0.7))
         { self.walls.forEach { $0.transform = .identity } }
         close.addCompletion { [self] _ in
@@ -193,7 +193,7 @@ private final class BiteView: UIView {
                 open.startAnimation()
             }
         }
-        close.startAnimation(afterDelay: Self.gape)
+        close.startAnimation(afterDelay: gape)
     }
 
     private static let gum = UIColor(red: 0.012, green: 0.024, blue: 0.04, alpha: 1)

@@ -20,7 +20,7 @@ extension Gauntlet.Leg {
         switch self {
         case .flaggle: "matched";
         case .map: "planted";
-        case .pairs: "right"
+        case .pairs: "spotted"
         }
     }
     var tried: String {
@@ -128,7 +128,7 @@ struct GauntletHome: View {
                 .accessibilityAddTraits(.isHeader)
                 .shadow(color: .black.opacity(0.5), radius: 3, y: 3)
             VStack(spacing: 1) {
-                Text("Three rounds, one clock, ten chances.")
+                Text("Three rounds, ten chances. Tick tock.")
                 if let best = progress.gauntlet {
                     Text("Best \(best.total.clock)").monospacedDigit().accessibilityLabel("Cleared. Best \(best.total.clock)")
                 } else {
@@ -295,14 +295,15 @@ struct GauntletGame: View {
         }
         .background(Theme.paper.ignoresSafeArea())
         .warnsBeforeLeaving(
-            $asking, "Leave The Gauntlet?", "This run will be lost, and the next one starts from round one.", restart: again
-        ) { dismiss() }
+            $asking, "Leave The Gauntlet?", text: "This run will be lost, and the next one starts from round one.", restart: again,
+            leave: quit
+        )
     }
 
     private static func begin() -> Gauntlet {
         var run = Gauntlet()
         for i in 0..<min(2, max(0, UserDefaults.standard.integer(forKey: "leg") - 1)) {
-            run.end(.init(sheet: [], got: [25, 10][i], mistakes: [4, 1][i]), at: [372, 451][i])
+            run.end(.init(sheet: [], got: [25, 10][i], mistakes: [4, 1][i]), at: [272, 79][i])
         }
         return run
     }
@@ -310,20 +311,27 @@ struct GauntletGame: View {
     @ViewBuilder private func round(_ leg: Gauntlet.Leg) -> some View {
         let mine = turn
         // The end of a round comes a moment after its last flag, and there may be a new run by then.
-        let relay = Relay(seconds: run.seconds, left: run.left, of: Gauntlet.chances, leave: { asking = true }) {
+        let relay = Relay(time: leg.time, left: run.left, of: Gauntlet.chances, leave: { asking = true }) {
             if mine == turn { end($0, $1) }
         }
         switch leg {
         case .flaggle: FlaggleGame(difficulty: .hard, relay: relay, browse: browse)
         case .map: OrienteeringGame(region: run.region, relay: relay, browse: browse)
-        case .pairs: PairsGame(relay: relay).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        case .pairs: FalseFlagGame(relay: relay, held: asking, browse: browse)
         }
     }
 
-    /// A round is over. It has been painted over already if it was won.
+    /// A round is over. One that was won has been painted over already. One that was lost ends the run, in the jaws of the beast.
     private func end(_ round: Gauntlet.Ended, _ seconds: Double) {
         asking = false
-        run.end(round, at: seconds)
+        var ended = run
+        ended.end(round, at: seconds)
+        if ended.isLost {
+            title = ended.isLate ? "Out of time" : "Out of chances"
+            // The round stays as it is until the fangs have shut on it.
+            return Passage.bite(gape: 0) { withAnimation { (run, over) = (ended, true) } }
+        }
+        run = ended
         if let score = run.score {
             let before = progress.gauntlet
             isBest = progress.record(gauntlet: score)
@@ -331,13 +339,12 @@ struct GauntletGame: View {
             stamps = progress.news
             progress.sawNews()
             over = true
-        } else if run.isLost {
-            title = "Out of chances"
-            withAnimation { over = true }
         } else {
             paused = true
         }
     }
+
+    private func quit() { Passage.turn { dismiss() } }
 
     private func again() {
         Passage.turn {
@@ -350,12 +357,13 @@ struct GauntletGame: View {
     // MARK: Between rounds
 
     private var pause: some View {
-        ScrollView {
+        let time = (run.next?.time ?? 0).clock
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(run.rounds.count == 1 ? "One down, two\u{a0}to\u{a0}go" : "Two down, one\u{a0}to\u{a0}go")
                     .font(.bodoni(46, relativeTo: .largeTitle)).fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text("The clock has stopped. Take a breath.").padding(.top, 10)
+                Text("Take a breath. You get \(time) for the next one.").padding(.top, 10)
                 HStack(spacing: 16) {
                     Pips(left: run.left, of: Gauntlet.chances, scale: 2)
                     Text(run.left == 1 ? "1 chance left" : "\(run.left) left").fontWeight(.semibold)
@@ -377,8 +385,7 @@ struct GauntletGame: View {
             HStack {
                 LeaveButton { asking = true }
                 Spacer()
-                Text(run.seconds.clock).font(.title2.weight(.medium)).monospacedDigit()
-                    .accessibilityLabel("Time so far: \(run.seconds.clock)")
+                Text(time).font(.title2.weight(.medium)).monospacedDigit().accessibilityLabel("Time for the next round: \(time)")
             }
             .foregroundStyle(Theme.ink)
             .padding(.leading, 8)
@@ -404,8 +411,8 @@ struct GauntletGame: View {
         return RoundResult(
             title: title, how: how, sheets: sheets, stamps: stamps,
             map: planted.isEmpty ? nil : FinishedMap(region: run.region, sheet: planted),
-            browse: browse, again: again
-        ) { dismiss() }
+            browse: browse, again: again, done: quit
+        )
     }
 
     private var how: Text {
@@ -413,76 +420,6 @@ struct GauntletGame: View {
             return Text("Round \(run.last?.number ?? "") got you, with \(run.got) of \(Gauntlet.flags) flags done. Go again?")
         }
         return RoundResult.how(score, then: title == "New best time!" ? " Your fastest run yet." : "")
-    }
-}
-
-/// The last round: ten pairs, with the clock stopped while the reader is told how to tell them apart.
-private struct PairsGame: View {
-    let relay: Relay
-    @State private var round: PairRound
-    /// What had gone by when the clock last stopped, and when it started again.
-    @State private var seconds: Double
-    @State private var since: Date? = max(.now, Passage.clears)
-    @State private var i = 0
-    /// The end has been painted, or is about to be.
-    @State private var leaving = false
-
-    init(relay: Relay) {
-        self.relay = relay
-        _round = State(initialValue: PairRound(limit: relay.left))
-        _seconds = State(initialValue: relay.seconds)
-    }
-
-    var body: some View {
-        let q = round.questions[i], picked = round.picked.count > i ? round.picked[i] : nil
-        VStack(spacing: 12) {
-            header
-            Suspects(flags: q.flags, asked: q.asked, picked: picked, pick: pick).id(i)
-            Button(round.isLost ? "See how it went" : i == round.questions.count - 1 ? "Finish" : "Next pair", action: next)
-                .buttonStyle(FilledButton())
-                .disabled(picked == nil)
-        }
-        .foregroundStyle(Theme.ink)
-        .padding([.horizontal, .bottom], 20)
-        .frame(maxWidth: 680)
-        .frame(maxWidth: .infinity)
-    }
-
-    private var header: some View {
-        HStack(spacing: 14) {
-            LeaveButton(leave: relay.leave)
-            VStack(alignment: .leading, spacing: -1) {
-                GameClock(before: seconds, since: since)
-                Text("\(i + 1) of \(round.questions.count)").font(.caption).foregroundStyle(Theme.haze)
-                    .accessibilityLabel("Pair \(i + 1) of \(round.questions.count)")
-            }
-            .monospacedDigit()
-            .fixedSize()
-            Spacer()
-            Chances(left: round.limit - round.mistakes, of: relay.of)
-        }
-        .padding(.leading, -14)
-        .frame(minHeight: 50)
-    }
-
-    private func pick(_ flag: String) {
-        guard round.picked.count == i else { return }
-        seconds += max(0, since.map { Date.now.timeIntervalSince($0) } ?? 0)
-        since = nil
-        round.pick(flag)
-    }
-
-    private func next() {
-        guard !leaving else { return }
-        if round.isLost || round.isOver {
-            leaving = true
-            let ended = Gauntlet.Ended(round)
-            // Only a round that was won is painted.
-            if round.isLost { relay.done(ended, seconds) } else { Passage.turn { relay.done(ended, seconds) } }
-        } else {
-            i += 1
-            since = .now
-        }
     }
 }
 

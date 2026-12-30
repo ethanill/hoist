@@ -9,9 +9,13 @@ const isObject = o => !!o && typeof o === 'object' && !Array.isArray(o), list = 
 // fresh: stamps that have not been seen in the passport yet.
 // flawless: the levels that have been finished without a mistake, whether or not that was the best time.
 // routes: the best score on each map of Orienteering. cleanRoutes: the maps that have been finished without a mistake.
+// pairs: the best score in False Flag. cleanPairs: whether it has been finished without a mistake.
 // gauntlet: the best score in The Gauntlet.
 // came: a fingerprint of the progress last brought from the old address, which may be handed over again and again.
-const nothing = { painted: [], boxes: {}, best: {}, designs: [], stamps: null, fresh: [], flawless: [], routes: {}, cleanRoutes: [], gauntlet: null };
+const nothing = {
+  painted: [], boxes: {}, best: {}, designs: [], stamps: null, fresh: [], flawless: [], routes: {}, cleanRoutes: [], pairs: null, cleanPairs: false,
+  gauntlet: null,
+};
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }; // no storage, or damaged
 let saved = mend(read());
 
@@ -25,7 +29,8 @@ export function mend(more) {
   kept.boxes = some(kept.boxes, Number.isInteger);
   kept.designs = list(kept.designs).filter(r => text(r?.layout) && text(r.colours));
   kept.stamps = isObject(kept.stamps) ? some(kept.stamps, text) : null;
-  kept.gauntlet = score(kept.gauntlet) ? kept.gauntlet : null;
+  for (const k of ['pairs', 'gauntlet']) if (!score(kept[k])) kept[k] = null;
+  kept.cleanPairs = kept.cleanPairs === true;
   return kept;
 }
 
@@ -75,6 +80,22 @@ export const progress = {
     return isBest;
   },
 
+  // False Flag
+  get pairs() { return saved.pairs; },
+  get flawlessPairs() { return saved.cleanPairs; },
+  /** True when this is a new best. */
+  recordPairs(score) {
+    const old = saved.pairs, isBest = !old || total(score) < total(old);
+    if (score.mistakes === 0) saved.cleanPairs = true;
+    if (isBest) saved.pairs = score;
+    keep();
+    // Its stamp shows the best time, as that of a level does.
+    stampWhatIsDue({}, isBest && old ? ['spotter'] : []);
+    return isBest;
+  },
+  /** Look-alikes told apart since the last mistake. */
+  ran(run) { stampWhatIsDue({ run }); },
+
   // The Gauntlet
   get gauntlet() { return saved.gauntlet; },
   /** What is still to be done before it opens, or null once it is open. */
@@ -100,16 +121,16 @@ export const progress = {
 
   // The passport
   get done() {
-    const { painted, designs, best, routes, cleanRoutes, gauntlet } = saved;
-    return { painted, known: this.known, designs: designs.length, best, routes: Object.keys(routes), cleanRoutes, gauntlet: !!gauntlet };
+    const { painted, designs, best, routes, cleanRoutes, pairs, gauntlet } = saved;
+    return {
+      painted, known: this.known, designs: designs.length, best, routes: Object.keys(routes), cleanRoutes, pairs: !!pairs, gauntlet: !!gauntlet,
+    };
   },
   get stamps() { return saved.stamps ?? {}; },
   /** The time to go on a stamp, if it is one that shows a best time. */
-  stamped: id => (id === 'prize' ? saved.gauntlet : saved.best[id] ?? saved.routes[id]) ?? null,
+  stamped: id => ({ prize: saved.gauntlet, spotter: saved.pairs })[id] ?? saved.best[id] ?? saved.routes[id] ?? null,
   get fresh() { return saved.fresh; },
   sawPassport() { if (saved.fresh.length) { saved.fresh = []; keep(); } },
-  /** Look-alikes told apart since the last miss. */
-  ran(run) { stampWhatIsDue({ run }); },
   /**
    * Adds progress brought from the site's old address, keeping the better of the two. Call once the flags are loaded, and
    * before `openPassport`. It comes by way of a link, so nothing is taken from it that this site could not have saved itself.

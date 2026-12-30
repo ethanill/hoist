@@ -12,7 +12,7 @@ struct RoundResult: View {
     let how: Text
     let sheets: [Sheet]
     var stamps: [String] = []
-    /// The name of a map with no mistakes on it.
+    /// The name of a map or a game with no mistakes in it.
     var flawless: String?
     /// The Gauntlet has opened with this round.
     var opens = false
@@ -34,7 +34,7 @@ struct RoundResult: View {
                 .paperPage()
                 .withoutBar()
                 .navigationDestination(for: FlagStep.self) { FlagStepPage(step: $0, path: $reading) }
-                .fullScreenCover(isPresented: $passport) { NavigationStack { PassportView(onTop: true) { passport = false } } }
+                .fullScreenCover(isPresented: $passport) { NavigationStack { PassportView { passport = false } } }
         }
     }
 
@@ -58,18 +58,22 @@ struct RoundResult: View {
 }
 
 extension RoundResult {
-    /// After a round of Flaggle, or of Orienteering `on` a map. There is no score when too many mistakes ended it.
+    /// After a round of one game, which for Orienteering is `on` a map. There is no score when too many mistakes ended it. `flawless` is what
+    /// to say had no mistakes in it. A pair in False Flag is only shown once, so not all of them may have been got by the end.
     init(
-        round: FlaggleRound, ending: Play.Ending, on region: Region? = nil, words: Words,
+        round: some GameRound, ending: Play.Ending, on region: Region? = nil, flawless: String? = nil, words: Words,
         browse: @escaping () -> Void, again: @escaping () -> Void, done: @escaping () -> Void
     ) {
-        let all = round.flags.count
+        let all = round.size, some = "\(round.got) of \(all)"
         self.init(
-            title: ending.score == nil ? "Out of chances" : ending.isBest ? "New best time!" : "All \(all) \(words.done)!",
+            title: ending.score == nil
+                ? "Out of chances"
+                : ending.isBest
+                    ? "New best time!" : round.got == all ? "All \(all) \(words.done)!" : "\(some) \(words.done)",
             how: ending.score.map { Self.how($0, then: ending.isBest ? " \(words.fastest)" : "") }
-                ?? Text("You \(words.done) \(round.matched.count) of \(all) before your chances ran out. Go again?"),
+                ?? Text("You \(words.done) \(some) before your chances ran out. Go again?"),
             sheets: [Sheet(marks: round.sheet, tried: words.said)], stamps: ending.stamps,
-            flawless: ending.score?.mistakes == 0 ? region?.name : nil,
+            flawless: ending.score?.mistakes == 0 ? flawless ?? region?.name : nil,
             opens: ending.opens, map: region.map { FinishedMap(region: $0, sheet: round.sheet) }, browse: browse, again: again, done: done)
     }
 }

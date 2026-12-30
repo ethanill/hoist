@@ -7,7 +7,7 @@ import { go, leave } from './app.js';
 import { flagImage } from './flags.js';
 import { below, beside } from './nameboxes.js';
 import { anyFlag, clears } from './passage.js';
-import { conclude, playBar, stopwatch, warn } from './playing.js';
+import { conclude, penalty, playBar, stopwatch, warn } from './playing.js';
 import { progress } from './progress.js';
 import { results } from './results.js';
 import { levels, Round, timed } from './round.js';
@@ -41,8 +41,8 @@ export function flaggleHome() {
 const roomy = matchMedia('(min-width: 900px) and (min-height: 600px)');
 
 /**
- * One round. As one of several, in The Gauntlet, `relay` has the page to play on, what the clock says as it begins, the chances left of how many,
- * a way out, and `end` for when it is over, won or lost.
+ * One round. As one of several, in The Gauntlet, `relay` has the page to play on, how many seconds it lasts, the chances left of how many, a way out,
+ * and `end` for when it is over, won or lost.
  */
 export function gamePage(id, relay) {
   const el = relay?.el ?? h('main.page.game', { tabindex: '-1' });
@@ -51,7 +51,13 @@ export function gamePage(id, relay) {
   const out = relay?.leave ?? (() => { if (playing) warn({ el, leave: home, stop, again: play }); else home(); });
 
   function play() {
-    const round = new Round(relay ? { ...level, limit: relay.left } : level), watch = stopwatch(relay?.seconds);
+    const round = new Round(relay ? { ...level, limit: relay.left } : level);
+    const watch = stopwatch(relay && { limit: relay.time, mistakes: () => round.mistakes, late() {
+      round.runOut();
+      hold(null);
+      note.textContent = "Time's up.";
+      over();
+    } });
     let held = null;
     [news, playing] = [[], true];
     const done = h('span.done-count'), note = h('span.note', { role: 'status' }), left = h('b', { 'aria-live': 'polite' });
@@ -61,7 +67,7 @@ export function gamePage(id, relay) {
     const names = h('div.lane.names', { role: 'group', 'aria-label': 'Names, A to Z' });
 
     function score() {
-      const chances = round.limit - round.mixups.length;
+      const chances = round.limit - round.mistakes;
       done.replaceChildren(`${round.matched.size} of ${round.flags.length}`, h('span', null, ' matched'));
       left.textContent = chancesLeft(chances);
       left.classList.toggle('near', chances <= 2);
@@ -213,10 +219,10 @@ export function gamePage(id, relay) {
         close(name);
         if (round.isOver) over(flag.code); else setTimeout(() => close(flag), 650);
       } else {
-        const left = round.limit - round.mixups.length;
-        note.textContent = left === 1 ? 'Last chance, the next mistake ends the round.' : `Not ${label}.${left ? ' +10 seconds' : ''}`;
+        const left = round.limit - round.mistakes;
+        note.textContent = left === 1 ? 'Last chance, the next mistake ends the round.' : `Not ${label}.${left ? penalty(relay) : ''}`;
         // The longest names leave no room for the whole word.
-        if (note.scrollHeight > note.clientHeight + 1) note.textContent = note.textContent.replace(' seconds', 's');
+        if (note.scrollHeight > note.clientHeight + 1) note.textContent = note.textContent.replace(/\sseconds/, 's');
         flag.classList.remove('shake');
         flag.getBoundingClientRect();
         flag.classList.add('shake');

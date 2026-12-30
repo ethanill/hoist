@@ -4,10 +4,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { atlas, load, today, tell } from '../js/atlas.js';
 import { name } from '../js/color.js';
-import { posed, raised, strokes } from '../js/figure.js';
+import { dried, posed, raised, scene, strokes, TRAILS } from '../js/figure.js';
 import { deal, dye, meanings, nameOf, realFlag, shuffle } from '../js/mixer.js';
 import { Seeded } from '../js/random.js';
-import { boardFrames, aToZ, clock, gauntlet, groups, levels, locked, PairRound, Round, route, Run } from '../js/round.js';
+import { boardFrames, aToZ, clock, gauntlet, groups, levels, locked, PairRound, pairs as rules, Round, route, Run } from '../js/round.js';
 import { aimed, arranged, fitted, holster, lines, outlines, placed } from '../js/chart.js';
 import { find } from '../js/search.js';
 import { due, soFar } from '../js/stamps.js';
@@ -205,7 +205,7 @@ test('the games are called the same on the Games page, on their own pages and on
   const code = f => readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), games = code('games'), said = JSON.stringify(atlas.passport);
   assert.deepEqual(atlas.passport.pages, ['Flaggle and The Gauntlet', 'Orienteering: Europe', 'Orienteering: Asia', 'Orienteering: Africa', 'Orienteering: Americas and oceans', 'The other games']);
   assert.deepEqual(atlas.stamps.filter(s => atlas.passport.pages[s.page].startsWith('Orienteering')).map(s => s.id).sort(), [...atlas.regions.map(g => g.id), 'straight', 'world'].sort(), 'a stamp for every map');
-  for (const [name, hash, page] of [['Flaggle', '#/flaggle', 'flaggle'], ['True Colours', '#/learn', 'learn'], ['Name That Flag', '#/learn/cards', 'learn'], ['False Flag', '#/learn/pairs', 'learn'], ['New Nation', '#/generator', 'generator'], ['The Gauntlet', '#/gauntlet', 'gauntlet']]) {
+  for (const [name, hash, page] of [['Flaggle', '#/flaggle', 'flaggle'], ['True Colours', '#/learn', 'learn'], ['Name That Flag', '#/learn/cards', 'learn'], ['False Flag', '#/learn/pairs', 'pairs'], ['New Nation', '#/generator', 'generator'], ['The Gauntlet', '#/gauntlet', 'gauntlet']]) {
     assert.ok(games.includes(`entry('${hash}', '${name}'`), name);
     assert.ok(code(page).includes(`title: '${name}'`), name);
     const id = hash.split('/').pop();
@@ -240,7 +240,9 @@ test('stamps keep to their page and clear of each other and of its title', () =>
     }, []).slice(0, -1);
     return [...half(sorted), ...half(sorted.reverse())];
   };
-  const placed = (s, [x, y, turn], k) => ring(s.marks.filter(m => m.d).flatMap(m => points(m.d))).map(([a, b]) => {
+  // Words may hang below the outline. Those that are bent round a ring are inside it.
+  const words = m => [[-1, -0.7], [1, -0.7], [1, 0], [-1, 0]].map(([x, y]) => [m.x + x * m.wide / 2, m.y + y * m.size]);
+  const placed = (s, [x, y, turn], k) => ring([...s.marks.filter(m => m.d).flatMap(m => points(m.d)), ...s.marks.filter(m => m.t && !m.r).flatMap(words)]).map(([a, b]) => {
     const px = (a - s.w / 2) * k, py = (b - s.h / 2) * k, t = turn * Math.PI / 180;
     return [x + px * Math.cos(t) - py * Math.sin(t), y + px * Math.sin(t) + py * Math.cos(t)];
   });
@@ -331,25 +333,68 @@ test('the top prize is for The Gauntlet, and is taken back from those who won it
 
 test('The Gauntlet opens and plays by the same rules as in the app', () => {
   const g = app.gauntlet;
-  assert.deepEqual([gauntlet.chances, gauntlet.flags, gauntlet.maps, gauntlet.pairs], [g.chances, g.flags, g.maps, g.pairs]);
+  assert.deepEqual([gauntlet.chances, gauntlet.times, gauntlet.flags, gauntlet.maps, gauntlet.pairs], [g.chances, g.times, g.flags, g.maps, g.pairs]);
   assert.deepEqual([false, true].map(hard => g.locked[0].map((_, n) => locked(hard, n))), g.locked);
-  const run = new Run(atlas.regions[0]), ended = (got, mistakes) => ({ sheet: [], got, mistakes });
+  const run = new Run(atlas.regions[0]), ended = (got, mistakes, isLate = false) => ({ sheet: [], got, mistakes, isLate });
   assert.equal(run.next, 0);
   run.end(ended(25, 4), 300);
-  run.end(ended(10, 5), 380);
+  run.end(ended(10, 5), 80);
   assert.deepEqual([run.next, run.left, run.score], [2, 1, null]);
   const lost = Object.assign(new Run(atlas.regions[0]), { rounds: [...run.rounds] });
-  lost.end(ended(3, 1), 400);
+  const late = Object.assign(new Run(atlas.regions[0]), { rounds: [...run.rounds] });
+  late.end(ended(7, 0, true), 90);
+  assert.deepEqual([late.isLate, late.isLost, late.left, late.next, late.score], [true, true, 1, null, null], 'time runs out even with a chance left');
+  lost.end(ended(3, 1), 20);
   assert.deepEqual([lost.isLost, lost.next, lost.score, lost.got], [true, null, null, 38], 'the tenth mistake ends it, even on the last pair');
-  run.end(ended(10, 0), 420);
+  run.end(ended(10, 0), 40);
   assert.deepEqual([run.score, run.next], [{ seconds: 420, mistakes: 9 }, null]);
+});
+
+test('a round that runs out of time is lost, whatever is left of its chances', () => {
+  const round = new Round(route(atlas.regions[0])), pairs = new PairRound({ limit: 9, closest: true }), [flag, other] = round.flags;
+  round.place(flag, flag);
+  for (const r of [round, pairs]) { assert.equal(r.isLost, false); r.runOut(); assert.ok(r.isLost); }
+  assert.equal(round.place(other, other), false, 'it is over');
+  pairs.pick(pairs.questions[0].asked);
+  assert.deepEqual([round.got, round.mistakes, pairs.got, round.sheet.filter(m => m.mark === 'missed').length], [1, 0, 0, 9]);
+});
+
+test('a full round of False Flag has every pair once, in any order', () => {
+  const key = fs => [...fs].sort().join(), all = atlas.pairs.map(p => key([p.a, p.b])).sort(), orders = new Set();
+  assert.deepEqual([rules.count, rules.limit, rules.rest, rules.glimpse], [app.pairs.count, app.pairs.limit, app.pairs.rest, app.pairs.glimpse]);
+  for (let n = 0; n < 100; n++) {
+    const r = new PairRound(), wrong = i => i === 3 || i === 20;
+    assert.deepEqual([r.size, r.limit, new Set(r.questions.map(q => q.asked)).size], [rules.count, rules.limit, rules.count]);
+    assert.deepEqual(r.questions.map(q => key(q.flags)).sort(), all);
+    orders.add(r.questions.map(q => key(q.flags)).join());
+    r.questions.forEach((q, i) => {
+      r.pick(wrong(i) ? q.flags.find(c => c !== q.asked) : q.asked);
+      assert.equal(r.streak, i < 3 ? i + 1 : i < 20 ? i - 3 : i - 20);
+    });
+    assert.deepEqual([r.got, r.mistakes, r.isOver, r.isLost], [rules.count - 2, 2, true, false]);
+  }
+  assert.ok(orders.size > 95);
+});
+
+test('a best time in False Flag is kept and stamped, and stamped again when it is beaten', async () => {
+  globalThis.localStorage = { getItem: () => null, setItem(k, v) { this.last = JSON.parse(v); } };
+  const { progress, onStamps } = await import('../js/progress.js?pairs'), heard = [];
+  progress.openPassport();
+  onStamps(ids => heard.push(ids));
+  assert.deepEqual([progress.pairs, progress.flawlessPairs, progress.stamped('spotter')], [null, false, null]);
+  assert.equal(progress.recordPairs({ seconds: 200, mistakes: 0 }), true);
+  assert.equal(progress.recordPairs({ seconds: 200, mistakes: 1 }), false);
+  assert.equal(progress.recordPairs({ seconds: 150, mistakes: 1 }), true);
+  assert.deepEqual(heard, [['spotter'], ['spotter']]);
+  assert.deepEqual([progress.stamped('spotter'), progress.flawlessPairs], [{ seconds: 150, mistakes: 1 }, true], 'flawless whether or not that was the best time');
+  assert.deepEqual([localStorage.last.pairs, localStorage.last.cleanPairs], [{ seconds: 150, mistakes: 1 }, true]);
 });
 
 test('ten of the closest pairs, and nobody is asked for twice', () => {
   const close = atlas.pairs.filter(p => p.close).map(p => [p.a, p.b].sort().join());
   assert.equal(close.length, 24);
   for (let i = 0; i < 200; i++) {
-    const r = new PairRound(2), other = n => r.questions[n].flags.find(c => c !== r.questions[n].asked), [a, b, c] = r.questions.map(q => q.asked);
+    const r = new PairRound({ limit: 2, closest: true }), other = n => r.questions[n].flags.find(c => c !== r.questions[n].asked), [a, b, c] = r.questions.map(q => q.asked);
     assert.deepEqual([r.questions.length, new Set(r.questions.map(q => q.asked)).size], [10, 10]);
     for (const q of r.questions) assert.ok(q.flags.includes(q.asked) && close.includes([...q.flags].sort().join()));
     for (const f of [a, 'nowhere', other(1)]) r.pick(f);
@@ -373,7 +418,7 @@ test('progress brought from the old address adds to what is here, and nothing el
   const empty = await start({}, 1);
   empty.receive(old);
   const { came, ...rest } = localStorage.last;
-  assert.deepEqual(rest, { ...old, flawless: ['easy'], routes: {}, cleanRoutes: [], gauntlet: null });
+  assert.deepEqual(rest, { ...old, flawless: ['easy'], routes: {}, cleanRoutes: [], pairs: null, cleanPairs: false, gauntlet: null });
   empty.openPassport();
   assert.deepEqual([empty.stamps.hard, 'prize' in empty.stamps, empty.stamps.easy], ['', false, '2026-12-20']);
 
@@ -407,6 +452,28 @@ test('the figure on the globe hauls just as it does in the app', () => {
     assert.ok(Math.abs(raised(f.x) - f.raised) < 1e-9, `a flag ${f.x} pulls up`);
     assert.deepEqual(ours.map(s => s.length), strokes.map(s => s.points.length).map((n, i) => i === 7 || i === 8 ? 5 : n));
     ours.forEach((s, i) => s.forEach((p, j) => p.forEach((v, k) => assert.ok(Math.abs(v - f.points[i][j][k]) < 1e-9, `stroke ${i}, point ${j}, at ${f.x} pulls`))));
+  }
+});
+
+test('two figures raise a pair of flags just as they do in the app, and leave them where they belong', () => {
+  const cell = { x: 20, y: 6, w: 335, h: 288 }, flag = { x: 24, y: 50, w: 320, h: 190 };
+  const at = (t, second) => { const s = scene(t, cell, flag, second); return { ...s, flag: ['x', 'y', 'w', 'h'].map(k => s.flag[k]) }; };
+  assert.ok([false, true].every((second, i) => Math.abs(dried(second) - app.raisingEnds[i]) < 1e-9));
+  assert.deepEqual(TRAILS, app.trails);
+  for (const { t, second, ...theirs } of app.raising) {
+    const ours = at(t, second);
+    for (const k in theirs) [ours[k]].flat().forEach((v, i) => assert.ok(Math.abs(v - [theirs[k]].flat()[i]) < 1e-9, `${k} after ${t} seconds`));
+  }
+  assert.notEqual(at(0.8, true).x, at(0.8, false).x, 'they are not copies of each other');
+  for (const second of [false, true]) {
+    const end = at(dried(second), second);
+    assert.deepEqual([end.flag, end.dry, end.gone], [[24, 50, 320, 190], 1, 1], 'it ends as the real flag, with nobody left standing');
+    assert.ok(at(0, second).flag[1] - at(1, second).flag[1] > 60, 'it goes up a good way');
+    // Nothing jumps. From one sixtieth of a second to the next, no edge of the flag moves by more than a few points, or changes its speed abruptly.
+    const edges = Array.from({ length: Math.ceil(dried(second) * 60) + 1 }, (_, i) => at(i / 60, second).flag), step = (i, k) => edges[i][k] - edges[i - 1][k];
+    for (let i = 2; i < edges.length; i++) for (const k of [0, 1, 2, 3]) {
+      assert.ok(Math.abs(step(i, k)) < 8 && Math.abs(step(i, k) - step(i - 1, k)) < 1.6, `edge ${k} jumps at frame ${i}`);
+    }
   }
 });
 
@@ -489,16 +556,20 @@ test('the way in to any country runs into the globe without a jump, and ends at 
 
 test('leaving a game is warned about in the same words as in the app, with a way to start again', () => {
   const read = f => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8').replaceAll('\\n', ' ');
-  const [app, site] = [read('Hoist/Views/Playing.swift') + read('Hoist/Views/GauntletView.swift'), read('web/js/playing.js') + read('web/js/gauntlet.js')];
+  const [app, site] = [['Playing', 'GauntletView', 'FalseFlagGame'].map(f => read(`Hoist/Views/${f}.swift`)).join(''), read('web/js/playing.js') + read('web/js/gauntlet.js') + read('web/js/pairs.js')];
   for (const words of ['Leave this round?', 'This round will be lost. The clock is still ticking.', 'Leave The Gauntlet?',
     'This run will be lost, and the next one starts from round one.', 'Restart', 'Leave', 'Keep playing']) {
     assert.ok(app.includes(`"${words}"`), `the app does not say "${words}"`);
     assert.ok(site.includes(`'${words}'`), `the site does not say "${words}"`);
   }
-  for (const game of ['Flaggle', 'Orienteering', 'Gauntlet']) {
+  // What The Gauntlet says when it is over, and between its rounds.
+  for (const words of ['Out of time', 'Out of chances', 'spotted', 'You picked', 'Your fastest round yet.', 'Three rounds, ten chances. Tick tock.']) {
+    assert.ok(app.includes(words) && site.includes(words), words);
+  }
+  for (const [game, script] of [['Flaggle'], ['Orienteering'], ['Gauntlet'], ['FalseFlag', 'pairs']]) {
     const file = readdirSync(new URL('../../Hoist/Views/', import.meta.url)).find(f => f === `${game}Game.swift` || f === `${game}View.swift`);
-    assert.match(read(`Hoist/Views/${file}`), /\.warnsBeforeLeaving\(\s*\$asking,.* restart: \w+/, `${game} in the app`);
-    assert.match(read(`web/js/${game.toLowerCase()}.js`), /\bwarn\(\{ el, .*\bagain\b/, `${game} on the site`);
+    assert.match(read(`Hoist/Views/${file}`), /\.warnsBeforeLeaving\(\s*\$asking,.*\s+restart: \w+/, `${game} in the app`);
+    assert.match(read(`web/js/${script ?? game.toLowerCase()}.js`), /\bwarn\(\{ el, .*\bagain\b/, `${game} on the site`);
   }
 });
 

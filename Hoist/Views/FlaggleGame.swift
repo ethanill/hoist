@@ -72,20 +72,27 @@ struct FlaggleGame: View {
                 RoundResult(
                     round: round, ending: ending,
                     words: .init(done: "matched", said: "You said", fastest: "Your fastest \(difficulty.name.lowercased()) round yet."),
-                    browse: browse, again: restart
-                ) { dismiss() }
+                    browse: browse, again: restart, done: quit
+                )
             } else {
                 // Another round starts at the top of the flags again.
-                game.id(play.since).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                game.id(play.began).dynamicTypeSize(...DynamicTypeSize.xxLarge)
             }
         }
         .background(Theme.paper.ignoresSafeArea())
-        .warnsBeforeLeaving($asking, restart: restart) { dismiss() }
+        .warnsBeforeLeaving($asking, restart: restart, leave: quit)
+        .whenLate(play.deadline(after: round.mistakes)) {
+            round.runOut()
+            (held, note) = (nil, "Time's up.")
+            play.lose(round)
+        }
     }
+
+    private func quit() { Passage.turn { dismiss() } }
 
     /// Once a round is over, there is nothing left to lose.
     private func leave() {
-        if let relay = play.relay { relay.leave() } else if round.isOver || round.isLost { dismiss() } else { asking = true }
+        if let relay = play.relay { relay.leave() } else if round.isOver || round.isLost { quit() } else { asking = true }
     }
 
     private var game: some View {
@@ -144,7 +151,7 @@ struct FlaggleGame: View {
         .scrollIndicators(.hidden)
         .frame(width: width)
         .overlay(alignment: .bottom) {
-            MoreBelow(start: play.since, bar: bar).opacity(more ? 1 : 0).animation(.easeOut(duration: 0.25), value: more)
+            MoreBelow(start: play.began, bar: bar).opacity(more ? 1 : 0).animation(.easeOut(duration: 0.25), value: more)
         }
     }
 
@@ -181,7 +188,7 @@ struct FlaggleGame: View {
         HStack(spacing: 14) {
             LeaveButton(leave: leave)
             VStack(alignment: .leading, spacing: -1) {
-                GameClock(before: play.before, since: play.since)
+                GameClock(play, mistakes: round.mistakes)
                 Text("\(round.matched.count) of \(round.flags.count)").font(.caption).foregroundStyle(Theme.haze)
                     .accessibilityLabel("\(round.matched.count) of \(round.flags.count) matched")
             }
@@ -268,7 +275,7 @@ struct FlaggleGame: View {
             note =
                 left == 1
                 ? "Last chance, the next mistake ends the round."
-                : "Not \(Atlas.shared[name].spokenName)." + (left > 0 ? " +10 seconds" : "")
+                : "Not \(Atlas.shared[name].spokenName)." + (left > 0 ? Count.penalty(play.relay) : "")
             shaking = flag
             Task {
                 try? await Task.sleep(for: .milliseconds(350)); shaking = nil

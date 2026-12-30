@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import simd
 
@@ -146,5 +147,52 @@ enum Figure {
         }
         let sway = strokes[i].loose * pow(k, 1.4) * 0.075, I = Double(i)
         return Point(p.x + d.x + sway * sin(t * 2.3 - j * 0.9 + I) * 0.8, p.y + d.y + sway * sin(t * 2.9 - j * 1.1 + I * 1.7))
+    }
+}
+
+// MARK: Two of them, raising a pair of flags
+
+extension Figure {
+    /// The ribbons that trail along the ground. Where there is no ground to see, they would only draw a line where it was.
+    static let trails = [4, 6]
+    /// There is not the time for a whole flag's worth of hauling, so it is the last two pulls of it, a little quicker than in the opening.
+    /// The second is home well before its time is out.
+    private static let from = pulls - 2, pace = 0.50, start = 0.22, up = start + 1.58 * pace, landed = up + 0.58
+    /// The second of them is this far behind the first.
+    private static let behind = 0.12
+    /// When the flag of the first, or the `second`, has dried into the real one.
+    static func dried(second: Bool) -> Double { landed + 0.48 + (second ? behind : 0) }
+
+    /// What there is to see of one of them, `since` so many seconds: a figure so many pulls into its work and `unit` tall, with its feet at
+    /// `foot`, at a pole `tall` units high. How much of the ink is `drawn` and `gone`, and how far the flag has been painted and has dried.
+    struct Scene {
+        let since, x, unit: Double
+        let foot: Point
+        let tall: Double
+        let flag: CGRect
+        let drawn, gone, paint, dry: Double
+    }
+
+    /// The same after `t` seconds: a pole as tall as its `cell`, and a small flag on its way up. At the top the wind takes the flag to where
+    /// it belongs, and lets it settle there. The `second` is no copy of the first. It stands a little further along, a moment behind, and
+    /// pulls with the other hand.
+    static func scene(_ t: Double, in cell: CGRect, flag: CGRect, second: Bool) -> Scene {
+        let t = second ? t - behind : t
+        let unit = min(cell.height * 0.42, cell.width * 0.35), ground = cell.minY + cell.height * 0.985,
+            pole = cell.minX + cell.width * (second ? 0.45 : 0.37)
+        let k = min(0.62, cell.width * 0.56 / flag.width), top = cell.minY + cell.height * 0.04, x = from + (t - start) / pace
+        // The flag goes as far as the hands do, where there is room.
+        let climb = min(unit, ground - unit * 0.10 - top - flag.height * k)
+        // It feels each pull, but there is weight to it, and it never quite stops between two.
+        let risen = clamp((raised(x) - raised(from)) / (1 - raised(from))) * 0.35 + smooth(start, up + 0.10, t) * 0.65,
+            away = smooth(up - 0.24, landed, t)
+        func to(_ a: Double, _ b: Double) -> Double { a + (b - a) * away }
+        return Scene(
+            since: t, x: second ? x - 1 : x, unit: unit, foot: [pole - Self.pole * unit, ground], tall: (ground - cell.minY) / unit,
+            flag: CGRect(
+                x: to(pole, flag.minX), y: to(top + climb * (1 - risen), flag.minY), width: to(flag.width * k, flag.width),
+                height: to(flag.height * k, flag.height)),
+            drawn: smooth(0.10, 0.36, t), gone: smooth(up, landed, t), paint: smooth(0.10, 0.50, t),
+            dry: smooth(landed - 0.40, landed + 0.48, t))
     }
 }

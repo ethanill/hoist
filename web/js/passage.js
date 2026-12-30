@@ -1,6 +1,6 @@
 // Goes to another page by painting it. A brush crosses the old page leaving a flag on clean paper, and the wind
-// takes the flag off again to show the new page. Moves forward are painted, and so is leaving the passport. Going back is
-// immediate everywhere else, and nothing here ever gets in the way of a touch.
+// takes the flag off again to show the new page. Moves forward are painted, and so is leaving a game or the passport. Going
+// back is immediate everywhere else, and nothing here ever gets in the way of a touch.
 import { atlas, today } from './atlas.js';
 import { cloth } from './art.js';
 import { h } from './dom.js';
@@ -101,8 +101,11 @@ export function turn({ flag, keepsTabs = false, swap, lift }) {
 }
 
 const GAPE = 260, SNAP = 190, HELD = 450, PART = 520;
-/** The way into The Gauntlet. The beast on the old page opens wide, fangs shut over everything from above and below, and they part on the new page. */
-export function bite(swap) {
+/**
+ * The way into The Gauntlet, and out of a run that was lost. Fangs shut over everything from above and below, and they part on the new page. `gape` is
+ * how long the beast on the old page has to open wide first, where there is one.
+ */
+export function bite(swap, gape = GAPE) {
   if (still() || busy || document.hidden) { clears = performance.now(); swap(); return; }
   busy = true;
   const throat = h('i.throat'), jaws = [h('i.jaw.upper'), h('i.jaw.lower')], over = h('div.bite', { 'aria-hidden': 'true' }, throat, jaws);
@@ -115,8 +118,8 @@ export function bite(swap) {
   over.style.setProperty('--j', clamp(Math.min(innerHeight / 620, Math.max(1, innerWidth / 500)), 0.6, 1.7));
   document.body.append(over);
   (async () => {
-    move(throat, { opacity: [0, 1] }, 150, { delay: GAPE + 60 });
-    const shut = { delay: GAPE, easing: 'cubic-bezier(.6, 0, 1, .7)' }, open = { easing: 'cubic-bezier(.5, 0, .15, 1)' };
+    move(throat, { opacity: [0, 1] }, 150, { delay: gape + 60 });
+    const shut = { delay: gape, easing: 'cubic-bezier(.6, 0, 1, .7)' }, open = { easing: 'cubic-bezier(.5, 0, .15, 1)' };
     await Promise.all(jaws.map((j, i) => move(j, { transform: [away(i), 'none'] }, SNAP, shut)));
     cover();
     move(over, { translate: ['0 0', '0 9px', '-5px -7px', '4px 5px', '-2px -2px', '0 0'] }, 240);
