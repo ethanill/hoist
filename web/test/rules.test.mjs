@@ -580,6 +580,12 @@ test('the About page has its words, and sources for every flag', () => {
   assert.ok(s.main.length && s.main.every(m => m.about && link(m)));
   assert.deepEqual(Object.keys(s.flags).sort(), atlas.countries.map(c => c.code).sort());
   assert.ok(Object.values(s.flags).every(ls => ls.length && ls.every(link)));
+  // The sections that are not in that file are called the same in both versions, and the long list is inside the references, closed to begin with.
+  const [site, own] = ['../js/about.js', '../../Hoist/Views/AboutView.swift'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8'));
+  for (const text of ['References', 'Flag by flag', 'What was read for each flag, besides the World Factbook.']) assert.ok(site.includes(`'${text}'`) && own.includes(`"${text}"`), text);
+  assert.match(site, /'References'\)[^;]+byFlag\(/);
+  assert.ok(site.includes("h('details.by-flag', {") && !/\bopen: true/.test(site));
+  assert.ok(own.includes('var open = false'));
 });
 
 test('the way in to any country runs into the globe without a jump, and ends at that country', () => {

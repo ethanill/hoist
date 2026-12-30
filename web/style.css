@@ -284,8 +284,22 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 .main-sources li { margin-top: 14px; }
 .main-sources a { font-weight: 600; }
 .main-sources .quiet { margin-top: 2px; }
-.by-flag { margin-top: 14px; }
-.by-flag > li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.by-flag { margin-top: 24px; border-block: 1px solid var(--line); clip-path: inset(-1px -4px); }
+/* Its heading stays in view while it is open. The shadow covers the flags that go past behind the menu, where that is at the top, and is clipped to
+   the list, or it would cover what is above that as well. */
+.by-flag summary {
+  position: sticky; top: calc(var(--over, 0px) - 1px); z-index: 1; margin: 0 -4px; padding: 14px 4px; background: var(--paper);
+  box-shadow: 0 calc(-1 * var(--over, 0px)) var(--paper); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 16px;
+  list-style: none; cursor: pointer;
+}
+.by-flag summary::-webkit-details-marker { display: none; }
+.by-flag summary:focus-visible { outline-offset: -3px; }
+.by-flag h3 { font: 400 1.500rem/1.100 var(--bodoni); }
+.by-flag .icon { grid-area: 1 / 2 / span 2; transition: rotate .25s; }
+.by-flag[open] .icon { rotate: 180deg; }
+.by-flag[open] summary { background: linear-gradient(var(--line), var(--line)) 50% 100% / calc(100% - 8px) 1px no-repeat var(--paper); }
+.by-flag li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.by-flag li:first-child { border-top: 0; }
 .by-flag a { display: inline-block; font-size: .880rem; padding: 3px 0; }
 
 /* Pages with no bar still keep clear of the clock. */
@@ -1150,6 +1164,7 @@ dialog .filled { grid-column: 1 / -1; }
   .tabbed .page:is(.arcade, .colophon, .globe, .gauntlet) { top: 0; }
   :is(.arcade, .colophon) .scroll { margin-top: 0; }
   :is(.arcade, .colophon) .scroll::before { content: ""; display: block; height: var(--head); }
+  .by-flag { --over: var(--head); }
   #tabs { top: calc(var(--top) + 10px); bottom: auto; width: auto; height: 3.100rem; }
   #tabs a { flex-direction: row; gap: 7px; font-size: .900rem; padding: 0 20px 0 16px; }
   #tabs .icon { width: 1.350rem; height: 1.350rem; }
