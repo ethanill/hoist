@@ -11,6 +11,8 @@ import { soFar } from './stamps.js';
 import { still } from './stage.js';
 
 const FONT = '"Avenir Next Condensed", sans-serif-condensed, "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+/** Lines thinner than this are engraving, which an outline does without. The same as `Stamp.fine`. */
+const FINE = 0.8;
 /** The cover shows this far past the pages, in the units they are measured in. */
 const RIM = 5;
 /** On a phone: the space beside the passport, and how much shows from the fold on. */
@@ -59,7 +61,7 @@ function drawStamp(ctx, s, colour, earned) {
       // In an outline, something solid hides what is behind it.
       if (m.out || !earned && !m.w) ctx.globalCompositeOperation = 'destination-out';
       if (!m.w) ctx.fill(path);
-      if (earned ? !m.w : m.out) continue;
+      if (earned ? !m.w : m.out || m.w < FINE) continue;
       if (!earned) ctx.globalCompositeOperation = 'source-over';
       ctx.lineWidth = earned ? m.w : 1;
       ctx.setLineDash(earned ? [] : [2.5, 3]);

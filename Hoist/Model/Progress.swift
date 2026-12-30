@@ -155,12 +155,18 @@ final class Progress {
         let old = saved.pairs, isBest = old.map { score.total < $0.total } ?? true
         if score.mistakes == 0 { saved.cleanPairs = true }
         if isBest { saved.pairs = score }
+        var now = done
+        now.finished = score
         // Its stamp shows the best time, as that of a level does.
-        stampWhatIsDue(again: isBest && old != nil ? [Stamp.spotter] : [])
+        stampWhatIsDue(now, again: isBest && old != nil ? [Stamp.spotter] : [])
         return isBest
     }
-    /// Look-alikes told apart since the last mistake.
-    func ran(_ run: Int) { var now = done; now.run = run; stampWhatIsDue(now) }
+    /// Call after every answer, as some stamps are for what happens on the way.
+    func spotted(_ round: PairRound) {
+        var now = done
+        now.spotting = .init(run: round.streak, pair: Set(round.questions[round.picked.count - 1].flags), mistakes: round.mistakes)
+        stampWhatIsDue(now)
+    }
 
     // The Gauntlet
     var gauntlet: Score? { saved.gauntlet }
@@ -188,7 +194,8 @@ final class Progress {
         Stamp.Done(
             painted: saved.painted, known: knownCount, designs: saved.designs.count,
             best: Dictionary(uniqueKeysWithValues: Difficulty.allCases.compactMap { d in best(d).map { (d, $0) } }),
-            routes: Set(saved.routes.keys), cleanRoutes: saved.cleanRoutes, pairs: pairs != nil, gauntlet: gauntlet != nil)
+            routes: Set(saved.routes.keys), cleanRoutes: saved.cleanRoutes, pairs: pairs, cleanPairs: flawlessPairs,
+            gauntlet: gauntlet != nil)
     }
     /// The time to go on a stamp, if it is one that shows a best time.
     func best(_ s: Stamp) -> Score? {

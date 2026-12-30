@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What the Games tab leads to: the games, and the passport with a stamp for everything achieved in them.
-/// On the page they are Flaggle, Orienteering, True Colours (`learn`), Name That Flag (`cards`), False Flag (`pairs`), New Nation
+/// On the page they are Flaggle, Orienteering, False Flag (`pairs`), True Colours (`learn`), Name That Flag (`cards`), New Nation
 /// (`generator`) and The Gauntlet.
 enum Game: String, Hashable, Identifiable {
     case flaggle, orienteering, learn, cards, pairs, generator, gauntlet, passport
@@ -10,9 +10,9 @@ enum Game: String, Hashable, Identifiable {
     var fillsScreen: Bool { self == .cards || self == .pairs }
 }
 
-/// The way in to the games. Each has a panel with its embroidered patch, and under them is a passport to fill. Flaggle and Orienteering
-/// lead, as equals.
-/// The Gauntlet comes last, as it opens only to those who have come far enough in both.
+/// The way in to the games. Each has a panel with its embroidered patch, and under them is a passport to fill. Flaggle, Orienteering and
+/// False Flag lead, as equals.
+/// The Gauntlet is made of all three and comes last, as it opens only to those who have come far enough in the first two.
 struct GamesView: View {
     @Binding var path: [Game]
     /// Goes to the Flags tab.
@@ -95,66 +95,57 @@ struct GamesView: View {
         }
     }
 
-    /// Flaggle and Orienteering across the top, alike in every size, and the others in pairs. With more room, those two are side by side
-    /// and the other four are below.
+    private static let leads: [Game] = [.flaggle, .orienteering, .pairs], others: [Game] = [.learn, .cards, .generator]
+
+    /// Flaggle, Orienteering and False Flag across the top, alike in every size, and the others in smaller panels below. With more room, those
+    /// three are side by side, and so are the others.
     /// The Gauntlet is at the end, the whole way across.
     private func panels(width: CGFloat) -> some View {
-        let wide = width >= 700, gap: CGFloat = width >= 480 ? 18 : 12
-        // Large text needs the whole width.
-        let single = textSize >= .xxLarge && !wide || textSize.isAccessibilitySize
-        let leads: [Game] = [.flaggle, .orienteering]
-        let rows: [[Game]] =
-            single
-            ? [[.learn], [.cards], [.pairs], [.generator]]
-            : wide ? [[.learn, .cards, .pairs, .generator]] : [[.learn, .cards], [.pairs, .generator]]
-        func line(_ row: [Game]) -> some View {
+        let gap: CGFloat = width >= 480 ? 16 : 12, large = textSize.isAccessibilitySize
+        let wide = width >= 660 && !large
+        func line(_ row: [Game], stacked: Bool) -> some View {
             HStack(spacing: gap) {
-                ForEach(row) { game in
-                    entry(
-                        game, width: (width - gap * CGFloat(row.count - 1)) / CGFloat(row.count),
-                        stacked: textSize.isAccessibilitySize || !single && !leads.contains(game) && game != .gauntlet)
-                }
+                ForEach(row) { entry($0, width: (width - gap * CGFloat(row.count - 1)) / CGFloat(row.count), stacked: stacked, wide: wide) }
             }
             .fixedSize(horizontal: false, vertical: true)
         }
         return VStack(spacing: gap) {
             if wide {
-                line(leads)
+                line(Self.leads, stacked: true)
+                line(Self.others, stacked: width < 900)
             } else {
-                AsHighAsEachOther(gap: gap) { ForEach(leads) { entry($0, width: width, stacked: textSize.isAccessibilitySize) } }
+                AsHighAsEachOther(gap: gap) { ForEach(Self.leads) { entry($0, width: width, stacked: large) } }
+                ForEach(Self.others) { entry($0, width: width, stacked: large) }
             }
-            ForEach(rows, id: \.self) { line($0) }
-            line([.gauntlet])
+            line([.gauntlet], stacked: large)
         }
     }
 
-    /// `stacked` is with the patch over the words, and not beside them.
-    private func entry(_ game: Game, width: CGFloat, stacked: Bool) -> some View {
-        let (title, text, now) = words(game), lead = [.flaggle, .orienteering, .gauntlet].contains(game),
-            shut = game == .gauntlet && progress.gauntletLocked != nil
-        let edge: CGFloat = width < 200 ? 14 : width < 360 && stacked ? 20 : lead && width > 440 ? 24 : 16
-        let inside = width - 2 * edge, small = inside < 200
-        let patch: CGFloat = lead && !stacked ? (width > 440 ? 156 : 112) : small ? 92 : 108
-        // "Orienteering" is the longer name of the two at the top, so the size of both is what lets it fit beside its patch.
-        let name: CGFloat = !lead ? min(32, inside * 0.155) : stacked ? 42 : min(width > 440 ? 48 : 42, (inside - 18 - patch * 0.894) / 5)
+    /// `stacked` is with the patch over the words, and not beside them. `wide` is on a page with several side by side.
+    private func entry(_ game: Game, width: CGFloat, stacked: Bool, wide: Bool = false) -> some View {
+        let (title, text, now) = words(game), lead = !Self.others.contains(game), shut = game == .gauntlet && progress.gauntletLocked != nil
+        let edge: CGFloat = lead && width > 440 ? 24 : wide ? 20 : 16, inside = width - 2 * edge
+        let patch: CGFloat = lead ? (width > 440 ? 156 : stacked ? min(156, inside * 0.62) : 112) : stacked ? 104 : 84
+        // "Orienteering" is the longest name of the three at the top, so the size of them all is what lets it fit.
+        let name: CGFloat = lead ? min(width > 440 ? 48 : stacked ? 46 : 42, (stacked ? inside : inside - 18 - patch * 0.894) / 5) : 26
         let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 18))
         let panel = layout {
             if stacked { picture(game, patch) }
             VStack(alignment: .leading, spacing: 5) {
-                // The four smaller names are all set at one size, that of the longest one that fits.
                 Text(title).font(.bodoni(name)).lineLimit(1).minimumScaleFactor(0.6)
-                Text(text).fixedSize(horizontal: false, vertical: true)
+                // The last two words stay together, so that neither is left alone on a line.
+                Text(text.replacing(#/ (\S+)$/#) { "\u{a0}\($0.1)" }).fixedSize(horizontal: false, vertical: true)
                 if stacked { Spacer(minLength: 0) }
                 Text(now).foregroundStyle(shut ? Theme.ink : Theme.haze).padding(.top, 3).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(shut ? Theme.haze : Theme.ink)
-            .font(small ? .footnote : lead && width > 440 ? .body : .subheadline)
+            .font(lead && (width > 440 || stacked && width > 260) ? .body : .subheadline)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             if !stacked { picture(game, patch) }
         }
         .padding(.horizontal, edge)
-        .padding(.vertical, small ? 14 : 18)
+        .padding(.vertical, lead ? 18 : 14)
         .frame(width: width)
         .frame(maxHeight: .infinity)
         // Still shut, it is only an outline, like a stamp that has not been earned.
@@ -204,7 +195,7 @@ struct GamesView: View {
         case .flaggle:
             let best = Difficulty.allCases.compactMap { d in progress.best(d).map { "\(d.name.lowercased()) \($0.total.clock)" } }
             return (
-                "Flaggle", "Jumbled flags, a list of names and a ticking clock. Match them all.",
+                "Flaggle", "Jumbled flags and a ticking clock. Match them all.",
                 best.isEmpty ? "Easy, medium or hard" : "Best: " + best.joined(separator: ", ")
             )
         case .orienteering:

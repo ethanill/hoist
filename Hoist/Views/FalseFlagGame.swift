@@ -155,7 +155,7 @@ struct FalseFlagGame: View {
         if play.ranOut(after: round.mistakes) { round.runOut() }
         let right = round.questions[i].asked, wrong = flag != right && !round.isLost
         note = round.isLate ? "Time's up." : wrong ? Count.penalty(play.relay).trimmingCharacters(in: .whitespaces) : ""
-        if play.relay == nil { progress.ran(round.streak) }
+        if play.relay == nil { progress.spotted(round) }
         // It is saved at once, whatever becomes of the page, and shown when the reader has seen how to tell the last pair apart.
         if round.isLost {
             play.lose(round, pause: nil, stamps: play.relay == nil ? progress.news : [])

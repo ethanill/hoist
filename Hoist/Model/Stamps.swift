@@ -38,13 +38,15 @@ struct Stamp: Identifiable, Sendable {
     let low, tall: Place
     let marks: [Mark]
 
-    /// How large it is on its page. The other stamps for Flaggle make room for the top prize.
-    var fit: Double { ink == .gold ? 1.05 : page == 0 ? 0.95 : 1 }
+    /// How large it is on its page. The top prize has one to itself.
+    var fit: Double { ink == .gold ? 1.3 : 1 }
+    /// Lines thinner than this are engraving, which the outline of a stamp does without.
+    static let fine = 0.8
 
-    /// They come in pairs, side by side, so it opens at Flaggle and Orienteering. That has a stamp for every map, and so the most pages.
+    /// They come in pairs, side by side, so it opens at Flaggle and False Flag. Orienteering has a stamp for every map, and so the most pages.
     static let pages = [
-        "Flaggle and The Gauntlet", "Orienteering: Europe", "Orienteering: Asia", "Orienteering: Africa",
-        "Orienteering: Americas and oceans", "The other games"
+        "Flaggle", "False Flag", "Orienteering: Europe", "Orienteering: Asia", "Orienteering: Africa", "Orienteering: Americas and oceans",
+        "The other games", "The Gauntlet"
     ]
     /// Pages are 350 across. Stamps are drawn larger on the high ones, which have more room.
     static let pageWidth = 350.0, lowHeight = 292.0, tallHeight = 440.0, tallScale = 1.26
@@ -53,25 +55,31 @@ struct Stamp: Identifiable, Sendable {
 // MARK: - The rules
 
 extension Stamp {
-    /// Everything the rules look at. A round of Flaggle and a run of look-alikes leave nothing behind but their stamps, so they are passed
-    /// in as they end.
-    /// `routes` are the maps of Orienteering that have been finished, and `cleanRoutes` those without a mistake.
+    /// Everything the rules look at. Only the best rounds are kept, so the one that is being played is passed in as well.
     struct Done {
         var painted: Set<String> = []
         var known = 0, designs = 0
+        /// Flaggle: the best scores, and a round that has just been finished.
         var best: [Difficulty: Score] = [:]
         var round: (level: Difficulty, score: Score)?
-        var run = 0
+        /// The maps of Orienteering that have been finished, and those without a mistake.
         var routes: Set<String> = [], cleanRoutes: Set<String> = []
-        /// Whether False Flag has been finished, and The Gauntlet.
-        var pairs = false, gauntlet = false
+        /// False Flag: the best score, whether it has been finished without a mistake, a game that has just been finished, and how one stands
+        /// after an answer.
+        var pairs: Score?, cleanPairs = false, finished: Score?, spotting: Spotting?
+        /// Whether The Gauntlet has been finished.
+        var gauntlet = false
+
+        /// How many pairs were told apart since the last mistake, which one was last, and all the mistakes so far.
+        struct Spotting { var run = 0, pair: Set<String> = [], mistakes = 0 }
 
         var continents: Int { Set(painted.compactMap { Atlas.shared.find($0)?.continent }).count }
     }
 
     /// The stamps that have been earned, in the order of the passport.
     static func due(_ d: Done) -> [String] {
-        let rounds = d.best.map { (level: $0.key, score: $0.value) } + (d.round.map { [$0] } ?? [])
+        let rounds = d.best.map { (level: $0.key, score: $0.value) } + (d.round.map { [$0] } ?? []),
+            games = [d.pairs, d.finished].compactMap(\.self)
         return all.map(\.id).filter { id in
             switch id {
             case prize: d.gauntlet
@@ -85,8 +93,13 @@ extension Stamp {
             case "continents": d.continents == 6
             case "fifty": d.painted.count >= 50
             case "cards": d.known >= 25
-            case "pairs": d.run >= 10
-            case spotter: d.pairs
+            case spotter: d.pairs != nil
+            case "pairs": (d.spotting?.run ?? 0) >= 10
+            case "chad": d.spotting.map { $0.run > 0 && $0.pair == ["td", "ro"] } ?? false
+            case "fool": d.cleanPairs
+            case "eagle": games.contains { $0.total < 180 }
+            case "dove": games.contains { $0.mistakes == PairRound.limit - 1 }
+            case "plank": d.spotting?.mistakes == PairRound.limit
             case "maker": d.designs > 0
             case "straight": !d.cleanRoutes.isEmpty
             case "world": Region.all.allSatisfy { d.routes.contains($0.id) }
@@ -111,15 +124,15 @@ extension Stamp {
 // MARK: - The stamps
 
 extension Stamp {
-    /// The top prize comes first, wherever stamps are listed.
+    /// Page by page, but the top prize comes first wherever stamps are listed.
     static let all: [Stamp] = [
         Stamp(
             id: prize, title: "Flag Shagger", task: "The top prize, for the truly depraved. Finish The Gauntlet, however long it takes.",
-            ink: .gold, page: 0, width: 136, height: 177,
-            low: Place(172.6, 192.1, 2.8), tall: Place(100.6, 145, 2.1), marks: beast),
+            ink: .gold, page: 7, width: 136, height: 177,
+            low: Place(175, 160.5, 2.8), tall: Place(175, 236, 2.1), marks: beast),
         Stamp(
             id: "easy", title: "Easy", task: "Match all 10 flags on Easy.", ink: .blue, page: 0, width: 98, height: 98,
-            low: Place(56, 129.3, 9), tall: Place(281.6, 375.6, 9),
+            low: Place(62.3, 88.1, 8.9), tall: Place(80.6, 237, -2.5),
             marks: [
                 .line(ring(49, 49, 47.4), 2.6), .line(ring(49, 49, 31.5), 1),
                 .bent("FLAGGLE", radius: 35.4, size: 12.5, top: true), .bent("EASY", radius: 44, size: 12.5, top: false),
@@ -128,7 +141,7 @@ extension Stamp {
             ]),
         Stamp(
             id: "medium", title: "Medium", task: "Match all 25 flags on Medium.", ink: .green, page: 0, width: 98, height: 98,
-            low: Place(50.7, 240.5, -5.9), tall: Place(72.4, 333.8, -9),
+            low: Place(286.3, 181.7, -2.4), tall: Place(254.5, 351.4, -5.6),
             marks: [
                 .line(sides(8, 49, 49, 51, 22.5), 2.6), .line(sides(8, 49, 49, 46.5, 22.5), 0.9),
                 .words("FLAGGLE", x: 49, y: 22, size: 12), .line("M10 27L88 27M10 71L88 71", 0.9),
@@ -136,7 +149,7 @@ extension Stamp {
             ]),
         Stamp(
             id: "hard", title: "Hard", task: "Match all 25 flags on Hard.", ink: .red, page: 0, width: 116, height: 84,
-            low: Place(287.8, 68.2, 0.1), tall: Place(267.5, 183.2, 4.4),
+            low: Place(77, 229.3, 5.6), tall: Place(97.7, 370.3, 2.3),
             marks: [
                 .line("M8 1.5L108 1.5L114.5 8L114.5 76L108 82.5L8 82.5L1.5 76L1.5 8Z", 3), .solid("M6.5 6.5L109.5 6.5L109.5 24L6.5 24Z"),
                 .words("FLAGGLE", x: 58, y: 19.8, size: 13.5, out: true), .words("{time}", x: 58, y: 57, size: 38),
@@ -145,7 +158,7 @@ extension Stamp {
         Stamp(
             id: "clean", title: "No mistakes", task: "Finish any round of Flaggle without a single mistake.", ink: .violet, page: 0,
             width: 112, height: 74,
-            low: Place(294, 247.1, -8.8), tall: Place(220.9, 282.8, -8.1),
+            low: Place(163.9, 138.1, -9.1), tall: Place(251.4, 89.5, 5.4),
             marks: [
                 .line(oval(56, 37, 54.6, 35.6), 2.6), .line(oval(56, 37, 50, 31), 0.9),
                 .line("M47 18.5L53.5 25L66 11.5", 3.4), .words("NO MISTAKES", x: 56, y: 44, size: 17),
@@ -154,7 +167,7 @@ extension Stamp {
         Stamp(
             id: "minute", title: "Under a minute", task: "Finish Easy in under a minute, penalties included.", ink: .black, page: 0,
             width: 116, height: 76,
-            low: Place(136.2, 67.5, -8.8), tall: Place(271.2, 78, -8.5),
+            low: Place(273.6, 78.7, 2.2), tall: Place(242.1, 210.2, 8.6),
             marks: [
                 .line(ring(38, 38, 36.4), 2.4), .line(ring(38, 38, 32.4), 0.9),
                 .words("UNDER", x: 38, y: 25, size: 10), .words("1:00", x: 38, y: 47, size: 25),
@@ -164,35 +177,118 @@ extension Stamp {
         Stamp(
             id: "close", title: "Last chance", task: "Finish a round of Flaggle with just one chance to spare.", ink: .red, page: 0,
             width: 104, height: 94,
-            low: Place(303.7, 162.6, 9), tall: Place(159.8, 372, 3.3),
+            low: Place(206.5, 227.6, -6), tall: Place(77.4, 100.3, -8.8),
             marks: [
                 .line("M52 3L102 91L2 91Z", 2.8), .line("M52 13L93.5 86L10.5 86Z", 0.9),
                 .words("1", x: 52, y: 58, size: 32), .words("CHANCE LEFT", x: 52, y: 71, size: 9.8),
                 .words("{date}", x: 52, y: 81.5, size: 9)
             ]),
 
-        // Orienteering. A passport is stamped for the places it has been, so there is one for every map.
-        map("western-europe", "WESTERN EUROPE", .ring, .blue, 1, Place(65.7, 132.1, -8.5), Place(114.1, 357.3, -7.7)),
-        map("central-europe", "CENTRAL EUROPE", .plate, .red, 1, Place(72.9, 229.5, 4.4), Place(114.6, 234.5, -9.4)),
-        map("baltic", "THE BALTIC", .hexagon, .green, 1, Place(286.3, 231, -5), Place(264.1, 212.6, -4.6)),
-        map("balkans", "BALKANS", .diamond, .violet, 1, Place(196.8, 193.2, -15.7), Place(252.4, 357.8, 15.8)),
-        map("mediterranean", "MEDITERRANEAN", .oval, .black, 1, Place(168.1, 79.3, -8.8), Place(228.4, 91.1, -5)),
-        map("black-sea", "THE BLACK SEA", .arch, .blue, 1, Place(288.2, 106.3, 5.8), Place(78.1, 103, -4.5)),
-
-        map("levant", "THE LEVANT", .arch, .red, 2, Place(61, 133.6, -7.5), Place(88.7, 349.1, -11.7)),
-        map("arabia", "ARABIA", .octagon, .black, 2, Place(287.8, 90.7, -5.3), Place(250.4, 243, -9.1)),
-        map("central-asia", "CENTRAL ASIA", .ticket, .violet, 2, Place(72.6, 230.9, -6.9), Place(114.5, 91.8, -6.5)),
-        map("south-asia", "SOUTH ASIA", .shield, .green, 2, Place(190.2, 188.7, 4.6), Place(263.9, 110, 12.4)),
-        map("southeast-asia", "SOUTHEAST ASIA", .ring, .red, 2, Place(287.9, 227.4, -9.9), Place(93.5, 215.6, 14.7)),
-        map("east-asia", "EAST ASIA", .plate, .blue, 2, Place(169.5, 85.7, -11.2), Place(258.7, 371.6, 4)),
-
-        map("north-africa", "NORTH AFRICA", .ticket, .green, 3, Place(273.4, 77.6, 4), Place(103.4, 370.8, 8.8)),
-        map("west-africa", "WEST AFRICA", .octagon, .red, 3, Place(166.8, 135.5, 9), Place(123.2, 247.9, -5.8)),
-        map("central-africa", "CENTRAL AFRICA", .ring, .violet, 3, Place(288.9, 174, -6.3), Place(260.2, 225.1, -13.3)),
-        map("east-africa", "EAST AFRICA", .shield, .black, 3, Place(67.9, 91, 5.4), Place(256, 363.5, 7.4)),
-        map("southern-africa", "SOUTHERN AFRICA", .plate, .blue, 3, Place(178.6, 233.3, -7.2), Place(257.2, 97.9, 8.3)),
         Stamp(
-            id: "straight", title: "No wrong turns", task: "Finish any map in Orienteering without a single mistake.", ink: .red, page: 3,
+            id: spotter, title: "Twin spotter", task: "Get through all \(LookAlike.all.count) pairs in False Flag.", ink: .violet, page: 1,
+            width: 86, height: 122,
+            low: Place(48.6, 202.4, 9.2), tall: Place(85.2, 228.4, 8.9),
+            marks: [
+                // A magnifying glass.
+                .line(ring(43, 43, 41.5), 3), .line(ring(43, 43, 28.6), 0.9),
+                .bent("FALSE FLAG", radius: 31.6, size: 10.8, top: true), .bent("TWIN SPOTTER", radius: 39, size: 10, top: false),
+                .words("{time}", x: 43, y: 49, size: 22), .words("{date}", x: 43, y: 59, size: 7.8),
+                .line("M43 85L43 92", 5),
+                .solid("M36 95C36 92 38 91 40 91L46 91C48 91 50 92 50 95L51 116C51 119 48 121 43 121C38 121 35 119 35 116Z")
+            ]),
+        Stamp(
+            id: "pairs", title: "Ten in a row", task: "Get ten pairs right in a row in False Flag.", ink: .red, page: 1, width: 112,
+            height: 88,
+            low: Place(179.9, 85, -10.5), tall: Place(229.4, 91.8, -5.9),
+            marks: [
+                .line(ring(38, 31, 29.6), 2.4), .line(ring(74, 31, 29.6), 2.4),
+                .words("FALSE", x: 25, y: 34.5, size: 10.5), .words("10", x: 56, y: 38, size: 20),
+                .words("FLAG", x: 87.5, y: 34.5, size: 10.5),
+                .words("TEN IN A ROW", x: 56, y: 75, size: 15), .words("{date}", x: 56, y: 86, size: 9)
+            ]),
+        Stamp(
+            id: "chad", title: "Chad or Romania?", task: "Tell Chad from Romania in False Flag.", ink: .blue, page: 1, width: 112,
+            height: 80,
+            low: Place(66.9, 92.6, -2.1), tall: Place(85.5, 379.9, 2),
+            marks: [
+                .line("M5 1.5L107 1.5L110.5 5L110.5 75L107 78.5L5 78.5L1.5 75L1.5 5Z", 2.6),
+                .words("SPOT THE DIFFERENCE", x: 56, y: 14, size: 9.6), .words("CHAD OR ROMANIA?", x: 56, y: 62, size: 13),
+                .words("{date}", x: 56, y: 73, size: 9),
+                // Colours as engravers show them: lines across for blue, dots for yellow and upright lines for red. Chad's blue is a little darker,
+                // so it has a line more.
+                .line(bands(x: 9), 0.9), .line(bands(x: 58.5), 0.9),
+                .line(engraving(x: 9, blue: 7), 0.7), .line(engraving(x: 58.5, blue: 6), 0.7)
+            ]),
+        Stamp(
+            id: "fool", title: "Nobody's fool",
+            task: "Get through all \(LookAlike.all.count) pairs in False Flag without a single mistake.", ink: .red,
+            page: 1, width: 108, height: 92,
+            low: Place(284.1, 234.2, -7.2), tall: Place(266.2, 368.7, 5.3),
+            marks: [
+                // The cap of a jester, with its bells.
+                .line("M13 60C14 50 15 44 8 38C14 20 34 18 40 41C38 47 37 54 37 60Z", 2.4),
+                .line("M95 60C94 50 93 44 100 38C94 20 74 18 68 41C70 47 71 54 71 60Z", 2.4),
+                .solid("M37 60C37 40 45 26 54 13C63 26 71 40 71 60Z"),
+                .line(ring(7, 43.5, 4.6), 2.2), .line(ring(101, 43.5, 4.6), 2.2), .line(ring(54, 7, 4.6), 2.2),
+                .solid("M5 62L103 62L103 79L5 79Z"), .words("NOBODY'S FOOL", x: 54, y: 75.2, size: 13.8, out: true),
+                .words("{date}", x: 54, y: 90, size: 9.4)
+            ]),
+        Stamp(
+            id: "eagle", title: "Eagle-eyed", task: "Finish False Flag in under three minutes, penalties included.", ink: .blue, page: 1,
+            width: 118, height: 90,
+            low: Place(200.6, 174.4, 2), tall: Place(275.8, 200.1, -9.1),
+            marks: [
+                // An eye under a stern brow.
+                .solid("M3 25C24 6 62 -4 115 13C116 16 114 18 111 18C66 6 34 13 7 32C3 32 1 29 3 25Z"),
+                .line("M8 41C24 25 42 19 59 19C78 19 98 27 112 40C98 56 78 64 59 64C41 64 24 57 8 41Z", 2.6),
+                .solid(ring(59, 41.5, 22.2)), .line(ring(59, 41.5, 25.8), 0.9),
+                .words("UNDER", x: 59, y: 32, size: 8, out: true), .words("3:00", x: 59, y: 49.5, size: 19, out: true),
+                .words("EAGLE-EYED", x: 59, y: 79, size: 14.5), .words("{date}", x: 59, y: 89, size: 9)
+            ]),
+        Stamp(
+            id: "dove", title: "Last dove standing", task: "Finish False Flag with just one chance to spare.", ink: .green, page: 1,
+            width: 106, height: 88,
+            low: Place(285.7, 88.1, 5.1), tall: Place(79.1, 92, -2.4),
+            marks: [
+                .line("M1.5 1.5L104.5 1.5L104.5 86.5L1.5 86.5Z", 2.6), .line("M5.5 5.5L100.5 5.5L100.5 82.5L5.5 82.5Z", 0.9),
+                .solid(scaled(ChanceFlag.left.shapes[1].d, 1.75, x: 13.5, y: 6)),
+                .solid(scaled(ChanceFlag.left.shapes[2].d, 1.75, x: 13.5, y: 6)),
+                .words("LAST DOVE STANDING", x: 53, y: 66.5, size: 10.6), .words("{date}", x: 53, y: 77.5, size: 9)
+            ]),
+        Stamp(
+            id: "plank", title: "Walk the plank", task: "Lose all \(PairRound.limit) chances in one game of False Flag.", ink: .black,
+            page: 1,
+            width: 114, height: 94,
+            low: Place(130.2, 235, -3.3), tall: Place(178, 263.1, -5.4),
+            marks: [
+                .solid(scaled(ChanceFlag.lost.shapes[1].d, 1.7, x: 16.2, y: -2)),
+                .solid("M2 56L112 56L112 73L2 73Z"), .words("WALK THE PLANK", x: 57, y: 69.2, size: 14, out: true),
+                .words("{date}", x: 57, y: 83, size: 9),
+                .line(wave(from: 6, to: 57, y: 89.5, high: 2.4) + wave(from: 57, to: 108, y: 89.5, high: 2.4), 1.7)
+            ]),
+
+        // Orienteering. A passport is stamped for the places it has been, so there is one for every map.
+        map("western-europe", "WESTERN EUROPE", .ring, .blue, 2, Place(65.7, 132.1, -8.5), Place(114.1, 357.3, -7.7)),
+        map("central-europe", "CENTRAL EUROPE", .plate, .red, 2, Place(72.9, 229.5, 4.4), Place(114.6, 234.5, -9.4)),
+        map("baltic", "THE BALTIC", .hexagon, .green, 2, Place(286.3, 231, -5), Place(264.1, 212.6, -4.6)),
+        map("balkans", "BALKANS", .diamond, .violet, 2, Place(196.8, 193.2, -15.7), Place(252.4, 357.8, 15.8)),
+        map("mediterranean", "MEDITERRANEAN", .oval, .black, 2, Place(168.1, 79.3, -8.8), Place(228.4, 91.1, -5)),
+        map("black-sea", "THE BLACK SEA", .arch, .blue, 2, Place(288.2, 106.3, 5.8), Place(78.1, 103, -4.5)),
+
+        map("levant", "THE LEVANT", .arch, .red, 3, Place(61, 133.6, -7.5), Place(88.7, 349.1, -11.7)),
+        map("arabia", "ARABIA", .octagon, .black, 3, Place(287.8, 90.7, -5.3), Place(250.4, 243, -9.1)),
+        map("central-asia", "CENTRAL ASIA", .ticket, .violet, 3, Place(72.6, 230.9, -6.9), Place(114.5, 91.8, -6.5)),
+        map("south-asia", "SOUTH ASIA", .shield, .green, 3, Place(190.2, 188.7, 4.6), Place(263.9, 110, 12.4)),
+        map("southeast-asia", "SOUTHEAST ASIA", .ring, .red, 3, Place(287.9, 227.4, -9.9), Place(93.5, 215.6, 14.7)),
+        map("east-asia", "EAST ASIA", .plate, .blue, 3, Place(169.5, 85.7, -11.2), Place(258.7, 371.6, 4)),
+
+        map("north-africa", "NORTH AFRICA", .ticket, .green, 4, Place(273.4, 77.6, 4), Place(103.4, 370.8, 8.8)),
+        map("west-africa", "WEST AFRICA", .octagon, .red, 4, Place(166.8, 135.5, 9), Place(123.2, 247.9, -5.8)),
+        map("central-africa", "CENTRAL AFRICA", .ring, .violet, 4, Place(288.9, 174, -6.3), Place(260.2, 225.1, -13.3)),
+        map("east-africa", "EAST AFRICA", .shield, .black, 4, Place(67.9, 91, 5.4), Place(256, 363.5, 7.4)),
+        map("southern-africa", "SOUTHERN AFRICA", .plate, .blue, 4, Place(178.6, 233.3, -7.2), Place(257.2, 97.9, 8.3)),
+        Stamp(
+            id: "straight", title: "No wrong turns", task: "Finish any map in Orienteering without a single mistake.", ink: .red, page: 4,
             width: 96, height: 96,
             low: Place(60.3, 231.5, 4.8), tall: Place(81.2, 102.9, -5.4),
             marks: [
@@ -202,14 +298,14 @@ extension Stamp {
                 .words("TURNS", x: 64, y: 67, size: 15.5, out: true), .words("{date}", x: 60, y: 80.5, size: 9.4, out: true)
             ]),
 
-        map("north-america", "NORTH AMERICA", .plate, .violet, 4, Place(171.3, 77.1, -4), Place(260.6, 90.5, -4.9)),
-        map("central-america", "CENTRAL AMERICA", .ring, .green, 4, Place(291.9, 84.1, 12.3), Place(266, 207.9, -10.8)),
-        map("eastern-caribbean", "CARIBBEAN", .hexagon, .blue, 4, Place(157.2, 235.1, -4), Place(78.9, 208.1, 14.5)),
-        map("south-america", "SOUTH AMERICA", .arch, .red, 4, Place(58.8, 92.3, -4), Place(273.3, 360.9, -4)),
-        map("indian-ocean", "INDIAN OCEAN", .oval, .black, 4, Place(282.9, 241.6, -8.4), Place(94.4, 89.8, 7.2)),
-        map("pacific", "PACIFIC", .diamond, .blue, 4, Place(227.8, 167.5, 14.7), Place(172.1, 285.4, 5)),
+        map("north-america", "NORTH AMERICA", .plate, .violet, 5, Place(171.3, 77.1, -4), Place(260.6, 90.5, -4.9)),
+        map("central-america", "CENTRAL AMERICA", .ring, .green, 5, Place(291.9, 84.1, 12.3), Place(266, 207.9, -10.8)),
+        map("eastern-caribbean", "CARIBBEAN", .hexagon, .blue, 5, Place(157.2, 235.1, -4), Place(78.9, 208.1, 14.5)),
+        map("south-america", "SOUTH AMERICA", .arch, .red, 5, Place(58.8, 92.3, -4), Place(273.3, 360.9, -4)),
+        map("indian-ocean", "INDIAN OCEAN", .oval, .black, 5, Place(282.9, 241.6, -8.4), Place(94.4, 89.8, 7.2)),
+        map("pacific", "PACIFIC", .diamond, .blue, 5, Place(227.8, 167.5, 14.7), Place(172.1, 285.4, 5)),
         Stamp(
-            id: "world", title: "Round the world", task: "Finish all 23 maps in Orienteering.", ink: .violet, page: 4, width: 112,
+            id: "world", title: "Round the world", task: "Finish all 23 maps in Orienteering.", ink: .violet, page: 5, width: 112,
             height: 112,
             low: Place(64.2, 206, -15.7), tall: Place(79.7, 360.3, 15.9),
             marks: [
@@ -222,8 +318,8 @@ extension Stamp {
             ]),
 
         Stamp(
-            id: "first", title: "First flag", task: "Colour a flag from memory. No peeking.", ink: .green, page: 5, width: 80, height: 98,
-            low: Place(152.7, 97.1, 2.2), tall: Place(85.5, 213.7, 4.7),
+            id: "first", title: "First flag", task: "Colour a flag from memory. No peeking.", ink: .green, page: 6, width: 80, height: 98,
+            low: Place(173.2, 96, 5.9), tall: Place(277.6, 124.8, 5.8),
             marks: [
                 .line("M7 1.5L73 1.5L78.5 7L78.5 91L73 96.5L7 96.5L1.5 91L1.5 7Z", 2.6),
                 .line("M24 45L24 11", 2.6), .solid("M25 12C34 7 41 17 57 11.5L57 32C41 37.5 34 27.5 25 32.5Z"),
@@ -231,9 +327,9 @@ extension Stamp {
                 .words("FROM MEMORY", x: 40, y: 77.5, size: 9.6), .words("{date}", x: 40, y: 89, size: 9)
             ]),
         Stamp(
-            id: "continents", title: "Six continents", task: "Colour a flag from every continent, all from memory.", ink: .blue, page: 5,
+            id: "continents", title: "Six continents", task: "Colour a flag from every continent, all from memory.", ink: .blue, page: 6,
             width: 106, height: 106,
-            low: Place(174.2, 236.4, 7.9), tall: Place(71.9, 359.9, 1.2),
+            low: Place(282, 104, -4.7), tall: Place(259.7, 344.6, -5.2),
             marks: [
                 .line(ring(53, 53, 51.4), 2.6), .line(ring(53, 53, 34.5), 1.4),
                 .bent("SIX CONTINENTS", radius: 38.6, size: 12.5, top: true), .bent("{date}", radius: 47, size: 10.5, top: false),
@@ -242,8 +338,8 @@ extension Stamp {
                 )
             ]),
         Stamp(
-            id: "fifty", title: "Fifty flags", task: "Colour 50 flags from memory.", ink: .violet, page: 5, width: 98, height: 86,
-            low: Place(285.9, 245.1, 1.2), tall: Place(284.5, 378.8, -5.4),
+            id: "fifty", title: "Fifty flags", task: "Colour 50 flags from memory.", ink: .violet, page: 6, width: 98, height: 86,
+            low: Place(68.2, 88.8, -8.4), tall: Place(93.8, 365.5, 2.2),
             marks: [
                 .line(sides(6, 49, 43, 48, 0), 2.6), .line(sides(6, 49, 43, 43.6, 0), 0.9),
                 .words("FROM MEMORY", x: 49, y: 20.5, size: 8), .words("50", x: 49, y: 54, size: 42),
@@ -251,39 +347,17 @@ extension Stamp {
             ]),
         Stamp(
             id: "cards", title: "Known by sight", task: "Learn 25 flags by heart in Name That Flag: three right in a row for each.",
-            ink: .black, page: 5, width: 104, height: 84,
-            low: Place(57.1, 89.1, -3.6), tall: Place(130.4, 94.2, -1.7),
+            ink: .black, page: 6, width: 104, height: 84,
+            low: Place(273.1, 220.4, 9), tall: Place(141.5, 219.7, -2.2),
             marks: [
                 .line("M88 70L102.5 70L102.5 1.5L18 1.5L18 13", 1.6), .line("M1.5 14.5L87 14.5L87 82.5L1.5 82.5Z", 2.6),
                 .words("25", x: 44, y: 51, size: 36), .words("KNOWN BY SIGHT", x: 44, y: 63, size: 11),
                 .words("{date}", x: 44, y: 75, size: 9)
             ]),
         Stamp(
-            id: "pairs", title: "Ten in a row", task: "Get ten pairs right in a row in False Flag.", ink: .red, page: 5, width: 112,
-            height: 88,
-            low: Place(87.5, 187, 8.6), tall: Place(259.3, 133.4, 7.5),
-            marks: [
-                .line(ring(38, 31, 29.6), 2.4), .line(ring(74, 31, 29.6), 2.4),
-                .words("FALSE", x: 25, y: 34.5, size: 10.5), .words("10", x: 56, y: 38, size: 20),
-                .words("FLAG", x: 87.5, y: 34.5, size: 10.5),
-                .words("TEN IN A ROW", x: 56, y: 75, size: 15), .words("{date}", x: 56, y: 86, size: 9)
-            ]),
-        Stamp(
-            id: spotter, title: "Twin spotter", task: "Get through all \(LookAlike.all.count) pairs in False Flag.", ink: .violet, page: 5,
-            width: 86, height: 122,
-            low: Place(308.9, 88.3, -16.5), tall: Place(185.7, 348.1, 4.1),
-            marks: [
-                // A magnifying glass.
-                .line(ring(43, 43, 41.5), 3), .line(ring(43, 43, 28.6), 0.9),
-                .bent("FALSE FLAG", radius: 31.6, size: 10.8, top: true), .bent("TWIN SPOTTER", radius: 39, size: 10, top: false),
-                .words("{time}", x: 43, y: 49, size: 22), .words("{date}", x: 43, y: 59, size: 7.8),
-                .line("M43 85L43 92", 5),
-                .solid("M36 95C36 92 38 91 40 91L46 91C48 91 50 92 50 95L51 116C51 119 48 121 43 121C38 121 35 119 35 116Z")
-            ]),
-        Stamp(
-            id: "maker", title: "Flag maker", task: "Invent a flag in New Nation and save it.", ink: .green, page: 5, width: 112,
+            id: "maker", title: "Flag maker", task: "Invent a flag in New Nation and save it.", ink: .green, page: 6, width: 112,
             height: 80,
-            low: Place(249.1, 160.6, 15.6), tall: Place(209, 229.7, 9.1),
+            low: Place(128.3, 211.3, 2.2), tall: Place(118.2, 97.3, -8.5),
             marks: [
                 .line("M3 1L3 79", 3.6), .line("M8 6L110 6L95 36L110 66L8 66Z", 2.6),
                 .words("NEW NATION", x: 50, y: 20, size: 10), .words("FLAG MAKER", x: 51.5, y: 41, size: 16.2),
@@ -496,6 +570,30 @@ extension Stamp {
             let a = (turn + 360 / Double(count) * Double(i)) * .pi / 180
             return (i == 0 ? "M" : "L") + "\(n(x + r * cos(a))) \(n(y + r * sin(a)))"
         }.joined() + "Z"
+    }
+
+    // A flag in blue, yellow and red, 45 by 29: its three bands, and the lines and dots that stand for the colours.
+
+    private static func bands(x: Double) -> String {
+        "M\(n(x)) 19L\(n(x + 45)) 19L\(n(x + 45)) 48L\(n(x)) 48Z" + [15, 30].map { "M\(n(x + $0)) 19L\(n(x + $0)) 48" }.joined()
+    }
+    private static func engraving(x: Double, blue: Int) -> String {
+        let across = (0..<blue).map { i in
+            let y = n(19 + 29 * (Double(i) + 0.5) / Double(blue))
+            return "M\(n(x)) \(y)L\(n(x + 15)) \(y)"
+        }
+        let dots = (0..<15).map { ring(x + 18.8 + Double($0 % 3) * 3.7, 22.3 + Double($0 / 3) * 5.6, 0.4) }
+        let upright = (0..<4).map { "M\(n(x + 33 + Double($0) * 3)) 19L\(n(x + 33 + Double($0) * 3)) 48" }
+        return (across + dots + upright).joined()
+    }
+
+    /// The same shape `k` times as large, and moved.
+    private static func scaled(_ d: String, _ k: Double, x: Double, y: Double) -> String {
+        var across = false
+        return d.replacing(#/-?[\d.]+/#) { number in
+            across.toggle()
+            return n(Double(number.output)! * k + (across ? x : y))
+        }
     }
 
     private static func wave(from a: Double, to b: Double, y: Double, high: Double) -> String {

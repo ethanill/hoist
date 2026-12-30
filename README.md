@@ -11,7 +11,7 @@ The flags of the world and what they mean, for adults and flag fans. Hoist is a 
 - **False Flag**: tell 40 pairs of lookalikes apart, against the clock.
 - **True Colours**, **Name That Flag** and **New Nation**: colour a flag from memory, work through a pack of cards, and make a new flag from parts of real ones.
 - **The Gauntlet**: a hard round of Flaggle, a mystery map and ten False Flags, back to back on ten chances. It opens once you have finished Flaggle on Hard and 12 Orienteering maps.
-- **Passport**: 39 stamps to earn from the games.
+- **Passport**: 44 stamps to earn from the games.
 
 ## Run the app
 

@@ -316,9 +316,10 @@ dd { font-weight: 500; flex: 1 1 6rem; }
   margin: calc(var(--patch) * -.042) calc(var(--patch) * -.053) calc(var(--patch) * -.064);
 }
 .fit { display: block; }
-/* Flaggle and Orienteering across the top, alike in every size, and the others in pairs. "Orienteering" is the longer name, so the size of both
-   titles is what lets it fit beside its patch. */
+/* Flaggle, Orienteering and False Flag across the top, alike in every size, and the others in smaller panels below. "Orienteering" is the longest
+   name, so the size of all three titles is what lets it fit. */
 .leads { display: grid; grid-template-columns: minmax(0, 1fr); gap: inherit; grid-auto-rows: 1fr; }
+.leads, .panels > .lead { grid-column: 1 / -1; }
 .lead { flex-flow: column-reverse; align-items: flex-start; justify-content: center; }
 .lead .what { flex: none; }
 @container (min-width: 16.500em) {
@@ -327,45 +328,44 @@ dd { font-weight: 500; flex: 1 1 6rem; }
   .lead .what b { font-size: min(2.600rem, 14cqi - 10px); }
   .lead .patch { --patch: min(122px, 32cqi); }
 }
-@container (min-width: 18.500em) {
-  .panels { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .leads { grid-column: 1 / -1; }
-  .entry:not(.lead) {
-    flex-flow: column-reverse; align-items: stretch; justify-content: flex-end; gap: 12px; --side: 14px; padding: 14px var(--side);
-  }
-  .entry:not(.lead) .what { flex: 1 1 auto; font-size: .840rem; gap: 4px; }
-  .entry:not(.lead) .what b { font-size: clamp(1rem, 5.900cqi, 2rem); }
-  .entry:not(.lead) .now { margin-top: auto; padding-top: 3px; }
-  .entry:not(.lead) .patch { --patch: 96px; }
-}
 @container (min-width: 30em) {
-  .panels { gap: 18px; }
+  .panels { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .panels .entry { --side: 26px; padding: 22px var(--side); }
   .lead .what { font-size: 1rem; }
   .lead .what > span { max-width: 24em; }
   .lead .what b { font-size: 3rem; }
   .lead .patch { --patch: 150px; }
-  .entry:not(.lead) .what { font-size: .940rem; }
-  .entry:not(.lead) .patch { --patch: 108px; }
+  .panels .entry:not(.lead) { --side: 16px; padding: 16px var(--side); }
+  .entry:not(.lead) { flex-flow: column-reverse; align-items: stretch; justify-content: flex-end; }
+  .entry:not(.lead) .what { flex: 1 1 auto; font-size: .880rem; }
+  .entry:not(.lead) .what b { font-size: clamp(1.100rem, 3.500cqi, 1.900rem); }
+  .entry:not(.lead) .now { margin-top: auto; padding-top: 3px; }
+  .entry:not(.lead) .patch { --patch: 100px; }
 }
-/* With more room, those two are side by side and the other four are below. */
-@container (min-width: 43em) {
-  .panels { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-  .leads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .panels .entry { --side: 18px; padding: 18px var(--side); }
-  .panels .lead { --side: 22px; }
-  .lead .what b { font-size: min(3rem, 6.900cqi - 14px); }
+/* With more room, those three are side by side, with their patches on top. */
+@container (min-width: 41em) {
+  .leads { grid-template-columns: subgrid; }
+  .panels .entry, .panels .entry:not(.lead) { --side: 22px; }
+  .panels .lead { padding: 20px var(--side); }
+  .leads .lead { flex-flow: column-reverse; align-items: flex-start; justify-content: flex-end; }
+  .leads .what { flex: 1 1 auto; }
+  .leads .now { margin-top: auto; padding-top: 3px; }
+  .lead .what b { font-size: min(3rem, 6.200cqi - 11px); }
   .lead .patch { --patch: min(170px, 17cqi); }
-  .entry:not(.lead) .what { font-size: .900rem; }
-  .entry:not(.lead) .what b { font-size: clamp(1.200rem, 2.900cqi, 1.900rem); }
-  .entry:not(.lead) .patch { --patch: 108px; }
+}
+/* And with more still, the patches of the smaller ones are beside their words, which keeps them low. */
+@container (min-width: 61em) {
+  .entry:not(.lead) { flex-flow: row; align-items: center; }
+  .entry:not(.lead) .what { flex: 1 1 0; }
+  .entry:not(.lead) .what b { font-size: 1.700rem; }
+  .entry:not(.lead) .patch { --patch: 86px; }
+  .entry:not(.lead) .now { margin-top: 0; }
 }
 @media (max-height: 820px) {
   .masthead { height: 104px; }
-  @container (min-width: 43em) {
+  @container (min-width: 41em) {
     .panels .entry { padding-block: 16px; }
-    .lead .patch { --patch: min(156px, 17cqi); }
-    .entry:not(.lead) .patch { --patch: 100px; }
+    .lead .patch { --patch: min(140px, 17cqi); }
   }
 }
 @media (max-height: 480px) and (min-width: 560px) {
@@ -930,7 +930,6 @@ dd { font-weight: 500; flex: 1 1 6rem; }
 }
 
 /* The Gauntlet */
-.panels > .lead { grid-column: 1 / -1; }
 .entry.locked { cursor: default; background: none; box-shadow: inset 0 0 0 1px var(--line); }
 .locked .what { color: var(--haze); }
 .locked .what > .now { color: var(--ink); max-width: none; }

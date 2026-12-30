@@ -16,7 +16,7 @@ extension Stamp {
         for m in marks {
             switch m {
             case .line(let d, let w, let out):
-                if out, entry == nil { continue }
+                if out || w < Self.fine, entry == nil { continue }
                 cg.setLineWidth(entry == nil ? 1 : w)
                 cg.setLineDash(phase: 0, lengths: entry == nil ? [2.5, 3] : [])
                 cg.addPath(.flag(d))

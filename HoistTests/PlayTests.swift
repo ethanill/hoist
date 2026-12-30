@@ -92,7 +92,7 @@ final class PlayTests: XCTestCase {
         XCTAssertNil(play.ending)
         play.show()
         try await wait(for: "the results") { play.ending != nil }
-        XCTAssertEqual(play.ending?.stamps, ["spotter"])
+        XCTAssertEqual(play.ending?.stamps, ["spotter", "eagle"])
 
         for q in lost.questions { lost.pick(q.flags.first { $0 != q.asked }!) }
         XCTAssertTrue(lost.isLost)

@@ -127,7 +127,7 @@ let feats: [Stamp.Done] =
     [
         .init(), .init(painted: ["fr"]), .init(painted: some(49)), .init(painted: some(50)),
         .init(painted: ["fr", "ke", "jp", "ca", "br"]), .init(painted: ["fr", "ke", "jp", "ca", "br", "nz"]),
-        .init(known: 24), .init(known: 25), .init(designs: 1), .init(run: 9), .init(run: 10)
+        .init(known: 24), .init(known: 25), .init(designs: 1)
     ]
     + Difficulty.allCases.flatMap { d in
         [0, 1, 3, 4, 5, 8, 9].flatMap { m in
@@ -139,14 +139,26 @@ let feats: [Stamp.Done] =
         .init(
             painted: some(12), known: 3, designs: 2,
             best: [.easy: Score(seconds: 36, mistakes: 3), .hard: Score(seconds: 200, mistakes: 0)],
-            round: (.medium, Score(seconds: 80, mistakes: 9)), run: 4)
+            round: (.medium, Score(seconds: 80, mistakes: 9)), spotting: .init(run: 4, pair: ["be", "de"], mistakes: 2))
     ]
 var day = DateComponents(); day.year = 2026; day.month = 12; day.hour = 12
 let maps = Region.all.map(\.id)
 let roads: [Stamp.Done] = [
     .init(routes: ["levant"]), .init(routes: ["levant", "pacific"], cleanRoutes: ["pacific"]), .init(routes: Set(maps.dropLast())),
-    .init(routes: Set(maps), cleanRoutes: Set(maps)), .init(gauntlet: true), .init(pairs: true)
+    .init(routes: Set(maps), cleanRoutes: Set(maps)), .init(gauntlet: true)
 ]
+let games: [Stamp.Done] =
+    [
+        Score(seconds: 179.9, mistakes: 0), Score(seconds: 180, mistakes: 0), Score(seconds: 89, mistakes: 9),
+        Score(seconds: 100, mistakes: 8)
+    ].flatMap {
+        [.init(pairs: $0), .init(finished: $0), .init(pairs: $0, cleanPairs: true)]
+    }
+    + [
+        (9, ["be", "de"], 0), (10, ["be", "de"], 0), (1, ["ro", "td"], 9), (0, ["ro", "td"], 9), (0, ["be", "de"], 10),
+        (1, ["ro", "co"], 3),
+        (0, ["ro", "td"], 10)
+    ].map { .init(spotting: .init(run: $0.0, pair: $0.1, mistakes: $0.2)) }
 write(
     [
         "searches": asked.map { q -> [String: Any] in
@@ -179,11 +191,14 @@ write(
                 "groups": $0.groups(of: atlas.countries)
             ] as [String: Any]
         },
-        "stamps": (feats + roads).map { d -> [String: Any] in
+        "stamps": (feats + roads + games).map { d -> [String: Any] in
             func score(_ s: Score) -> [String: Any] { ["seconds": s.seconds, "mistakes": s.mistakes] }
             return [
-                "painted": d.painted.sorted(), "known": d.known, "designs": d.designs, "run": d.run, "routes": d.routes.sorted(),
-                "cleanRoutes": d.cleanRoutes.sorted(), "gauntlet": d.gauntlet, "pairs": d.pairs,
+                "painted": d.painted.sorted(), "known": d.known, "designs": d.designs, "routes": d.routes.sorted(),
+                "cleanRoutes": d.cleanRoutes.sorted(), "gauntlet": d.gauntlet, "cleanPairs": d.cleanPairs,
+                "pairs": d.pairs.map(score) ?? NSNull(), "finished": d.finished.map(score) ?? NSNull(),
+                "spotting": d.spotting.map { ["run": $0.run, "pair": $0.pair.sorted(), "mistakes": $0.mistakes] as [String: Any] }
+                    ?? NSNull(),
                 "best": Dictionary(uniqueKeysWithValues: d.best.map { ($0.key.stamp, score($0.value)) }),
                 "round": d.round.map { ["level": $0.level.stamp, "score": score($0.score)] as [String: Any] } ?? NSNull(),
                 "due": Stamp.due(d), "soFar": Stamp.all.map { Stamp.soFar($0.id, d) ?? NSNull() as Any }

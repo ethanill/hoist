@@ -132,22 +132,54 @@ final class StampTests: XCTestCase {
         XCTAssertNotNil(p.stamps["cards"])
         p.answer("af", knew: false)
         XCTAssertNotNil(p.stamps["cards"], "a stamp is never taken back")
-        p.ran(9)
-        XCTAssertNil(p.stamps["pairs"])
-        p.ran(10)
-        XCTAssertNotNil(p.stamps["pairs"])
-        XCTAssertNil(p.stamps["spotter"])
+        p.save(Recipe(layout: "fr", colours: "ie", emblem: nil, turn: 0))
+        XCTAssertNotNil(p.stamps["maker"])
+    }
+
+    func testABestTimeInFalseFlagIsStampedAgain() {
+        let p = Progress(store: store())
         XCTAssertTrue(p.record(pairs: Score(seconds: 200, mistakes: 0)))
-        XCTAssertNotNil(p.stamps["spotter"])
+        XCTAssertEqual(p.news, ["spotter", "fool"])
         p.sawNews()
         XCTAssertFalse(p.record(pairs: Score(seconds: 200, mistakes: 1)))
         XCTAssertEqual(p.news, [])
-        XCTAssertTrue(p.record(pairs: Score(seconds: 150, mistakes: 1)))
-        XCTAssertEqual(p.news, ["spotter"], "stamped again with the better time")
-        XCTAssertEqual(p.best(Stamp.find("spotter")!)?.total, 160)
+        XCTAssertFalse(p.record(pairs: Score(seconds: 300, mistakes: 9)))
+        XCTAssertEqual(p.news, ["dove"], "a game counts even when it is not the best")
+        p.sawNews()
+        XCTAssertTrue(p.record(pairs: Score(seconds: 169, mistakes: 1)))
+        XCTAssertEqual(p.news, ["spotter", "eagle"], "stamped again with the better time")
+        XCTAssertEqual(p.best(Stamp.find("spotter")!)?.total, 179)
         XCTAssertTrue(p.flawlessPairs, "whether or not that was the best time")
-        p.save(Recipe(layout: "fr", colours: "ie", emblem: nil, turn: 0))
-        XCTAssertNotNil(p.stamps["maker"])
+    }
+
+    /// Those who played before there were stamps for it have what their best score shows.
+    func testNewStampsForFalseFlagCountWhatWasDoneBefore() {
+        let p = Progress(
+            store: store(#"{"pairs":{"seconds":80,"mistakes":9},"cleanPairs":true,"stamps":{"spotter":"2026-12-30"},"fresh":[]}"#))
+        XCTAssertEqual([p.freshStamps, p.news], [["fool", "eagle", "dove"], []])
+        XCTAssertEqual(p.stamps["spotter"], "2026-12-30")
+    }
+
+    func testStampsForWhatHappensOnTheWayThroughFalseFlag() {
+        /// Plays a round and says at which answer each stamp came.
+        func play(_ p: Hoist.Progress, _ wrong: (PairRound.Question) -> Bool) -> (came: [String: Int], round: PairRound) {
+            var round = PairRound(), came: [String: Int] = [:]
+            for (i, q) in round.questions.enumerated() where !round.isLost {
+                round.pick(wrong(q) ? q.flags.first { $0 != q.asked }! : q.asked)
+                p.spotted(round)
+                for id in p.news where came[id] == nil { came[id] = i }
+            }
+            p.sawNews()
+            return (came, round)
+        }
+        let chad = { (q: PairRound.Question) in Set(q.flags) == ["td", "ro"] }
+        let p = Progress(store: store()), first = play(p, chad)
+        XCTAssertNil(first.came["chad"], "not for mixing them up")
+        XCTAssertNotNil(first.came["pairs"])
+        let second = play(p) { _ in false }
+        XCTAssertEqual(second.came, ["chad": second.round.questions.firstIndex(where: chad)!])
+        XCTAssertEqual(
+            play(Progress(store: store())) { _ in true }.came, ["plank": PairRound.limit - 1], "with the last chance, and no sooner")
     }
 
     /// The games were renamed. The stamps must say what the games are called now, and old addresses and launch arguments must still find
@@ -161,9 +193,12 @@ final class StampTests: XCTestCase {
         XCTAssertEqual(
             Stamp.pages,
             [
-                "Flaggle and The Gauntlet", "Orienteering: Europe", "Orienteering: Asia", "Orienteering: Africa",
-                "Orienteering: Americas and oceans", "The other games"
+                "Flaggle", "False Flag", "Orienteering: Europe", "Orienteering: Asia", "Orienteering: Africa",
+                "Orienteering: Americas and oceans", "The other games", "The Gauntlet"
             ])
+        XCTAssertEqual(Stamp.pages.count % 2, 0, "pages come in pairs")
+        XCTAssertEqual(
+            Stamp.all.filter { $0.task.contains("False Flag") }.map(\.id), Stamp.all.filter { $0.page == 1 }.map(\.id), "all on its page")
         XCTAssertEqual(
             Set(Stamp.all.filter { Stamp.pages[$0.page].hasPrefix("Orienteering") }.map(\.id)),
             Set(Region.all.map(\.id) + ["straight", "world"]), "a stamp for every map")
@@ -196,9 +231,10 @@ final class StampTests: XCTestCase {
     }
 
     func testEveryStampCanBeDrawn() {
-        XCTAssertEqual(Set(Stamp.all.map(\.id)).count, 39)
-        XCTAssertEqual(Stamp.pages.indices.map { p in Stamp.all.count { $0.page == p } }, [7, 6, 6, 6, 7, 7])
-        XCTAssertEqual(Stamp.all.map(\.page), Stamp.all.map(\.page).sorted(), "listed page by page")
+        XCTAssertEqual(Set(Stamp.all.map(\.id)).count, 44)
+        XCTAssertEqual(Stamp.pages.indices.map { p in Stamp.all.count { $0.page == p } }, [6, 7, 6, 6, 6, 7, 5, 1])
+        XCTAssertEqual(Stamp.all.first?.id, Stamp.prize)
+        XCTAssertEqual(Stamp.all.dropFirst().map(\.page), Stamp.all.dropFirst().map(\.page).sorted(), "and the rest page by page")
         XCTAssertEqual(Stamp.all.filter { $0.ink == .gold }.map(\.id), ["prize"], "only the top prize is gold")
         for d in Difficulty.allCases { XCTAssertNotNil(Stamp.find(d.stamp)) }
         for s in Stamp.all {

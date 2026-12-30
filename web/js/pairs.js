@@ -84,7 +84,7 @@ export function pairsPage(relay) {
         if (watch.ranOut) round.runOut();
         note.textContent = round.isLate ? "Time's up." : code === asked || round.isLost ? '' : penalty(relay).trim();
         score();
-        if (!relay) progress.ran(round.streak);
+        if (!relay) progress.spotted(round);
         // It is saved at once, whatever becomes of the page, and shown when the reader has seen how to tell the last pair apart.
         if (round.isLost || round.isOver) over(round.isLost ? undefined : asked, new Promise(r => { finish = r; }));
         rest(thread, code === asked ? pairs.rest.right : pairs.rest.wrong);

@@ -90,11 +90,13 @@ export const progress = {
     if (isBest) saved.pairs = score;
     keep();
     // Its stamp shows the best time, as that of a level does.
-    stampWhatIsDue({}, isBest && old ? ['spotter'] : []);
+    stampWhatIsDue({ finished: score }, isBest && old ? ['spotter'] : []);
     return isBest;
   },
-  /** Look-alikes told apart since the last mistake. */
-  ran(run) { stampWhatIsDue({ run }); },
+  /** Call after every answer, as some stamps are for what happens on the way. */
+  spotted(round) {
+    stampWhatIsDue({ spotting: { run: round.streak, pair: round.questions[round.picked.length - 1].flags, mistakes: round.mistakes } });
+  },
 
   // The Gauntlet
   get gauntlet() { return saved.gauntlet; },
@@ -121,9 +123,9 @@ export const progress = {
 
   // The passport
   get done() {
-    const { painted, designs, best, routes, cleanRoutes, pairs, gauntlet } = saved;
+    const { painted, designs, best, routes, cleanRoutes, pairs, cleanPairs, gauntlet } = saved;
     return {
-      painted, known: this.known, designs: designs.length, best, routes: Object.keys(routes), cleanRoutes, pairs: !!pairs, gauntlet: !!gauntlet,
+      painted, known: this.known, designs: designs.length, best, routes: Object.keys(routes), cleanRoutes, pairs, cleanPairs, gauntlet: !!gauntlet,
     };
   },
   get stamps() { return saved.stamps ?? {}; },

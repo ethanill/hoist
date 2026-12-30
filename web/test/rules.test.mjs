@@ -203,7 +203,9 @@ test('stamps are earned for the same things as in the app', () => {
 
 test('the games are called the same on the Games page, on their own pages and on the stamps', () => {
   const code = f => readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), games = code('games'), said = JSON.stringify(atlas.passport);
-  assert.deepEqual(atlas.passport.pages, ['Flaggle and The Gauntlet', 'Orienteering: Europe', 'Orienteering: Asia', 'Orienteering: Africa', 'Orienteering: Americas and oceans', 'The other games']);
+  assert.deepEqual(atlas.passport.pages, ['Flaggle', 'False Flag', 'Orienteering: Europe', 'Orienteering: Asia', 'Orienteering: Africa', 'Orienteering: Americas and oceans', 'The other games', 'The Gauntlet']);
+  assert.equal(atlas.passport.pages.length % 2, 0, 'pages come in pairs');
+  for (const s of atlas.stamps) if (s.task.includes('False Flag')) assert.equal(atlas.passport.pages[s.page], 'False Flag', s.id);
   assert.deepEqual(atlas.stamps.filter(s => atlas.passport.pages[s.page].startsWith('Orienteering')).map(s => s.id).sort(), [...atlas.regions.map(g => g.id), 'straight', 'world'].sort(), 'a stamp for every map');
   for (const [name, hash, page] of [['Flaggle', '#/flaggle', 'flaggle'], ['True Colours', '#/learn', 'learn'], ['Name That Flag', '#/learn/cards', 'learn'], ['False Flag', '#/learn/pairs', 'pairs'], ['New Nation', '#/generator', 'generator'], ['The Gauntlet', '#/gauntlet', 'gauntlet']]) {
     assert.ok(games.includes(`entry('${hash}', '${name}'`), name);
@@ -385,9 +387,52 @@ test('a best time in False Flag is kept and stamped, and stamped again when it i
   assert.equal(progress.recordPairs({ seconds: 200, mistakes: 0 }), true);
   assert.equal(progress.recordPairs({ seconds: 200, mistakes: 1 }), false);
   assert.equal(progress.recordPairs({ seconds: 150, mistakes: 1 }), true);
-  assert.deepEqual(heard, [['spotter'], ['spotter']]);
+  assert.deepEqual(heard, [['spotter', 'fool'], ['spotter', 'eagle']]);
   assert.deepEqual([progress.stamped('spotter'), progress.flawlessPairs], [{ seconds: 150, mistakes: 1 }, true], 'flawless whether or not that was the best time');
   assert.deepEqual([localStorage.last.pairs, localStorage.last.cleanPairs], [{ seconds: 150, mistakes: 1 }, true]);
+});
+
+test('False Flag has stamps for a whole game, and for what happens on the way', async () => {
+  const start = async (here, n) => {
+    globalThis.localStorage = { getItem: () => JSON.stringify(here), setItem() {} };
+    const { progress, onStamps } = await import(`../js/progress.js?spotting${n}`), heard = [];
+    onStamps(ids => heard.push(...ids));
+    progress.openPassport();
+    return { progress, heard };
+  };
+  /** Plays a round and says when each stamp came. `wrong` says which answers to get wrong. */
+  const play = (at, round, wrong) => round.questions.forEach((q, i) => {
+    if (round.isLost) return;
+    round.pick(wrong(q, i) ? q.flags.find(c => c !== q.asked) : q.asked);
+    const n = at.heard.length;
+    at.progress.spotted(round);
+    for (const id of at.heard.slice(n)) at[id] = i;
+  });
+  const chad = q => q.flags.includes('td') && q.flags.includes('ro');
+
+  const one = await start({}, 1), first = new PairRound();
+  play(one, first, q => chad(q));
+  assert.deepEqual([one.heard.includes('chad'), one.heard.includes('pairs')], [false, true], 'not for mixing them up');
+  const second = new PairRound(), i = second.questions.findIndex(chad);
+  play(one, second, () => false);
+  assert.equal(one.chad, i);
+
+  const two = await start({}, 2);
+  play(two, new PairRound(), () => true);
+  assert.deepEqual([two.heard, two.plank], [['plank'], app.pairs.limit - 1], 'with the last chance, and no sooner');
+
+  const three = await start({}, 3);
+  three.progress.recordPairs({ seconds: 200, mistakes: 0 });
+  assert.deepEqual(three.heard, ['spotter', 'fool']);
+  three.progress.recordPairs({ seconds: 300, mistakes: app.pairs.limit - 1 });
+  assert.deepEqual(three.heard.slice(2), ['dove'], 'a game counts even when it is not the best');
+  three.progress.recordPairs({ seconds: 169, mistakes: 1 });
+  assert.deepEqual(three.heard.slice(3), ['spotter', 'eagle']);
+
+  // What the best score shows is there for those who played before there were stamps for it.
+  const four = await start({ pairs: { seconds: 80, mistakes: 9 }, cleanPairs: true, stamps: { spotter: '2026-12-30' }, fresh: [] }, 4);
+  assert.deepEqual([four.progress.fresh, four.heard], [['fool', 'eagle', 'dove'], []]);
+  delete globalThis.localStorage;
 });
 
 test('ten of the closest pairs, and nobody is asked for twice', () => {

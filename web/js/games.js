@@ -1,5 +1,5 @@
-// The way in to the games. Each has a panel with its embroidered patch, and under them is a passport to fill. Flaggle and Orienteering lead, as equals.
-// The Gauntlet comes last, as it opens only to those who have come far enough in both.
+// The way in to the games. Each has a panel with its embroidered patch, and under them is a passport to fill. Flaggle, Orienteering and False Flag
+// lead, as equals. The Gauntlet is made of all three and comes last, as it opens only to those who have come far enough in the first two.
 import { atlas, today } from './atlas.js';
 import { h, patch } from './dom.js';
 import { design } from './generator.js';
@@ -24,7 +24,7 @@ export function gamesPage() {
 
   function entry(hash, title, text, id, now, over) {
     // Still locked, a game is only an outline, like a stamp that has not been earned, and a sign, not a link.
-    const locked = over === 'padlock', lead = ['flaggle', 'orienteering', 'gauntlet'].includes(id);
+    const locked = over === 'padlock', lead = ['flaggle', 'orienteering', 'pairs', 'gauntlet'].includes(id);
     return h(`${locked ? 'div.locked' : 'a'}.entry${lead ? '.lead' : ''}`, locked ? null : { href: hash },
       h('span.what', null, h('b', null, title), h('span', null, text), h('span.now', null, now)), patch(id, over));
   }
@@ -47,11 +47,11 @@ export function gamesPage() {
     const now = standings();
     games.replaceChildren(
       h('div.leads', null,
-        entry('#/flaggle', 'Flaggle', 'Jumbled flags, a list of names and a ticking clock. Match them all.', 'flaggle', now.flaggle),
-        entry('#/orienteering', 'Orienteering', 'Ten flags, one map. Plant each flag where it belongs.', 'orienteering', now.orienteering)),
+        entry('#/flaggle', 'Flaggle', 'Jumbled flags and a ticking clock. Match them all.', 'flaggle', now.flaggle),
+        entry('#/orienteering', 'Orienteering', 'Ten flags, one map. Plant each flag where it belongs.', 'orienteering', now.orienteering),
+        entry('#/learn/pairs', 'False Flag', "Near twins against the clock. Don't pick the impostor.", 'pairs', now.pairs, progress.flawlessPairs && 'flawless')),
       entry('#/learn', 'True Colours', "Colour a flag from memory. There's a new one every day.", 'learn', now.learn),
       entry('#/learn/cards', 'Name That Flag', 'One flag at a time. Say whose it is, then turn the card.', 'cards', now.cards),
-      entry('#/learn/pairs', 'False Flag', "Near twins against the clock. Don't pick the impostor.", 'pairs', now.pairs, progress.flawlessPairs && 'flawless'),
       entry('#/generator', 'New Nation', 'Mash up real flags and invent your own country.', 'generator', now.generator),
       entry('#/gauntlet', 'The Gauntlet', 'Ten chances, no mercy and something that bites.', 'gauntlet', now.gauntlet, progress.badge));
     pass.replaceChildren(passportPanel());
